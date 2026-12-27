@@ -48,3 +48,13 @@ def test_long_log_starts_at_a_line(tmp_path, monkeypatch):
     path = tmp_path / "a.log"
     path.write_bytes(b"first\nsecond\nend\n")
     assert LogReader(path).read() == ("end\n", False)
+
+
+def test_function_that_proton_lacks_is_explained(tmp_path):
+    path = tmp_path / "a.log"
+    error = "Playfab: PlayFab: Failed to register (hr=0x80070078)"
+    path.write_text(f"--- Server log started ---\nServer Error: {error}\nServer Started\n", "utf-8")
+    reader = LogReader(path)
+    reader.read()
+    assert len(reader.errors) == 1
+    assert reader.errors[0].startswith(error) and "Proton lacks" in reader.errors[0]

@@ -150,12 +150,13 @@ def set_number(box: QSpinBox, low: int, high: int, value: int) -> None:
 
 
 def fill(combo: QComboBox, choices: dict[str, str], current: str) -> None:
-    """A value that is not among the choices is kept and shown as it is."""
+    """A value that is not among the choices is kept and shown as it is. Without one, "Choose…"."""
     with QSignalBlocker(combo):
         combo.clear()
         for value, label in choices.items():
             combo.addItem(label, value)
-        if current not in choices:
+        combo.setPlaceholderText("Choose…")  # shown while nothing is selected
+        if current and current not in choices:
             name = f"{MODES[current]} (not here)" if current in MODES else f"{current} (unknown)"
             combo.addItem(name, current)
         combo.setCurrentIndex(combo.findData(current))

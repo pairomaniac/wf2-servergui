@@ -369,7 +369,8 @@ class EventsTab(QWidget):
         elif loop:
             self.show_events(name, "", path)
         else:
-            self.show_text(name, "Choose the races below.")
+            text = "This cup has no races yet. Choose an event loop below: the cup runs its races."
+            self.show_text(name, text)
 
     def cup_edited(self) -> None:
         self.show_cup_races()
@@ -711,10 +712,8 @@ class EventsTab(QWidget):
             down.setEnabled(0 <= position < length - 1 and not self.locked)
             if buttons is self.cup_buttons and self.cups and self.cups.full:
                 others[0].setEnabled(False)
-        self.edit_races_button.setVisible(cup >= 0)
-        self.edit_races_button.setEnabled(
-            cup >= 0 and not self.locked and bool(self.cups.get(cup, "loop"))
-        )
+        self.edit_races_button.setVisible(cup >= 0 and bool(self.cups.get(cup, "loop")))
+        self.edit_races_button.setEnabled(not self.locked)
         self.cup_editor.setVisible(cup >= 0)
         self.cup_editor.set_locked(self.locked)
         self.new_cup_button.setVisible(self.cups_shown and self.cups is not None)

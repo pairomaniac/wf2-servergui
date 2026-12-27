@@ -1170,3 +1170,18 @@ def test_refused_cup_is_shown(window, errors, reason, shown):
     answer = f"22:04:26.355: Server Error: {reason}\nFailed to start a new cup."
     window.command_sent("cup start 2", "", answer)
     assert len(errors) == 1 and shown in errors[0]
+
+
+def test_new_cup_asks_for_an_event_loop(window, cups):
+    cups.tree.setCurrentItem(group(window, 1)[0].parent())
+    cups.new_cup_button.click()
+    combo = cups.cup_editor.loop
+    assert combo.currentIndex() == -1 and combo.placeholderText() == "Choose…"
+    assert all("not here" not in combo.itemText(row) for row in range(combo.count()))
+    assert "Choose an event loop" in cups.text.text()
+    assert cups.edit_races_button.isHidden()
+    assert not window.save_button.isEnabled()
+    combo.setCurrentIndex(0)
+    assert cups.cups.get(cups.shown_cup, "loop") == combo.currentData()
+    assert not cups.edit_races_button.isHidden()
+    assert window.save_button.isEnabled()

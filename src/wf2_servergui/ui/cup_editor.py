@@ -88,7 +88,7 @@ class CupEditor(QGroupBox):
         form = QFormLayout()
         form.addRow("Name", self.lines["name"])
         form.addRow("Description", self.lines["description"])
-        form.addRow("Races", self.loop)
+        form.addRow("Event loop", self.loop)
         form.addRow("Start order", self.order)
         points = QHBoxLayout()
         points.addWidget(self.points, 1)

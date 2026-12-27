@@ -10,6 +10,7 @@ STARTED = "Server Started"
 ERROR = re.compile(r"Server Error: (?:Validation Error: )?(.+)")
 # The server makes this one itself.
 NO_DEFAULT_LOOP = re.compile(r"Event loop '\S*default_loop\.becl' doesn't exist")
+NOT_IN_PROTON = "(hr=0x80070078)"  # Windows' code for a function that is not implemented
 
 
 def summary(errors: list[str]) -> str:
@@ -68,5 +69,7 @@ class LogReader:
                 error = re.sub(
                     r"\bfor event (\d+)", lambda m: f"for race {int(m[1]) + 1}", match[1]
                 )
+                if error.endswith(NOT_IN_PROTON):
+                    error += ". Proton lacks this function. The server can start without it."
                 if error not in self.errors:
                     self.errors.append(error)

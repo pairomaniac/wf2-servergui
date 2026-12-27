@@ -69,6 +69,8 @@ From the guide (G):
 - Flags: `leader enabled`, `idle kicker disabled`, `race end timer disabled`, `event loop disabled`,
   `hide default user liveries`, `disable auto-admin`, `cup auto rotate`. `flags` holds multi-word
   tokens; write ` | ` between them, see the table above.
+- `disable auto-admin`: without it, the server makes the Steam account that launched it an admin on its first run. It
+  does so once per server, and leaves a role that is already saved for that account as it is.
 - Limits (U, build 385103: the server cuts what is outside them, and writes the file when it starts): name 47 bytes in
   UTF-8, description 511, password 31 (G says 48, 512 and 32 characters), countdown 30000-500000 ms, voting
   10000-30000 ms, ban durations 1-525600 min, report limits 0-999, 0 = off. The port's default is 30100/UDP (G).
@@ -306,6 +308,11 @@ Tested on 2026-12-27 with build 385103 and Proton-CachyOS 11.0-100, `--local-ser
 
 Not tested: a server that Steam started, other Proton versions. The author has run the GUI with the real server on
 Windows (December 2026).
+
+With `--server` under Proton the log has "PlayFab: Failed to register for app state change notifications
+(hr=0x80070078)" at start (U). The code is Windows' "not implemented". The server went on to log "Server is reachable
+from public network." and "Server Started". What does not work without it is not known. The notice shows the error
+and says that Proton lacks the function.
 
 ## Roles and bans
 
