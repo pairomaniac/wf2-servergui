@@ -1,28 +1,169 @@
 # wf2-servergui
 
-GUI for configuring and running a Wreckfest 2 dedicated server, for Windows and Linux (Steam/Proton).
+Sets up and runs a *Wreckfest 2* dedicated server from a window instead of
+four JSON files and a console.
 
-**Early development.** It edits the server's main settings (`server_config.scnf`) and the
-event loops, cups, roles and bans, and shows the tracks. It starts and stops the server, sends console commands and shows the
-log. Settings can be saved only while the server is stopped; every save makes a backup beside the
-file. Backups contain the server password.
+Pick the tracks by name, build event loops and cups, hand out roles and
+bans, start the server and change the track while people are on it.
+Windows 10 and 11, and Linux through Steam and Proton. Only the free
+dedicated server is needed, not the game.
 
-On Linux, start the server once in Steam first, so that its Proton prefix exists.
+<img src="assets/readme/event-loop.png" alt="The Events tab: a 28-race event loop with the second race open for editing" width="100%" />
 
-Not affiliated with Bugbear Entertainment or THQ Nordic.
+**Work in progress.** Every editor has been tried against a real server on
+Linux. On Windows only the automated tests have run, and nothing has been
+tried with a full lobby yet. [Reporting a bug](#reporting-a-bug) says what
+helps.
 
-## Run from source
+<h4 align="center">
+  <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
+  <a href="#virus-warnings">Virus warnings</a> &nbsp;·&nbsp;
+  <a href="#events">Events</a> &nbsp;·&nbsp;
+  <a href="#cups">Cups</a> &nbsp;·&nbsp;
+  <a href="#roles-and-bans">Roles and bans</a>
+  <br /><br />
+  <a href="#running-the-server">Running</a> &nbsp;·&nbsp;
+  <a href="#your-files">Your files</a> &nbsp;·&nbsp;
+  <a href="#known-issues">Known issues</a> &nbsp;·&nbsp;
+  <a href="#reporting-a-bug">Bugs</a>
+</h4>
 
-Needs Python 3.11 or newer.
+## Quick start
 
-    python3 -m venv .venv
-    .venv/bin/pip install -e .
-    .venv/bin/wf2-servergui
+Install **Wreckfest 2 Dedicated Server** from Steam (Library → Tools) and
+start it once, so that it writes its files. On Linux this also creates its
+Proton prefix.
 
-On Windows use `py -m venv .venv` and `.venv\Scripts\` instead of `.venv/bin/`.
+**Windows** - download `wf2-servergui-*-win.zip` from the
+[latest release](https://github.com/pairomaniac/wf2-servergui/releases/latest),
+unzip it anywhere and run `wf2-servergui.exe`. The `_internal` folder
+beside it has to stay.
 
-Working on the code: [docs/DEVELOPING.md](docs/DEVELOPING.md).
+**Linux** - download the `.whl` file from the same page and install it with
+[pipx](https://pipx.pypa.io). It needs Python 3.11 or newer:
+
+```bash
+pipx install ./wf2_servergui-*.whl
+wf2-servergui
+```
+
+The server and its save folder are found through Steam. If yours are
+somewhere else, point to them under **Settings**, where you can also add
+launch parameters and, on Linux, pick the Proton version.
+
+Then:
+
+1. **Server** - name, password, port, timers and ban policy.
+2. **Events** - what is raced, in what order.
+3. **Save**, choose **Local** or **Online** at the top, and **Start server**.
+
+For players from outside your network, forward the game port (UDP, 30100
+by default) on your router.
+
+<p align="center">
+  <img src="assets/readme/server.png" alt="The Server tab with name, password, port, lobby timers, flags and ban policy" width="80%" />
+</p>
+
+## Virus warnings
+
+The exe is signed with a Certum open-source code signing certificate
+(Properties → Digital Signatures). SmartScreen can still warn until it has
+built up a reputation: **More info** → **Run anyway**. Every release is
+built on GitHub from this repository.
+
+## Events
+
+The list on the left follows the game's own: event loops, cups and single
+races.
+
+An event loop is the list of races the server goes through, over and over.
+For each race you set the track, race type, laps, time limit, number of
+cars and bots, bot cars, damage and car reset delay, and can rule out car
+resets, upgrades and tuning. **Copy…** makes a second loop from the first,
+and **Use this event loop** picks the one to run.
+
+To add a race, find the layout under **Single races** and press **Add to**.
+It takes its rules from the last race in the loop.
+
+## Cups
+
+<img src="assets/readme/cup.png" alt="A cup with its races, points and banned cars" width="100%" />
+
+A cup is an event loop with points. Set the start order, the points for
+each position, the bonuses, the multiplier for the last race and whether
+bots score. Cars can be limited to the ones you tick, or to all but those.
+The server takes nine cups at most.
+
+## Roles and bans
+
+<p align="center">
+  <img src="assets/readme/roles-and-bans.png" alt="The Roles and Bans tab, with made-up Steam IDs" width="80%" />
+</p>
+
+Both go by Steam ID, the 17-digit number. A player can be admin, moderator,
+leader or VIP. A ban is for a set time or permanent: *suspended* cannot
+join, *silenced* cannot chat, and *censored* has their liveries hidden from
+others.
+
+## Running the server
+
+<p align="center">
+  <img src="assets/readme/track.png" alt="A track with the Play now button while the server runs" width="49.5%" />
+  <img src="assets/readme/log.png" alt="The server's log with a line for console commands" width="49.5%" />
+</p>
+
+While the server runs you can:
+
+- **Play now** - switch to any track.
+- **Jump to this race** - go to a race in the event loop.
+- **Start this cup** and **End cup**. The event loop carries on after a cup.
+- Read the log and send any console command. The replies show up only in
+  the server's own window.
+
+**Stop server** shuts it down properly. The server keeps running if you
+close the GUI, and is found again when you open it.
+
+## Your files
+
+The server writes over its own files when it shuts down, so they can only
+be edited while it is stopped. Every save first makes a `.bak` copy beside
+the file. Settings the GUI does not know are left alone.
+
+The server keeps its password in plain text, and so do the backups. Mind
+that before sending them to anyone.
+
+## Known issues
+
+- **Weather cannot be chosen.** The server ignores the weather in an event
+  loop and picks one that the track allows.
+- **"Races name bot cars that the server rejects".** The event loop that
+  comes with the server names a file that is not there. **Use default**
+  clears it.
+- **A track that you add gets its race type from a guess**, going by the
+  layout's name. Check it.
+
+## Planned
+
+- **Pictures of the tracks**, if the game's files turn out to have any that
+  can be used.
+
+## Reporting a bug
+
+Open an [issue](https://github.com/pairomaniac/wf2-servergui/issues) with
+the version (in the window title), Windows or Linux with the Proton
+version, and what you were doing just before. The server's log helps if the
+server is what went wrong. Check it for names and addresses first.
+
+## Working on the code
+
+[docs/DEVELOPING.md](docs/DEVELOPING.md) has the setup and how the releases
+are built. [docs/FORMATS.md](docs/FORMATS.md) describes the server's files
+and console, in case you are making something of your own.
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). The Windows download also contains Python and Qt, under
+their own licences (`licenses` folder).
+
+Not affiliated with Bugbear Entertainment or THQ Nordic. *Wreckfest 2* is
+theirs.

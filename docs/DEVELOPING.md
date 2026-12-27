@@ -30,9 +30,45 @@ change to the source, rebuild it in that folder with MinGW:
 
 The Windows CI job tests it on a real console, with a copy of `cmd.exe` in place of the server.
 
+## The Windows build
+
+It is built like sr2-patcher and v-on-patcher, without PyInstaller, whose bootloader virus scanners flag:
+
+- `_internal/` is Python as python.org ships it, with the GUI and the parts of PySide6 it uses.
+  `tools/bundle.py` puts it together. If the GUI starts to use another Qt module, add it there.
+- `wf2-servergui.exe` is a small launcher, `launcher/launcher.c`. It runs
+  `_internal\pythonw.exe -m wf2_servergui` and shows Python's error in a message box if that fails.
+- `licenses/` goes along, because the build includes Qt (LGPL).
+
+By hand, on Windows with Python 3.12 and a Visual Studio C++ toolset:
+
+    py -m pip wheel --no-deps -w dist .
+    py tools\bundle.py dist\wf2_servergui-0.1.0-py3-none-any.whl dist\wf2-servergui
+    launcher\build.bat %CD%\dist\wf2-servergui\wf2-servergui.exe
+
+CI does the same on every push to main and keeps the result as an unsigned artifact. It starts the exe
+with `--selfcheck`, which opens the window and quits.
+
+## Releasing
+
+    git tag -a v0.1.0 -m "v0.1.0"
+    git push origin v0.1.0
+
+The tag sets the version. CI tests, builds, signs the launcher and makes a release with
+`wf2-servergui-<tag>-win.zip` and a wheel for Linux. No release has been made this way yet.
+
+Signing needs a `signing` environment in the repository's settings that allows only `v*` tags, with the
+secrets `CERTUM_EMAIL` and `CERTUM_OTP`. sr2-patcher's `docs/DEVELOPING.md`, *Setting up signing*, has the
+steps. Without them a tag stops at the `sign` job.
+
+After the first release, commit its signed exe as `launcher/wf2-servergui.exe`. Later builds then ship the same
+file, and it keeps the reputation it has with SmartScreen. Delete it when `launcher/` changes.
+
 ## Layout
 
 - `src/wf2_servergui/core/`: file formats, path discovery, process control. No Qt imports.
 - `src/wf2_servergui/core/platform/`: Windows and Linux differences.
 - `src/wf2_servergui/ui/`: PySide6 only. No file or process logic.
+- `launcher/`, `licenses/`, `tools/bundle.py`: the Windows build.
+- `assets/readme/`: screenshots, taken with made-up names and IDs.
 - `tests/`: pytest. `tests/fixtures/` holds server files with dummy values.

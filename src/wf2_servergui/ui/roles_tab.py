@@ -44,7 +44,7 @@ class RolesTab(QWidget):
         self.roles = table(["Steam ID", "Role"])
         self.role_id = id_line()
         self.role = QComboBox()
-        self.role.addItems([role.capitalize() for role in ROLES])
+        self.role.addItems([name(role) for role in ROLES])
         self.role_add = QPushButton("Add or change")
         self.role_add.clicked.connect(self.add_role)
         self.role_remove = QPushButton("Remove")
@@ -54,7 +54,7 @@ class RolesTab(QWidget):
         self.bans = table(["Steam ID", "Type", "Until", "Times banned"])
         self.ban_id = id_line()
         self.ban_type = QComboBox()
-        self.ban_type.addItems([kind.capitalize() for kind in BAN_TYPES])
+        self.ban_type.addItems([name(kind) for kind in BAN_TYPES])
         self.ban_type.setToolTip(
             "Suspended: cannot join. Silenced: no chat or liveries for others. "
             "Censored: no liveries for others."
@@ -225,7 +225,7 @@ def selected(widget: QTableWidget) -> int:
 
 
 def name(value: object) -> str:
-    return str(value or "").capitalize()
+    return "VIP" if value == "vip" else str(value or "").capitalize()
 
 
 def until(value: object) -> str:

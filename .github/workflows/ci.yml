@@ -2,6 +2,7 @@ name: CI
 on:
   push:
     branches: [main]
+    tags: ['v*']
   pull_request:
   workflow_dispatch:
 permissions:
@@ -24,3 +25,125 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: python -m ruff check .
       - run: python -m pytest
+
+  # The same kind of build as sr2-patcher and v-on-patcher: Python as python.org ships it in
+  # _internal, and a small launcher beside it. No PyInstaller: scanners flag its bootloader.
+  # A push leaves an unsigned artifact. A tag is signed and released by the jobs below.
+  build:
+    needs: test
+    if: github.event_name != 'pull_request'
+    runs-on: windows-latest
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      # Pinned, so that each release ships the same files. The last 3.12 with Windows binaries.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12.10"
+      - name: Stamp the version
+        run: |
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            sed -i "s/^version = .*/version = \"${GITHUB_REF_NAME#v}\"/" pyproject.toml
+            echo "name=wf2-servergui-$GITHUB_REF_NAME" >> "$GITHUB_ENV"
+          else
+            sed -i "s/^version = \"\(.*\)\"/version = \"\1+g${GITHUB_SHA::7}\"/" pyproject.toml
+            echo "name=wf2-servergui-${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+          fi
+          grep '^version = ' pyproject.toml
+      - name: Bundle
+        run: |
+          python -m pip wheel -q --no-deps -w dist .
+          python tools/bundle.py dist/*.whl dist/wf2-servergui
+      # The signed launcher, once one is committed, so that its reputation carries over.
+      # Otherwise the fresh one, which the sign job signs.
+      - name: Launcher
+        shell: cmd
+        run: call launcher\build.bat "%GITHUB_WORKSPACE%\dist\wf2-servergui\wf2-servergui.exe"
+      - name: The committed launcher
+        run: if [ -f launcher/wf2-servergui.exe ]; then cp launcher/wf2-servergui.exe dist/wf2-servergui/; fi
+      # A crash makes the launcher wait in a message box; the timeout turns that into a failure.
+      - name: The exe starts
+        run: |
+          cp -r dist/wf2-servergui "$RUNNER_TEMP/check"
+          cd "$RUNNER_TEMP/check"
+          timeout 60 ./wf2-servergui.exe --selfcheck
+          echo "raise RuntimeError('launcher test')" > _internal/Lib/site-packages/wf2_servergui/__main__.py
+          if timeout 60 ./wf2-servergui.exe 2> stderr.txt; then echo 'an error exited 0'; exit 1; fi
+          grep 'RuntimeError: launcher test' stderr.txt
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ github.ref_type == 'tag' && 'unsigned' || env.name }}
+          path: dist/
+
+  # Signs the launcher with the Certum cloud certificate. The secrets belong to the `signing`
+  # environment, which should allow only v* tags. sr2-patcher's docs/DEVELOPING.md says how to
+  # set it up.
+  sign:
+    needs: build
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    environment: signing
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: unsigned
+          path: dist
+      - name: Signed already?
+        id: signed
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq osslsigncode
+          if osslsigncode extract-signature -in dist/wf2-servergui/wf2-servergui.exe -out /tmp/signature >/dev/null 2>&1; then
+            echo 'yes=true' >> "$GITHUB_OUTPUT"
+          fi
+      # A pinned commit: this program is handed the signing credentials.
+      - name: ssign, pinned
+        if: steps.signed.outputs.yes != 'true'
+        run: |
+          cargo install --locked --git https://github.com/Le-Syl21/ssign \
+            --rev 2cc2b1a6f5b5abe4695b184cb806621b3b355ad2 ssign
+      - name: Sign
+        if: steps.signed.outputs.yes != 'true'
+        env:
+          CERTUM_EMAIL: ${{ secrets.CERTUM_EMAIL }}
+          CERTUM_OTP: ${{ secrets.CERTUM_OTP }}
+        run: |
+          ssign -n "Wreckfest 2 Server GUI" -u "https://github.com/$GITHUB_REPOSITORY" \
+            dist/wf2-servergui/wf2-servergui.exe
+      - name: Verify
+        run: |
+          out=$(osslsigncode verify -in dist/wf2-servergui/wf2-servergui.exe 2>&1) || true
+          echo "$out"
+          if echo "$out" | grep -q MISMATCH; then echo '::error::the digest does not match'; exit 1; fi
+          if echo "$out" | grep -q 'Timestamp is not available'; then echo '::error::no timestamp'; exit 1; fi
+          echo "$out" | grep -q 'Signature verification: ok' || { echo '::error::not validly signed'; exit 1; }
+          echo "VirusTotal: https://www.virustotal.com/gui/file/$(sha256sum dist/wf2-servergui/wf2-servergui.exe | cut -c1-64)"
+      - name: Zip
+        run: cd dist/wf2-servergui && zip -qr "../wf2-servergui-$GITHUB_REF_NAME-win.zip" .
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release
+          path: |
+            dist/*.zip
+            dist/*.whl
+
+  # The only job that may write, and it holds no signing secrets.
+  release:
+    needs: sign
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release
+          path: dist
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1 \
+            || gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --generate-notes
+          gh release upload "$GITHUB_REF_NAME" dist/* --clobber
