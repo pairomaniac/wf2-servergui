@@ -17,13 +17,13 @@ from wf2_servergui.core.server_config import set_flag, split_flags
 from wf2_servergui.core.tracks import ALL_CARS, SINGLES, Track
 
 MODES = {
-    "bangerrace": "Banger race",
+    "bangerrace": "Banger Race",
     "deathmatch": "Deathmatch",
-    "demolitionderby": "Demolition derby",
+    "demolitionderby": "Demolition Derby",
     "gauntlet": "Gauntlet",
-    "lastmanstanding": "Last man standing",
-    "suiciderace": "Suicide race",
-    "waypointrace": "Waypoint race",
+    "lastmanstanding": "Last Man Standing",
+    "suiciderace": "Suicide Race",
+    "waypointrace": "Waypoint Race",
 }
 NUMBERS = {
     "laps": ("Laps", ""),

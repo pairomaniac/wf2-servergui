@@ -1327,7 +1327,7 @@ def test_values_the_file_lacks_are_shown_as_the_server_reads_them(editing):
     before = copy.deepcopy(loop.data)
     editing.table.selectRow(1)
     editor = editing.editor
-    assert editor.combos["mode"].currentText() == "Banger race"
+    assert editor.combos["mode"].currentText() == "Banger Race"
     assert editor.combos["damage"].currentText() == "Normal"
     assert editor.car_set.currentText() == "All Cars"
     assert editor.car.isHidden()
