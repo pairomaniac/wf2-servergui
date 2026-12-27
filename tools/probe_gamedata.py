@@ -1,4 +1,4 @@
-"""Read-only probe for Wreckfest 2 track names and possible thumbnails. Windows and Linux.
+"""Read-only probe for Wreckfest 2 track names. Windows and Linux.
 
     python probe_gamedata.py [--server DIR] [--game DIR]
 
@@ -11,15 +11,11 @@ import os
 import re
 import struct
 import sys
-from collections import Counter
 from pathlib import Path
 
 APPS = {"server": "3519390", "game": "1203190"}
 HEADER = 20
 MAX_UNPACKED = 64 * 1024 * 1024
-ASSET_PATH = re.compile(rb"data/[A-Za-z0-9_\-./]+\.[A-Za-z0-9]{2,5}")
-IMAGE_HINT = re.compile(r"thumb|preview|loading|minimap|track_?map|screenshot", re.I)
-IMAGE_MAGIC = {b"\x89PNG": "png", b"\xff\xd8\xff": "jpeg", b"DDS ": "dds", b"RIFF": "webp?"}
 
 
 def steam_roots():
@@ -174,38 +170,6 @@ def track_names(install):
     return names, problems
 
 
-def describe(path):
-    with path.open("rb") as handle:
-        head = handle.read(16)
-    kind = next((name for magic, name in IMAGE_MAGIC.items() if head.startswith(magic)), "other")
-    return f"{kind}, {path.stat().st_size} bytes, starts {head.hex(' ')}"
-
-
-def report_images(install):
-    print("  Paths referenced by the first three tracks:")
-    for event in sorted((install / "data/property/event").glob("*/*.evse"))[:3]:
-        for source in (event, event.parent / f"{event.parent.name}.envi"):
-            try:
-                paths = sorted({p.decode() for p in ASSET_PATH.findall(unpack(source))})
-            except (OSError, ValueError):
-                continue
-            print(f"    {source.name}")
-            for name in paths[:25]:
-                print(f"      {'on disk ' if (install / name).is_file() else 'missing '} {name}")
-
-    hits, types = [], Counter()
-    for folder, _, files in os.walk(install / "data"):
-        for name in files:
-            path = Path(folder, name)
-            types[path.suffix.lower() or "(none)"] += 1
-            if IMAGE_HINT.search(path.relative_to(install).as_posix()):
-                hits.append(path)
-    print(f"  Files with image-like names: {len(hits)}")
-    for path in hits[:40]:
-        print(f"    {path.relative_to(install).as_posix()}  ({describe(path)})")
-    print("  File types:", ", ".join(f"{ext} {count}" for ext, count in types.most_common(25)))
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--server", type=Path)
@@ -226,7 +190,6 @@ def main():
             print(f"    {track:18} {name or '(no name, show the id)'}")
         for problem in problems[:10]:
             print(f"  Problem: {problem}")
-        report_images(install)
     return 0
 
 

@@ -5,7 +5,10 @@ __pycache__/
 .ruff_cache/
 build/
 dist/
-.claude/settings.local.json
+
+# Claude Code: instructions and settings kept local to this machine.
+CLAUDE.md
+.claude/
 
 # Real server files hold passwords and Steam IDs
 *.scnf
