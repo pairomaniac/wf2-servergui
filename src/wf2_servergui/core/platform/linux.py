@@ -89,16 +89,24 @@ def _proton_command(proton: Path, verb: str, server_dir: Path, app_id: str) -> t
 
 
 def start(
-    executable: Path, arguments: list[str], app_id: str, steam_app_id: str, proton_dir: str
+    helper: Path,
+    executable: Path,
+    arguments: list[str],
+    app_id: str,
+    steam_app_id: str,
+    proton_dir: str,
 ) -> subprocess.Popen:
-    """Start the server in a session of its own, so that it outlives the GUI."""
+    """Start the server in a session of its own, so that it outlives the GUI.
+
+    The helper hides the console window that the server makes, and ends when the server does.
+    """
     folder = executable.parent
     proton = Path(proton_dir) if proton_dir else last_proton(folder, app_id)
     if proton is None:
         raise OSError("Proton was not found. Start the server once in Steam, or choose the folder.")
     command, environment = _proton_command(proton, "run", folder, app_id)
     return subprocess.Popen(
-        [*command, str(executable), *arguments],
+        [*command, str(helper), "--start", windows_path(executable), *arguments],
         cwd=folder,
         env={**environment, "SteamAppId": steam_app_id},
         stdin=subprocess.DEVNULL,
@@ -108,20 +116,26 @@ def start(
     )
 
 
-def run_helper(helper: Path, arguments: list[str], server_dir: Path, app_id: str) -> int:
-    """Run a Windows program in the server's prefix, with the Proton that the server uses."""
+def run_helper(
+    helper: Path, arguments: list[str], server_dir: Path, app_id: str
+) -> tuple[int, str]:
+    """Run a Windows program in the server's prefix, with the Proton that the server uses.
+
+    Returns its exit code and what it printed.
+    """
     proton = last_proton(server_dir, app_id)
     if proton is None:
         raise OSError("The server's Proton was not found.")
     command, environment = _proton_command(proton, "runinprefix", server_dir, app_id)
-    return subprocess.run(
+    result = subprocess.run(
         [*command, str(helper), *arguments],
         env=environment,
         stdin=subprocess.DEVNULL,
-        stdout=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
         stderr=subprocess.DEVNULL,
         timeout=20,
-    ).returncode
+    )
+    return result.returncode, result.stdout.decode("utf-8", "replace")
 
 
 def kill(pid: int) -> None:

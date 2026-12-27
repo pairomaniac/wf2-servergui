@@ -20,18 +20,22 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from wf2_servergui.core.cups import MAX_CUPS, CupFile, cup_loop_path, cup_loops
+from wf2_servergui.core.cups import FILE_NAME as CUPS_FILE
+from wf2_servergui.core.cups import MAX_CUPS, CupFile, cup_loop_path, cup_loops, reset_cups
 from wf2_servergui.core.events import (
+    DEFAULT_LOOP,
     Event,
     EventLoop,
-    copy_loop,
+    create_loop,
+    current_ai_set,
+    delete_loop,
     event_loops,
     loop_path,
     read_events,
 )
 from wf2_servergui.core.files import ListFile
 from wf2_servergui.core.server_config import ServerConfig
-from wf2_servergui.core.tracks import Track
+from wf2_servergui.core.tracks import DERBIES, Track
 
 from .cup_editor import CupEditor
 from .event_editor import MODES, EventEditor
@@ -62,6 +66,8 @@ class EventsTab(QWidget):
         self.cups: CupFile | None = None
         self.shown_cup = -1
         self.cups_shown = False  # the Cups heading or one of the cups
+        self.loops_shown = False  # the Event loops heading or one of the loops
+        self.loop_at_load = ""  # the loop in use according to the saved file
 
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
@@ -82,7 +88,15 @@ class EventsTab(QWidget):
         self.add_button.clicked.connect(self.add_track)
         self.copy_button = QPushButton("Copy…")
         self.copy_button.setToolTip("Make a new event loop from this one")
-        self.copy_button.clicked.connect(self.copy)
+        self.copy_button.clicked.connect(lambda: self.create(self.shown_loop))
+        self.new_loop_button = QPushButton("New…")
+        self.new_loop_button.setToolTip("Make an empty event loop")
+        self.new_loop_button.clicked.connect(lambda: self.create(None))
+        self.delete_button = QPushButton()
+        self.delete_button.clicked.connect(self.delete_loop)
+        self.reset_cups_button = QPushButton("Reset…")
+        self.reset_cups_button.setToolTip("Go back to the cups that come with the server")
+        self.reset_cups_button.clicked.connect(self.reset_cups)
         self.edit_buttons = {}
         for label, action in (
             ("Move up", lambda: self.move(-1)),
@@ -106,7 +120,7 @@ class EventsTab(QWidget):
         self.new_cup_button.clicked.connect(self.new_cup)
         self.ai_note = QLabel()
         self.ai_note.setWordWrap(True)
-        self.ai_button = QPushButton("Use default")
+        self.ai_button = QPushButton("Update names")
         self.ai_button.clicked.connect(self.fix_ai_sets)
         self.editor = EventEditor()
         self.editor.changed.connect(self.edited)
@@ -137,8 +151,11 @@ class EventsTab(QWidget):
             self.play_button,
             self.add_button,
             self.jump_button,
+            self.new_loop_button,
             self.copy_button,
+            self.delete_button,
             self.use_button,
+            self.reset_cups_button,
             self.new_cup_button,
             self.start_cup_button,
             self.end_cup_button,
@@ -193,9 +210,10 @@ class EventsTab(QWidget):
         shown, shown_cup = self.shown_loop, self.shown_cup
         self.tree.clear()
         self.loops = {}
-        self.target = self.active_loop()
+        self.target = self.loop_at_load = self.active_loop()
 
-        loops = self.group("Event loops")
+        loops = self.loop_group = self.group("Event loops")
+        loops.setData(0, SHOW, self.show_loops)
         active = self.active_loop()
         self.loop_items = {
             name: self.entry(loops, name, lambda name=name: self.show_loop(name))
@@ -253,6 +271,7 @@ class EventsTab(QWidget):
         self.shown_track = None
         self.shown_cup = -1
         self.cups_shown = False
+        self.loops_shown = False
         if item is not None:
             item.data(0, SHOW)()
         self.update_buttons()
@@ -273,7 +292,10 @@ class EventsTab(QWidget):
     def show_cups(self) -> None:
         self.cups_shown = True
         count = len(self.cups.items) if self.cups else 0
-        self.show_text("Cups", self.cups_error or f"{count} of at most {MAX_CUPS} cups.")
+        text = f"{count} of at most {MAX_CUPS} cups."
+        if not self.cups_error and not (self.save_dir / CUPS_FILE).exists():
+            text += " The server makes its own cups when it starts without any."
+        self.show_text("Cups", self.cups_error or text)
 
     def show_cup(self, index: int) -> None:
         self.cups_shown = True
@@ -307,6 +329,10 @@ class EventsTab(QWidget):
 
     def show_loop(self, name: str) -> None:
         self.shown_loop = name
+        self.loops_shown = True
+        if name == DEFAULT_LOOP and not loop_path(self.save_dir, name).exists():
+            self.show_text(name, "The server makes this event loop when it starts.")
+            return
         try:
             loop = self.open(name)
         except (OSError, ValueError) as error:
@@ -315,6 +341,10 @@ class EventsTab(QWidget):
         self.target = name
         self.show_rows(name, "", loop.rows())
         self.table.selectRow(0)
+
+    def show_loops(self) -> None:
+        self.loops_shown = True
+        self.show_text("Event loops", "The races that the server runs, in order. One is in use.")
 
     def open(self, name: str) -> EventLoop:
         """Raises OSError or ValueError."""
@@ -363,7 +393,7 @@ class EventsTab(QWidget):
             track.venue if track else event.track,
             track.layout if track else "",
             MODES.get(event.mode, event.mode),
-            "–" if event.mode == "deathmatch" else event.laps,
+            "–" if event.mode in DERBIES else event.laps,
             f"{event.minutes} min" if event.minutes else "",
             event.bots or "–",
         ]
@@ -433,22 +463,78 @@ class EventsTab(QWidget):
         self.message.emit(f"Added to {self.target} as race {number}. Not saved yet.")
         self.edited()
 
-    def copy(self) -> None:
-        name, ok = QInputDialog.getText(self, "Copy event loop", "Name of the new event loop")
+    def create(self, source: str | None) -> None:
+        title = "Copy event loop" if source else "New event loop"
+        name, ok = QInputDialog.getText(self, title, "Name of the new event loop")
         if not ok:
             return
         try:
-            copy_loop(self.save_dir, self.shown_loop, name.strip())
+            create_loop(self.save_dir, name.strip(), source)
         except (OSError, ValueError) as error:
-            QMessageBox.critical(self, "Not copied", str(error))
+            QMessageBox.critical(self, "Not created", str(error))
             return
         name = name.strip()
-        parent = self.loop_items[self.shown_loop].parent()
-        self.loop_items[name] = self.entry(parent, name, lambda: self.show_loop(name))
+        self.loop_items[name] = self.entry(self.loop_group, name, lambda: self.show_loop(name))
         self.tree.setCurrentItem(self.loop_items[name])
+        if not source:
+            self.message.emit("Add races to it from Single races, on the left.")
+
+    def delete_loop(self) -> None:
+        name = self.shown_loop
+        text = f"Delete {name}? Its file is renamed to a .bak file in the save folder."
+        if name == DEFAULT_LOOP:
+            text = (
+                f"Go back to the server's own {name}? The server writes it when it starts with "
+                "this event loop in use. The current file is renamed to a .bak file."
+            )
+        if not self.confirmed("Event loop", text):
+            return
+        try:
+            delete_loop(self.save_dir, name)
+        except OSError as error:
+            QMessageBox.critical(self, "Not deleted", str(error))
+            return
+        self.loops.pop(name, None)
+        self.target = self.active_loop()
+        if name == self.active_loop():
+            self.show_item(self.loop_items[name])
+        else:
+            item = self.loop_items.pop(name)
+            self.tree.setCurrentItem(self.loop_group)
+            self.loop_group.removeChild(item)
+        self.mark_loops()
+        self.changed.emit()
+
+    def reset_cups(self) -> None:
+        text = (
+            "Go back to the server's own cups? The server writes them when it starts. The current "
+            "file is renamed to a .bak file."
+        )
+        if not self.confirmed("Cups", text):
+            return
+        try:
+            reset_cups(self.save_dir)
+            self.cups = CupFile(self.save_dir)
+        except (OSError, ValueError) as error:
+            QMessageBox.critical(self, "Not reset", str(error))
+            return
+        self.cups_error = ""
+        self.fill_cups()
+        self.show_item(self.cup_group)
+        self.changed.emit()
+
+    def confirmed(self, title: str, text: str) -> bool:
+        button = QMessageBox.StandardButton
+        choices = button.Yes | button.Cancel
+        return QMessageBox.question(self, title, text, choices, button.Cancel) == button.Yes
+
+    def loop_in_cup(self, name: str) -> bool:
+        """One cup without its event loop makes the server refuse to start any cup."""
+        cups = range(len(self.cups.items)) if self.cups else ()
+        return any(self.cups.get(cup, "loop").lower() == f"{name}.becl".lower() for cup in cups)
 
     def bad_ai_sets(self) -> list[int]:
-        """Races whose AI set is not in the server's files: the server rejects those."""
+        """Races whose bot cars the server does not know. It uses all cars for them."""
         loop = self.loop()
         if not loop or not self.ai_sets:
             return []
@@ -462,7 +548,7 @@ class EventsTab(QWidget):
 
     def fix_ai_sets(self) -> None:
         for index in self.bad_ai_sets():
-            self.loop().set(index, "ai_set", "")
+            self.loop().set(index, "ai_set", current_ai_set(self.loop().get(index, "ai_set")))
         self.edited()
         self.select_race()
 
@@ -535,10 +621,17 @@ class EventsTab(QWidget):
         self.add_button.setVisible(self.shown_track is not None and bool(self.target))
         self.add_button.setText(f"Add to {self.target}")
         self.add_button.setEnabled(not self.locked)
+        self.update_loop_buttons()
+        self.reset_cups_button.setVisible(
+            self.cups_shown and cup < 0 and (self.save_dir / CUPS_FILE).exists()
+        )
+        self.reset_cups_button.setEnabled(not self.locked)
         self.copy_button.setVisible(loop is not None)
         self.copy_button.setEnabled(can_edit and not loop.changed)
         bad = len(self.bad_ai_sets())
-        self.ai_note.setText(f"{bad} of {count} races name bot cars that the server rejects.")
+        self.ai_note.setText(
+            f"{bad} of {count} races name bot cars that the server does not know. It uses all cars."
+        )
         self.ai_note.setVisible(bad > 0)
         self.ai_button.setVisible(bad > 0)
         self.ai_button.setEnabled(can_edit)
@@ -547,3 +640,19 @@ class EventsTab(QWidget):
         self.use_button.setVisible(self.shown_loop is not None)
         self.use_button.setText("In use" if in_use else "Use this event loop")
         self.use_button.setEnabled(not in_use and not self.locked)
+
+    def update_loop_buttons(self) -> None:
+        name = self.shown_loop
+        self.new_loop_button.setVisible(self.loops_shown)
+        self.new_loop_button.setEnabled(not self.locked)
+        exists = name is not None and loop_path(self.save_dir, name).exists()
+        default = name == DEFAULT_LOOP
+        # Both the saved and the unsaved choice count, so that Revert cannot lead to a missing loop.
+        in_use = not default and name in (self.active_loop(), self.loop_at_load)
+        in_cup = exists and self.loop_in_cup(name)
+        self.delete_button.setVisible(exists)
+        self.delete_button.setText("Reset…" if default else "Delete…")
+        self.delete_button.setEnabled(not (self.locked or in_use or in_cup))
+        self.delete_button.setToolTip(
+            "A cup uses it" if in_cup else "It is in use" if in_use else ""
+        )

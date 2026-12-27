@@ -58,8 +58,11 @@ On Windows, compare the full path of each process. If only the file name is know
   cup* sends `cup start` and *End cup* sends `cup abandon`.
 - Weather is not shown or offered: the tested server build ignores it (FORMATS.md, *Event*). A race that is
   added or gets another track still names a weather that the track allows.
-- The race type of an added track is a guess from the layout's name (*Derby*, *Suicide*, *Waypoint*).
-- Bot cars whose file the server does not have are pointed out, and can all be set to the default.
+- The race types on offer are the ones that the track's file allows (FORMATS.md, *Event*).
+- Bot cars that the server does not know are pointed out. *Update names* gives them today's names, or all cars.
+- An event loop that is in use, or that a cup uses, cannot be deleted: without its loop one cup stops them all.
+  *Reset* on `default_loop` and on *Cups* removes the file, and the server writes its own at the next start.
+  Deleting and resetting rename the file to a `.bak`.
 - Adding, removing or moving races drops the `ecnf` tag, which holds the number of races.
 - Names come from the server's own files, so the game is not needed.
 - Fallback order: name, then track id. An unreadable file must never raise into the UI or block saving.
@@ -74,6 +77,7 @@ On Windows, compare the full path of each process. If only the file name is know
 - A cup's cars are all, only the ticked ones, or all but the ticked ones. Other car rules are kept, and
   cannot be edited.
 - Roles and bans are edited only while the server is stopped, like the other files.
+- A role that the server does not know blocks saving, and a notice says so: the server would not start.
 - The first role and the first ban always get a `bbmeta` tag: the server hangs without it (FORMATS.md).
 
 ## Console control
@@ -83,7 +87,9 @@ On Windows, compare the full path of each process. If only the file name is know
 - The GUI starts the server with the chosen Proton, or with the one that last used the prefix. Commands
   always use the one that last used the prefix: that is the one the running server uses.
 - The server runs in a session of its own and stays up when the GUI is closed.
-- Replies to commands are shown only in the server's own window.
+- The server's window is hidden when the GUI starts it. The helper then returns the answer to a command, and the
+  Log tab shows it. If the window is visible, as when Steam started the server, its text is left alone.
+- The password is masked in answers.
 - If sending fails, say so. Do not silently kill the server; offer a forced stop as a separate action.
 
 ## Milestones

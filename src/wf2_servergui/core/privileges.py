@@ -7,7 +7,7 @@ from pathlib import Path
 from .files import JsonFile
 
 FILE_NAME = "server_privilege.sprv"
-ROLES = ("admin", "moderator", "leader", "vip")
+ROLES = ("admin", "moderator", "vip")
 BAN_TYPES = ("suspended", "silenced", "censored")
 PERMANENT = 2**64 - 1
 FIRST_STEAM_ID = 76561197960265728
@@ -26,6 +26,14 @@ class PrivilegeFile(JsonFile):
         if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
             raise ValueError(f"{key}: not a list of objects")
         return value
+
+    def problems(self) -> list[str]:
+        """The server does not start with a role that it does not know."""
+        return [
+            f"role {entry.get('role')} of {entry.get('platform id')} is not known to the server"
+            for entry in self.roles
+            if entry.get("role") not in ROLES
+        ]
 
     def set_role(self, steam_id: int, role: str) -> None:
         """Add a user, or change the role of one that is there."""

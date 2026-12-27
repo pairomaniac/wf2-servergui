@@ -1,6 +1,8 @@
+import re
 from pathlib import Path
 
 from PySide6.QtCore import Signal
+from PySide6.QtGui import QFontDatabase
 from PySide6.QtWidgets import (
     QCheckBox,
     QHBoxLayout,
@@ -27,10 +29,11 @@ class LogTab(QWidget):
         self.follow.setChecked(True)
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
+        self.text.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         self.text.setMaximumBlockCount(5000)
         self.text.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.line = QLineEdit()
-        self.line.setPlaceholderText("Console command. Replies appear in the server's own window.")
+        self.line.setPlaceholderText("Console command, for example help")
         self.line.returnPressed.connect(self.send)
         self.button = QPushButton("Send")
         self.button.clicked.connect(self.send)
@@ -49,6 +52,14 @@ class LogTab(QWidget):
         if self.button.isEnabled() and self.line.text().strip():
             self.command.emit(self.line.text())
             self.line.clear()
+
+    def show_answer(self, command: str, answer: str) -> None:
+        if self.reader:  # lines with a time are in the log too
+            lines = answer.splitlines()
+            answer = "\n".join(line for line in lines if not re.match(r"[\d:]+\.\d+: ", line))
+        if command.strip().startswith("password "):
+            command = "password •••••"
+        self.append(f"> {command}\n{answer}".rstrip())
 
     def set_can_send(self, can_send: bool) -> None:
         self.line.setEnabled(can_send)
@@ -76,7 +87,10 @@ class LogTab(QWidget):
         if restarted:
             self.text.clear()
         if text:
-            bar = self.text.verticalScrollBar()
-            position = bar.value()
-            self.text.appendPlainText(text.rstrip("\n"))
-            bar.setValue(bar.maximum() if self.follow.isChecked() else position)
+            self.append(text.rstrip("\n"))
+
+    def append(self, text: str) -> None:
+        bar = self.text.verticalScrollBar()
+        position = bar.value()
+        self.text.appendPlainText(text)
+        bar.setValue(bar.maximum() if self.follow.isChecked() else position)

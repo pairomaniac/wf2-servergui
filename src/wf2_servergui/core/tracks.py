@@ -8,6 +8,15 @@ from pathlib import Path
 HEADER = 20
 MAX_UNPACKED = 64 * 1024 * 1024
 AI_SETS = "data/property/career/ai_sets"
+ALL_CARS = "runtime/career/ai-class-all.aist"
+# The server makes these itself, so there are no files with names.
+BUILT_IN_AI_SETS = {ALL_CARS: "All cars"} | {
+    f"runtime/career/ai-class-{letter}.aist": f"Class {letter.upper()} cars" for letter in "abcd"
+}
+DERBIES = ("deathmatch", "demolitionderby", "lastmanstanding")
+# By the number at offset 8 of a layout's file. The server gives a race of another type the first.
+MODES = {1: ("bangerrace", "gauntlet"), 2: DERBIES}
+MODE = re.compile(rb"data/property/gamemode/(\w+)\.gmde")
 WEATHER_LIST = re.compile(rb"data/property/weather/[\w-]+\.weli")
 WEATHER = re.compile(rb"data/property/weather/[\w-]+\.weat")
 
@@ -106,6 +115,7 @@ class Track:
     description: str
     venue_description: str
     weathers: tuple[str, ...] = ()  # paths of the weathers it allows
+    modes: tuple[str, ...] = ()  # race types it allows, the usual one first
 
 
 def read_tracks(install: Path) -> tuple[list[Track], list[str]]:
@@ -134,6 +144,7 @@ def read_tracks(install: Path) -> tuple[list[Track], list[str]]:
                     description=layout[1] or "",
                     venue_description=venue[2] or "",
                     weathers=_weathers(install, file),
+                    modes=_modes(file),
                 )
             )
     return tracks, problems
@@ -141,7 +152,7 @@ def read_tracks(install: Path) -> tuple[list[Track], list[str]]:
 
 def ai_sets(install: Path) -> dict[str, str]:
     """Names by the path that an event loop wants."""
-    names = {}
+    names = dict(BUILT_IN_AI_SETS)
     for file in sorted((install / AI_SETS).glob("*.aist")):
         path = f"{AI_SETS}/{file.name}"
         names[path] = _texts(file, ("VEHICLE_AI_SET_NAME",), [])[0] or file.stem
@@ -161,11 +172,21 @@ def car_names(install: Path) -> dict[str, str]:
 def names_missing(tracks: list[Track], sets: dict[str, str], cars: dict[str, str]) -> bool:
     """Whether some names were replaced by ids, or a whole list is empty."""
     return (
-        not (tracks and sets and cars)
+        not (tracks and sets.keys() - BUILT_IN_AI_SETS.keys() and cars)
         or any(track.venue == track.venue_id or track.layout == track.id for track in tracks)
         or any(name == Path(path).stem for path, name in sets.items())
         or any(name == car for car, name in cars.items())
     )
+
+
+def _modes(event: Path) -> tuple[str, ...]:
+    """The file of a suicide or waypoint layout names its only race type."""
+    try:
+        data = unpack(event)
+        only = MODE.search(data)
+        return (only[1].decode(),) if only else MODES.get(struct.unpack_from("<I", data, 8)[0], ())
+    except (OSError, ValueError, struct.error):
+        return ()
 
 
 def _weathers(install: Path, event: Path) -> tuple[str, ...]:

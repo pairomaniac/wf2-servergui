@@ -123,20 +123,36 @@ def last_proton(server_dir: Path, app_id: str) -> Path | None:
 
 
 def start(
-    executable: Path, arguments: list[str], app_id: str, steam_app_id: str, proton_dir: str
+    helper: Path,
+    executable: Path,
+    arguments: list[str],
+    app_id: str,
+    steam_app_id: str,
+    proton_dir: str,
 ) -> subprocess.Popen:
+    """The server makes its own console window, which stays hidden."""
+    hidden = subprocess.STARTUPINFO(
+        dwFlags=subprocess.STARTF_USESHOWWINDOW, wShowWindow=subprocess.SW_HIDE
+    )
     return subprocess.Popen(
         [str(executable), *arguments],
         cwd=executable.parent,
         env={**os.environ, "SteamAppId": steam_app_id},
         creationflags=subprocess.CREATE_NEW_CONSOLE,
+        startupinfo=hidden,
     )
 
 
-def run_helper(helper: Path, arguments: list[str], server_dir: Path, app_id: str) -> int:
-    return subprocess.run(
-        [str(helper), *arguments], creationflags=subprocess.CREATE_NO_WINDOW, timeout=20
-    ).returncode
+def run_helper(
+    helper: Path, arguments: list[str], server_dir: Path, app_id: str
+) -> tuple[int, str]:
+    result = subprocess.run(
+        [str(helper), *arguments],
+        stdout=subprocess.PIPE,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+        timeout=20,
+    )
+    return result.returncode, result.stdout.decode("utf-8", "replace")
 
 
 def kill(pid: int) -> None:

@@ -9,7 +9,7 @@ from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
 from wf2_servergui.core import control, platform, steam
 from wf2_servergui.core.settings import load_settings
-from wf2_servergui.core.tracks import Track
+from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, Track
 from wf2_servergui.ui import theme
 from wf2_servergui.ui.main_window import MainWindow
 
@@ -155,6 +155,10 @@ def test_out_of_range_value_is_shown_and_not_changed(window, save_dir):
 def group(window, index):
     item = window.events.tree.topLevelItem(index)
     return [item.child(row) for row in range(item.childCount())]
+
+
+def group_item(window, index):
+    return window.events.tree.topLevelItem(index)
 
 
 def cells(window, row):
@@ -346,6 +350,24 @@ def test_log(window, save_dir):
     assert window.log.text.toPlainText() == "one\ntwo"
 
 
+def test_console_answers(window, processes, save_dir, monkeypatch):
+    answer = "12:00:01.123: Bot added\n - vip\n - admin"
+    monkeypatch.setattr(control, "send", lambda folder, text: answer)
+    processes.append((5, [SERVER]))
+    window.poll()
+    window.log.line.setText("roles")
+    window.log.button.click()
+    wait_until(lambda: "- admin" in window.log.text.toPlainText())
+    assert window.log.text.toPlainText() == f"> roles\n{answer}"
+    (save_dir / "a.log").write_text("", "utf-8")
+    window.log.set_file(save_dir / "a.log")
+    window.log.show_answer("roles", answer)
+    window.log.show_answer("password secret", "Password is set.")
+    assert window.log.text.toPlainText() == (
+        "> roles\n - vip\n - admin\n> password •••••\nPassword is set."
+    )
+
+
 def test_extra_parameters(window):
     window.settings.extra.setText("--disable-eventloop")
     assert window.settings.runs.text() == "Wreckfest2.exe --local-server --disable-eventloop"
@@ -358,7 +380,7 @@ def test_extra_parameters(window):
 def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
     commands = []
     monkeypatch.setattr(control, "send", lambda folder, text: commands.append(text))
-    events = window.events
+    events = window.events  # no answer, as from a console that is visible
     track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
     events.set_game_data(None, [track], {}, {})
     events.load(window.config, save_dir)
@@ -374,7 +396,7 @@ def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
     assert events.jump_button.isHidden()
     events.play_button.click()
     wait_until(lambda: commands[1:] == ["level track10_1"])
-    wait_until(lambda: "level track10_1" in window.statusBar().currentMessage())
+    wait_until(lambda: "own window" in window.statusBar().currentMessage())
     events.tree.setCurrentItem(group(window, 0)[1])  # a loop that is not in use
     assert events.jump_button.isHidden() and events.play_button.isHidden()
 
@@ -404,12 +426,15 @@ def editing(window, save_dir):
     ]
     events[0] = {"bbmeta": "ecnf v0 n3", **events[0]}
     (save_dir / "default_loop.becl").write_text(json.dumps({"events": events}), "utf-8")
-    names = ("Main Circuit", "Oval", "Derby Arena", "Waypoint Race")
+    race = ("bangerrace", "gauntlet")
+    kinds = {"Main": race, "Oval": race, "Derby": DERBIES, "Waypoint": ("waypointrace",)}
     found = [
-        Track(f"track0{n}_1", f"track0{n}", f"Venue {n}", name, "", "", "", (f"w{n}",))
-        for n, name in enumerate(names, 1)
+        Track(f"track0{n}_1", f"track0{n}", f"Venue {n}", name, "", "", "", (f"w{n}",), modes)
+        for n, (name, modes) in enumerate(kinds.items(), 1)
     ]
-    window.events.set_game_data(save_dir, found, {"good.aist": "Good Cars"}, {})
+    window.events.set_game_data(
+        save_dir, found, {**BUILT_IN_AI_SETS, "good.aist": "Good Cars"}, {}
+    )
     window.events.load(window.config, save_dir)
     window.refresh()
     return window.events
@@ -446,10 +471,22 @@ def test_change_track(editing):
     assert [loop.get(0, field) for field in ("track", "mode", "weather")] == [
         "track04_1", "waypointrace", "w4"
     ]
-    loop.set(1, "mode", "suiciderace")  # not the usual one, so it is kept
+    types = editing.editor.combos["mode"]
+    assert [types.itemData(index) for index in range(types.count())] == ["", "waypointrace"]
     editing.table.selectRow(1)
-    combo.setCurrentIndex(combo.findData("track04_1"))
-    assert loop.get(1, "mode") == "suiciderace"
+    types.setCurrentIndex(types.findData("gauntlet"))
+    combo.setCurrentIndex(combo.findData("track01_1"))
+    assert loop.get(1, "mode") == "gauntlet"  # not the usual one, so it is kept if possible
+    combo.setCurrentIndex(combo.findData("track03_1"))
+    assert loop.get(1, "mode") == "deathmatch"
+
+
+def test_race_type_of_another_track_is_kept(editing):
+    editing.loop().set(0, "mode", "deathmatch")
+    editing.table.selectRow(1)
+    editing.table.selectRow(0)
+    assert editing.editor.combos["mode"].currentText() == "Deathmatch (not here)"
+    assert editing.loop().get(0, "mode") == "deathmatch"
 
 
 def order(editing):
@@ -488,10 +525,13 @@ def test_remove_all_then_add(window, editing, save_dir):
     assert event["rules"][0]["laps"] == 3
 
 
-def test_rejected_ai_sets_can_be_cleared(editing):
+def test_unknown_ai_sets_can_be_updated(editing):
+    editing.loop().set(1, "ai_set", "career/ai-class-b.aist")
     assert "3 of 3" in editing.ai_note.text()
     editing.ai_button.click()
-    assert {editing.loop().get(index, "ai_set") for index in range(3)} == {""}
+    assert [editing.loop().get(index, "ai_set") for index in range(3)] == [
+        ALL_CARS, "runtime/career/ai-class-b.aist", ALL_CARS
+    ]
     assert editing.ai_note.isHidden()
 
 
@@ -508,6 +548,59 @@ def test_copy_loop(window, editing, save_dir, monkeypatch):
     assert not window.dirty
 
 
+def backups(save_dir, name):
+    return list(save_dir.glob(f"{name}.*.bak"))
+
+
+def test_new_and_deleted_loop(window, editing, save_dir, monkeypatch):
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("mine", True))
+    button = QMessageBox.StandardButton
+    answers = [button.Cancel, button.Yes]
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: answers.pop(0))
+    editing.tree.setCurrentItem(group_item(window, 0))
+    editing.new_loop_button.click()
+    assert editing.shown_loop == "mine" and editing.loop().items == []
+    editing.tree.setCurrentItem(group(window, 2)[2].child(0))
+    editing.add_button.click()
+    window.save_button.click()
+    data = json.loads((save_dir / "mine.becl").read_text("utf-8"))
+    assert data["events"][0]["level"][0]["game mode id"] == "deathmatch"
+    editing.tree.setCurrentItem(editing.loop_items["mine"])
+    editing.use_button.click()
+    assert not editing.delete_button.isEnabled()  # in use
+    window.revert_button.click()
+    editing.tree.setCurrentItem(editing.loop_items["mine"])
+    editing.delete_button.click()
+    assert (save_dir / "mine.becl").exists()
+    editing.delete_button.click()
+    assert not (save_dir / "mine.becl").exists() and "mine" not in editing.loop_items
+    assert len(backups(save_dir, "mine.becl")) == 2  # one from saving
+    assert not window.dirty
+
+
+def test_reset_to_the_servers_own(window, cups, save_dir, monkeypatch, processes):
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
+    cups.tree.setCurrentItem(cups.loop_items["other"])
+    assert not cups.delete_button.isEnabled()  # a cup uses it
+    cups.tree.setCurrentItem(cups.loop_items["default_loop"])
+    assert not cups.delete_button.isEnabled()
+    cups.tree.setCurrentItem(cups.cup_group)
+    cups.reset_cups_button.click()
+    assert cups.cups.items == [] and cups.cup_group.childCount() == 0
+    assert cups.reset_cups_button.isHidden() and "its own cups" in cups.text.text()
+    assert len(backups(save_dir, "server_cup_config.ccnl")) == 1
+    cups.tree.setCurrentItem(cups.loop_items["default_loop"])
+    assert cups.delete_button.text() == "Reset…"
+    cups.delete_button.click()
+    assert "when it starts" in cups.text.text()
+    assert not (save_dir / "default_loop.becl").exists()
+    assert not window.dirty and window.start_button.isEnabled()
+    window.reload()
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert not cups.new_loop_button.isEnabled()
+
+
 def test_revert_and_lock(window, editing, processes):
     editing.edit_buttons["Remove"].click()
     assert window.dirty
@@ -522,7 +615,7 @@ def test_revert_and_lock(window, editing, processes):
 def test_bad_number_blocks_saving(window, editing):
     editing.loop().set(1, "laps", 501)
     window.refresh()
-    assert "race 2: laps must be 1-500" in window.changes.text()
+    assert "race 2: laps must be 1-250" in window.changes.text()
     assert not window.save_button.isEnabled()
 
 
@@ -695,6 +788,24 @@ def test_roles_and_bans(window, save_dir):
     data = privileges(save_dir)
     assert data["roles"] == [{"bbmeta": "ssrl v0 n1", "platform id": ID, "role": "moderator"}]
     assert data["bans"] == [{"bbmeta": "sban v0 n1", **second}]
+
+
+def test_unknown_role_blocks_saving(window, save_dir):
+    """The server does not start with one. Version 0.1 of the GUI offered Leader."""
+    entry = {"bbmeta": "ssrl v0 n1", "platform id": ID, "role": "leader"}
+    path = save_dir / "server_privilege.sprv"
+    path.write_text(json.dumps({"roles": [entry], "bans": []}), "utf-8")
+    window.reload()
+    roles = window.roles
+    assert roles.role.findText("Leader") < 0
+    assert "will not start: role leader" in window.notice.text()
+    roles.ban_id.setText(str(ID))
+    roles.ban_add.click()
+    assert "role leader" in window.changes.text() and not window.save_button.isEnabled()
+    roles.role_id.setText(str(ID))
+    roles.role.setCurrentText("VIP")
+    roles.role_add.click()
+    assert window.save_button.isEnabled()
 
 
 def test_tag_version_is_kept(window, save_dir):

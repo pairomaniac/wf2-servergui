@@ -3,7 +3,7 @@
 import re
 from pathlib import Path
 
-from .files import ListFile, drop_count
+from .files import ListFile, backup_path, drop_count
 
 FILE_NAME = "server_cup_config.ccnl"
 SHIPPED = "data/property/settings/cup"
@@ -69,6 +69,12 @@ class CupFile(ListFile):
             if not re.fullmatch(r"\d+(;\d+)*", self.get(index, "points")):
                 found.append(f"cup {index + 1}: points must be numbers separated by ;")
         return found
+
+
+def reset_cups(save_dir: Path) -> Path:
+    """Rename the file to a backup. The server makes one with its own cups when it starts."""
+    path = save_dir / FILE_NAME
+    return path.rename(backup_path(path))
 
 
 def cup_loops(save_dir: Path, server_dir: Path | None) -> dict[str, str]:

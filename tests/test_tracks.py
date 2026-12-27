@@ -65,7 +65,26 @@ def test_ai_sets(install):
     (folder / "a.aist").write_bytes(packed(localised("VEHICLE_AI_SET_NAME_1_2", "Muscle Cars")))
     (folder / "b.aist").write_bytes(b"damaged")
     path = "data/property/career/ai_sets"
-    assert tracks.ai_sets(install) == {f"{path}/a.aist": "Muscle Cars", f"{path}/b.aist": "b"}
+    assert tracks.ai_sets(install) == {
+        **tracks.BUILT_IN_AI_SETS, f"{path}/a.aist": "Muscle Cars", f"{path}/b.aist": "b"
+    }
+    assert tracks.names_missing([], tracks.BUILT_IN_AI_SETS, {"car01": "Slayer"})
+
+
+def test_race_types(install):
+    folder = install / "data/property/event/track10"
+    kind = b"\x02\0\0\0" * 2
+    suicide = b"edmg" + struct.pack("<I", 39) + b"data/property/gamemode/suiciderace.gmdenart"
+    for name, body in {
+        "track10_1": kind + struct.pack("<I", 1),
+        "track10_2": kind + struct.pack("<I", 2),
+        "track10_3": kind + struct.pack("<I", 1) + suicide,
+        "track10_4": kind + struct.pack("<I", 9),
+    }.items():
+        (folder / f"{name}.evse").write_bytes(packed(body))
+    assert [track.modes for track in tracks.read_tracks(install)[0]] == [
+        ("bangerrace", "gauntlet"), tracks.DERBIES, ("suiciderace",), ()
+    ]
 
 
 def test_car_names(install):

@@ -1,5 +1,6 @@
 """Start the server, type into its console, end it."""
 
+import re
 import subprocess
 from pathlib import Path
 
@@ -39,6 +40,7 @@ def start(settings: Settings) -> subprocess.Popen:
         if find_server(server):
             raise ControlError("The server is already running.")
         return platform.start(
+            HELPER,
             server / EXECUTABLE,
             arguments(settings),
             steam.SERVER_APP,
@@ -49,19 +51,38 @@ def start(settings: Settings) -> subprocess.Popen:
         raise ControlError(str(error)) from error
 
 
-def send(server_dir: Path, command: str) -> None:
-    """Type a command into the server's console. Replies are shown only there. Can take seconds."""
+def send(server_dir: Path, command: str) -> str | None:
+    """Type a command into the server's console and return the answer. Can take seconds.
+
+    None means that the console is visible, as when Steam started the server: the answer is there.
+    """
     command = command.strip()
     if not command or not command.isprintable():
         raise ControlError("The command is empty or has characters that cannot be typed.")
     try:
-        code = platform.run_helper(HELPER, [server_dir.name, command], server_dir, steam.SERVER_APP)
+        code, output = platform.run_helper(
+            HELPER, [server_dir.name, command], server_dir, steam.SERVER_APP
+        )
     except (OSError, subprocess.SubprocessError) as error:
         raise ControlError(f"The command was not sent: {error}") from error
     if code == 3:
         raise ControlError("The command was not sent: no running server was found.")
-    if code:
+    if code not in (0, 1):
         raise ControlError(f"The command was not sent: its console did not open (code {code}).")
+    return answer(command, output) if code == 0 else None
+
+
+def answer(command: str, output: str) -> str:
+    """The console's text without the typed command, the prompts and the server's password."""
+    lines = [line.rstrip() for line in output.strip().splitlines()]
+    typed = [number for number, line in enumerate(lines) if line.lstrip("> ").startswith(command)]
+    if typed:
+        del lines[: typed[0] + 1]
+    elif lines and lines[0].endswith(command):  # after a prompt that is not the server's
+        del lines[0]
+    if lines and lines[-1].endswith(">"):
+        del lines[-1]
+    return re.sub(r'("password": )".+"', r'\1"•••••"', "\n".join(lines).strip("\n"))
 
 
 def kill(server_dir: Path) -> None:

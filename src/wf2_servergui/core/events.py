@@ -5,11 +5,12 @@ import struct
 from dataclasses import dataclass
 from pathlib import Path
 
-from .files import ListFile
-from .tracks import Track, unpack
+from .files import ListFile, backup_path
+from .tracks import ALL_CARS, BUILT_IN_AI_SETS, Track, unpack
 
 BINARY = b"\x07\0\0\0"  # first bytes of a shipped property file
 MAX_EVENTS = 1024
+DEFAULT_LOOP = "default_loop"  # the server makes it again when it is missing
 FLAGS = (
     "disable car resets",
     "disable wrong way limiter",
@@ -54,7 +55,7 @@ class EventLoop(ListFile):
         "bots": ("", "bot count", 0),
     }
     LIMITS = {
-        "laps": (1, 500),
+        "laps": (1, 250),
         "minutes": (1, 1440),
         "cars": (1, 24),
         "bots": (0, 24),
@@ -62,9 +63,10 @@ class EventLoop(ListFile):
     }
 
     def set_track(self, index: int, track: Track, old: Track | None) -> None:
-        """Also changes the race type, unless it was not the usual one for the old track."""
-        if old is None or self.get(index, "mode") in ("", usual_mode(old)):
-            self.set(index, "mode", usual_mode(track))
+        """Also changes the race type if it was the old track's usual one, or the new lacks it."""
+        mode = self.get(index, "mode")
+        if old is None or mode in ("", *old.modes[:1]) or mode not in track.modes:
+            self.set(index, "mode", track.modes[0] if track.modes else "")
         self.set(index, "track", track.id)
         # The tested build picks a weather by itself, but the file should name an allowed one.
         self.set(index, "weather", track.weathers[0] if track.weathers else "")
@@ -87,16 +89,10 @@ class EventLoop(ListFile):
         ]
 
 
-def usual_mode(track: Track) -> str:
-    """A guess from the layout's name. The game data does not say."""
-    for words, mode in (
-        (("Waypoint",), "waypointrace"),
-        (("Derby", "Demolition"), "deathmatch"),
-        (("Suicide",), "suiciderace"),
-    ):
-        if any(word in track.layout for word in words):
-            return mode
-    return "bangerrace"
+def current_ai_set(path: str) -> str:
+    """Older servers wrote career/ai-class-all.aist. The server uses all cars for unknown paths."""
+    path = f"runtime/{path}"
+    return path if path in BUILT_IN_AI_SETS else ALL_CARS
 
 
 def event_loops(save_dir: Path) -> list[str]:
@@ -108,15 +104,21 @@ def loop_path(save_dir: Path, name: str) -> Path:
     return save_dir / f"{name}.becl"
 
 
-def copy_loop(save_dir: Path, source: str, name: str) -> None:
-    """Raises ValueError for a bad or used name, or OSError."""
+def create_loop(save_dir: Path, name: str, source: str | None = None) -> None:
+    """An empty event loop, or a copy. Raises ValueError for a bad or used name, or OSError."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name):
         raise ValueError("Use only the letters a-z, digits, _ and -.")
     if name.lower() in (loop.lower() for loop in event_loops(save_dir)):
         raise ValueError(f"{name} exists already.")
-    data = loop_path(save_dir, source).read_bytes()
+    data = loop_path(save_dir, source).read_bytes() if source else b'{\n    "events": []\n}\n'
     with loop_path(save_dir, name).open("xb") as file:
         file.write(data)
+
+
+def delete_loop(save_dir: Path, name: str) -> Path:
+    """Rename the file to a backup, whose path is returned. Raises OSError."""
+    path = loop_path(save_dir, name)
+    return path.rename(backup_path(path))
 
 
 def read_events(path: Path) -> list[Event]:

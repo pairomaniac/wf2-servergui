@@ -1,12 +1,24 @@
 /* console.exe FOLDER TEXT
  *
  * Types TEXT and Enter into the console of the running Wreckfest2.exe whose folder is named FOLDER.
- * The game client has the same file name, so the folder must match.
- * Exit codes: 0 sent, 2 usage, 3 no such server, 4 no console, 5 console not opened, 6 not written.
+ * The game client has the same file name, so the folder must match. If the console is hidden, it is
+ * emptied first, and what the server answers is printed as UTF-8.
+ * Exit codes: 0 sent, 1 sent but the console is visible, so its text was left alone, 2 usage,
+ * 3 no such server, 4 no console, 5 console not opened, 6 not written.
+ *
+ * console.exe --start PROGRAM [ARGUMENTS]
+ *
+ * Runs PROGRAM with its console hidden and returns its exit code, or 90 if it does not start.
  */
 #define _WIN32_WINNT 0x0600
 #include <windows.h>
 #include <tlhelp32.h>
+
+#define WIDTH 250
+#define HEIGHT 2000
+#define STEP 50     /* ms between looks at the console */
+#define QUIET 6     /* steps without a change that mean the answer is complete */
+#define LIMIT 60    /* steps at most */
 
 static BOOL is_server(DWORD pid, const wchar_t *folder) {
     static wchar_t path[32768];
@@ -38,20 +50,35 @@ static DWORD find_server(const wchar_t *folder) {
     return pid;
 }
 
-int wmain(int argc, wchar_t **argv) {
-    if (argc != 3) return 2;
-    DWORD pid = find_server(argv[1]), written;
-    if (!pid) return 3;
-    FreeConsole();
-    /* A server that has just started may not have its console yet. */
-    for (int tries = 0; !AttachConsole(pid); tries++) {
-        if (tries == 30) return 4;
-        Sleep(100);
+/* The command line after this program's name and --start, quotes and all. */
+static wchar_t *after_start(void) {
+    wchar_t *text = GetCommandLineW();
+    for (int skip = 0; skip < 2; skip++) {
+        for (BOOL quoted = FALSE; *text && (quoted || *text != L' '); text++)
+            if (*text == L'"') quoted = !quoted;
+        while (*text == L' ') text++;
     }
-    HANDLE input = CreateFileW(L"CONIN$", GENERIC_READ | GENERIC_WRITE,
-                               FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
-    if (input == INVALID_HANDLE_VALUE) return 5;
-    for (const wchar_t *p = argv[2];; p++) {
+    return text;
+}
+
+static int start(void) {
+    STARTUPINFOW hidden = { .cb = sizeof hidden, .dwFlags = STARTF_USESHOWWINDOW, .wShowWindow = SW_HIDE };
+    PROCESS_INFORMATION process;
+    DWORD code = 90;
+    if (!CreateProcessW(NULL, after_start(), NULL, NULL, FALSE, 0, NULL, NULL, &hidden, &process)) return 90;
+    WaitForSingleObject(process.hProcess, INFINITE);
+    GetExitCodeProcess(process.hProcess, &code);
+    return code;
+}
+
+static HANDLE open_console(const wchar_t *name) {
+    return CreateFileW(name, GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, NULL,
+                       OPEN_EXISTING, 0, NULL);
+}
+
+static BOOL type(HANDLE input, const wchar_t *text) {
+    DWORD written;
+    for (const wchar_t *p = text;; p++) {
         INPUT_RECORD keys[2] = {{0}};
         for (int i = 0; i < 2; i++) {
             keys[i].EventType = KEY_EVENT;
@@ -60,7 +87,66 @@ int wmain(int argc, wchar_t **argv) {
             keys[i].Event.KeyEvent.wVirtualKeyCode = *p ? 0 : VK_RETURN;
             keys[i].Event.KeyEvent.uChar.UnicodeChar = *p ? *p : L'\r';
         }
-        if (!WriteConsoleInputW(input, keys, 2, &written) || written != 2) return 6;
-        if (!*p) return 0;
+        if (!WriteConsoleInputW(input, keys, 2, &written) || written != 2) return FALSE;
+        if (!*p) return TRUE;
     }
+}
+
+static void empty(HANDLE screen) {
+    COORD size = { WIDTH, HEIGHT }, home = { 0, 0 };
+    CONSOLE_SCREEN_BUFFER_INFO info;
+    DWORD done;
+    if (!GetConsoleScreenBufferInfo(screen, &info)) return;
+    if (info.dwSize.X < WIDTH || info.dwSize.Y < HEIGHT) {
+        SetConsoleScreenBufferSize(screen, size);
+        Sleep(200);     /* what the server was writing meanwhile is broken in two */
+        if (!GetConsoleScreenBufferInfo(screen, &info)) return;
+    }
+    FillConsoleOutputCharacterW(screen, L' ', info.dwSize.X * info.dwSize.Y, home, &done);
+    SetConsoleCursorPosition(screen, home);
+}
+
+static void print_answer(HANDLE screen, HANDLE out) {
+    static wchar_t row[WIDTH];
+    static char text[WIDTH * 4 + 1];
+    CONSOLE_SCREEN_BUFFER_INFO info;
+    COORD last = { 0, 0 };
+    DWORD count;
+    for (int step = 0, quiet = 0; step < LIMIT && quiet < QUIET; step++) {
+        Sleep(STEP);
+        if (!GetConsoleScreenBufferInfo(screen, &info)) return;
+        BOOL same = info.dwCursorPosition.X == last.X && info.dwCursorPosition.Y == last.Y;
+        quiet = same && last.Y > 0 ? quiet + 1 : 0;
+        last = info.dwCursorPosition;
+    }
+    for (COORD at = { 0, 0 }; at.Y <= last.Y; at.Y++) {
+        DWORD width = info.dwSize.X < WIDTH ? info.dwSize.X : WIDTH;
+        if (!ReadConsoleOutputCharacterW(screen, row, width, at, &count)) return;
+        while (count && row[count - 1] == L' ') count--;
+        int size = WideCharToMultiByte(CP_UTF8, 0, row, count, text, sizeof text - 1, NULL, NULL);
+        text[size++] = '\n';
+        WriteFile(out, text, size, &count, NULL);
+    }
+}
+
+int wmain(int argc, wchar_t **argv) {
+    if (argc > 2 && !wcscmp(argv[1], L"--start")) return start();
+    if (argc != 3) return 2;
+    DWORD pid = find_server(argv[1]);
+    if (!pid) return 3;
+    HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
+    FreeConsole();
+    /* A server that has just started may not have its console yet. */
+    for (int tries = 0; !AttachConsole(pid); tries++) {
+        if (tries == 30) return 4;
+        Sleep(100);
+    }
+    HANDLE input = open_console(L"CONIN$"), screen = open_console(L"CONOUT$");
+    if (input == INVALID_HANDLE_VALUE || screen == INVALID_HANDLE_VALUE) return 5;
+    BOOL visible = IsWindowVisible(GetConsoleWindow());
+    if (!visible) empty(screen);
+    if (!type(input, argv[2])) return 6;
+    if (visible) return 1;
+    print_answer(screen, out);
+    return 0;
 }

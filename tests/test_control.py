@@ -37,9 +37,18 @@ def test_start_needs_the_server(library):
 
 @pytest.mark.parametrize("code, text", [(3, "no running server"), (4, "code 4")])
 def test_send_reports_failure(tmp_path, monkeypatch, code, text):
-    monkeypatch.setattr(platform, "run_helper", lambda *_: code)
+    monkeypatch.setattr(platform, "run_helper", lambda *_: (code, ""))
     with pytest.raises(control.ControlError, match=text):
         control.send(tmp_path, "status")
+
+
+def test_answer(tmp_path, monkeypatch):
+    text = '\r\n\r\n>print_config\r\n{\r\n  "password": "a\\"b",\r\n  "x": 1\r\n}\r\n>\r\n'
+    monkeypatch.setattr(platform, "run_helper", lambda *_: (0, text))
+    reply = control.send(tmp_path, "print_config")
+    assert reply == '{\n  "password": "•••••",\n  "x": 1\n}'
+    monkeypatch.setattr(platform, "run_helper", lambda *_: (1, ""))
+    assert control.send(tmp_path, "status") is None
 
 
 @pytest.mark.parametrize("command", ["", "  ", "a\nb"])
@@ -77,7 +86,8 @@ def test_proton_start_and_send(proton, library):
     assert linux.last_proton(server, "3519390") == proton
     assert control.start(Settings(extra_arguments="--a")).wait(10) == 0
     assert call.read_text().splitlines() == [
-        "run", str(server / "Wreckfest2.exe"), "--local-server", "--a", "1203190"
+        "run", str(control.HELPER), "--start", linux.windows_path(server / "Wreckfest2.exe"),
+        "--local-server", "--a", "1203190",
     ]
     control.send(server, " bot_count 3 ")
     assert call.read_text().splitlines()[:4] == [
@@ -91,7 +101,7 @@ def test_helper_types_into_a_real_console(tmp_path):
     server = tmp_path / "Test Server"
     server.mkdir()
     shutil.copy(os.environ["COMSPEC"], server / "Wreckfest2.exe")
-    process = platform.start(server / "Wreckfest2.exe", ["/k"], "", "", "")
+    process = platform.start(control.HELPER, server / "Wreckfest2.exe", ["/k"], "", "", "")
     try:
         result = server / "typed.txt"
         deadline = time.monotonic() + 15
@@ -101,6 +111,7 @@ def test_helper_types_into_a_real_console(tmp_path):
         while not result.exists() and time.monotonic() < deadline:
             time.sleep(0.1)
         assert result.read_text().strip() == "ok"
+        assert control.send(server, "echo one& echo two").splitlines()[:2] == ["one", "two"]
         control.send(server, "exit")
         process.wait(10)
         with pytest.raises(control.ControlError, match="no running server"):
@@ -115,7 +126,7 @@ def test_kill(tmp_path):
     server = tmp_path / "Test Server"
     server.mkdir()
     shutil.copy(os.environ["COMSPEC"], server / "Wreckfest2.exe")
-    process = platform.start(server / "Wreckfest2.exe", ["/k"], "", "", "")
+    process = platform.start(control.HELPER, server / "Wreckfest2.exe", ["/k"], "", "", "")
     try:
         control.kill(server)
         process.wait(10)

@@ -17,6 +17,9 @@ MODES = {
     "": "Default",
     "bangerrace": "Banger race",
     "deathmatch": "Deathmatch",
+    "demolitionderby": "Demolition derby",
+    "gauntlet": "Gauntlet",
+    "lastmanstanding": "Last man standing",
     "suiciderace": "Suicide race",
     "waypointrace": "Waypoint race",
 }
@@ -92,7 +95,7 @@ class EventEditor(QGroupBox):
 
     def set_game_data(self, tracks: list[Track], ai_sets: dict[str, str]) -> None:
         self.tracks = {track.id: track for track in tracks}
-        self.choices["ai_set"] = {"": "Default", **ai_sets}
+        self.choices["ai_set"] = {"": "Default (all cars)", **ai_sets}
 
     def load(self, loop: EventLoop | None, index: int) -> None:
         self.loop = loop
@@ -102,6 +105,11 @@ class EventEditor(QGroupBox):
         self.setTitle(f"Race {index + 1}")
         names = {track.id: f"{track.venue}: {track.layout}" for track in self.tracks.values()}
         fill(self.track, names, loop.get(index, "track"))
+        track = self.tracks.get(loop.get(index, "track"))
+        allowed = track.modes if track else ()
+        self.choices["mode"] = {
+            mode: label for mode, label in MODES.items() if not allowed or mode in ("", *allowed)
+        }
         for field, combo in self.combos.items():
             fill(combo, self.choices[field], loop.get(index, field))
         for field, box in self.numbers.items():
@@ -138,5 +146,6 @@ def fill(combo: QComboBox, choices: dict[str, str], current: str) -> None:
         for value, label in choices.items():
             combo.addItem(label, value)
         if current not in choices:
-            combo.addItem(f"{current} (unknown)", current)
+            name = f"{MODES[current]} (not here)" if current in MODES else f"{current} (unknown)"
+            combo.addItem(name, current)
         combo.setCurrentIndex(combo.findData(current))

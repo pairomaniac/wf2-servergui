@@ -17,8 +17,7 @@ The game changes between builds. When a source conflicts with the installed game
 | Separator for multiple **event rule** flags | G: spaces. T: only `\|` works; spaces, commas or upper case drop ALL flags silently | Write ` \| ` |
 | Separator for multiple **server** flags | G and W: spaces. U, build 385103: ` \| ` keeps two flags through `print_config` and shutdown; with spaces the server dropped them all | Write ` \| ` |
 | Separator for cup and car restriction flags | No multi-flag test found | Unknown |
-| Damage ids | G: `damage_race`, `damage_derby`. R: `normal`, `realistic`, `wrecker`; T: empty becomes `normal` | List them with the `damage` console command |
-| Game mode `folkrace` | G lists it. R never saw it, but the full list is in encrypted files | Allow with a warning. T/R confirmed: `bangerrace`, `waypointrace`, `suiciderace`, `deathmatch` |
+| Damage ids | G: `damage_race`, `damage_derby`. R and U (the `damage` command, build 385103): `normal`, `realistic`, `wrecker`; empty becomes `normal`. Other values load without an error | Offer the three |
 | `race end timer disabled` | G. W writes `race timer disabled` | Use G |
 
 Reading flags: accept either separator by matching known tokens. Keep unknown text unchanged.
@@ -77,7 +76,7 @@ From the guide (G):
 
 ## Event (`.becl`)
 
-Limits (G): 1024 events per loop, laps 1-500, time limit 1-1440 min, participants 1-24, bots 0-24,
+Limits (G, except laps): 1024 events per loop, laps 1-250 (U, build 385103: G says 500, the server cuts it), time limit 1-1440 min, participants 1-24, bots 0-24,
 reset delay 0-20 s.
 
     {
@@ -85,7 +84,7 @@ reset delay 0-20 s.
         "level id": "track10_1",
         "weather path": "data/property/weather/track10_1.weat",
         "weather intent path": "",
-        "ai set path": "career/ai-class-all.aist",
+        "ai set path": "runtime/career/ai-class-all.aist",
         "game mode id": "waypointrace"
       }],
       "rules": [{
@@ -110,24 +109,42 @@ reset delay 0-20 s.
 - `eventloop save` also writes `weather intent path`, `collecting order`, `team split (%)` and
   `car restriction` for every event (U).
 - Each layout's `.evse` file names a `weather/*.weli` list, which holds the weathers it allows (U).
+- Race types (U, build 385103, every type on all 47 layouts). The server silently gives a race the layout's
+  first type if the layout does not allow the one in the file. An id that no layout has gives "Invalid game
+  mode id" in the log; `folkrace` is one.
+
+  | Layouts | Types, the server's own choice first |
+  |---|---|
+  | Racing (33) | `bangerrace`, `gauntlet` |
+  | Derby (5) | `deathmatch`, `demolitionderby`, `lastmanstanding` |
+  | Suicide (6) | `suiciderace` |
+  | Waypoint (3) | `waypointrace` |
+
+  `lastmanstanding` was tried on 2 of the derby layouts. In the unpacked `.evse` file the uint32 at offset 8
+  is 1 for racing and 2 for derby. Suicide and waypoint layouts name their type as
+  `data/property/gamemode/<type>.gmde`.
+- An empty loop loads, and the event loop is then disabled. If `default_loop.becl` or `server_cup_config.ccnl`
+  is missing, the server writes its own at start: 44 races and 6 cups (U).
 - `ai_sets/*.aist` have a display name under `VEHICLE_AI_SET_NAME` (U).
 - Weather is per track. The number in `track01_2.weat` is the weather variant, not the layout (R).
 - AI sets (T): `career/ai-class-all.aist` and the class variants `-a` to `-d` (b and c inferred), or a full
   `data/property/career/ai_sets/...aist` path. The short form `career/ai_sets/...` is rejected.
-  U, build 385103: `career/ai-class-all.aist` is now rejected too ("Invalid AI set path" in the log), an empty
-  path and `data/property/career/ai_sets/racing.aist` are accepted. With a rejected path the bots still joined.
+  U, build 385103: the classes are now `runtime/career/ai-class-all.aist` and `-a` to `-d`. The old names give
+  "Invalid AI set path" in the log. For those and for an empty path the server uses
+  `runtime/career/ai-class-all.aist`. `data/property/career/ai_sets/singles/<car>.aist` work too.
 - 24 cars including bots is a hard cap (T).
 - Collecting orders (R): `Collecting None`, `Collecting Sequential`, `Collecting Random`, `Collecting Free`.
-- Rule flags accepted (T): `disable car resets`, `disable tuning`, `disable upgrades`,
-  `disable wrong way limiter`. In exe or guide: `disable class a|b|c|d`, `disable off board camera`,
-  `disable special vehicles`, `disable mechanical particle effects`.
+- Rule flags that the server kept (U, build 385103): `disable car resets`, `disable tuning`, `disable upgrades`,
+  `disable wrong way limiter`, `disable class a` to `d`, `disable special vehicles`, `disable off-board camera`.
+  It dropped `disable off board camera` and `disable mechanical particle effects`.
 - Turning resets off is the flag, not a delay of 0 (R).
 
 ## Cup (`.ccnl`)
 
 - `cup start N` and `cup abandon` work on a cup made by this project (T). `car restriction` entries with no
   flag allow only those cars; with `reverse rule` they ban them (U, from the shipped cups).
-- At most 9 cups (G).
+- At most 9 cups (G). With 10, or with an unknown start order, the server reads none of them (U).
+- If one cup names an event loop that does not exist, no cup can be started (U).
 - `race settings`: `point distribution`, `flags`, `start order`, `points for best lap time`,
   `points for highest score`, `last race multiplier`. One object in a list.
 - Start orders: `random`, `points`, `points reversed`, `last race`, `last race reversed`.
@@ -248,8 +265,10 @@ Tested on 2026-12-27 with build 385103 and Proton-CachyOS 11.0-100, `--local-ser
   `AttachConsole`, open `CONIN$`, `WriteConsoleInputW`. A command took about 0.2 s.
 - `shutdown` sent this way ended the server in 1.1 s with exit code 0.
 - Events go to the log file when `log file name` is set. Replies to commands do not: they are only on
-  the console's screen, which the same kind of program can read (`ReadConsoleOutputCharacterW`). The
-  buffer wraps, so new lines overwrite old ones at the top.
+  the console's screen, which the same kind of program can read (`ReadConsoleOutputCharacterW`). New text
+  does not clear what was under it, so the helper empties the screen first.
+- The server makes its console with `AllocConsole`. Started with `STARTF_USESHOWWINDOW` and `SW_HIDE`, its
+  window stays hidden, and commands and reading work the same.
 - `print_config` was seen to print the config as JSON. Treat its output as holding the password.
 
 Not tested: a server that Steam started, other Proton versions, the real server on Windows.
@@ -259,8 +278,8 @@ Not tested: a server that Steam started, other Proton versions, the real server 
 `server_privilege.sprv` holds `roles` and `bans`. The formats below were written by the server itself after
 console commands with made-up IDs (T).
 
-- Role: `platform id` (Steam ID as a number), `role`. The names `moderator`, `leader`, `vip` and `admin` are
-  in the server's program (U); `admin`, `moderator` and `vip` have been loaded or set (T).
+- Role: `platform id` (Steam ID as a number), `role`. The roles are `admin`, `moderator` and `vip` (U, the
+  `roles` command, build 385103). With any other role in the file, such as `leader`, the server does not start.
 - Ban: `banned id`, `last moderator id` (0 for the server), `unban time point` (milliseconds since 1970),
   `times banned`, `ban type` (`suspended`, `silenced` or `censored`).
 - 18446744073709551615 (2^64 - 1) as the time means permanent.

@@ -94,7 +94,9 @@ resets, upgrades and tuning. **Copy…** makes a second loop from the first,
 and **Use this event loop** picks the one to run.
 
 To add a race, find the layout under **Single races** and press **Add to**.
-It takes its rules from the last race in the loop.
+It takes its rules from the last race in the loop. **New** and **Copy** make
+another loop. **Reset** on `default_loop`, and on the **Cups** heading, brings
+back the ones that come with the server.
 
 ## Cups
 
@@ -111,8 +113,8 @@ The server takes nine cups at most.
   <img src="assets/readme/roles-and-bans.png" alt="The Roles and Bans tab, with made-up Steam IDs" width="80%" />
 </p>
 
-Both go by Steam ID, the 17-digit number. A player can be admin, moderator,
-leader or VIP. A ban is for a set time or permanent: *suspended* cannot
+Both go by Steam ID, the 17-digit number. A player can be admin, moderator
+or VIP. A ban is for a set time or permanent: *suspended* cannot
 join, *silenced* cannot chat, and *censored* has their liveries hidden from
 others.
 
@@ -128,8 +130,11 @@ While the server runs you can:
 - **Play now** - switch to any track.
 - **Jump to this race** - go to a race in the event loop.
 - **Start this cup** and **End cup**. The event loop carries on after a cup.
-- Read the log and send any console command. The replies show up only in
-  the server's own window.
+- Read the log and send any console command. The server's answers show up in
+  the log.
+
+The server's console window stays hidden. If you start the server from Steam
+instead, the window is there and the answers show up only in it.
 
 **Stop server** shuts it down properly. The server keeps running if you
 close the GUI, and is found again when you open it.
@@ -147,11 +152,11 @@ that before sending them to anyone.
 
 - **Weather cannot be chosen.** The server ignores the weather in an event
   loop and picks one that the track allows.
-- **"Races name bot cars that the server rejects".** The event loop that
-  comes with the server names a file that is not there. **Use default**
-  clears it.
-- **A track that you add gets its race type from a guess**, going by the
-  layout's name. Check it.
+- **"Races name bot cars that the server does not know".** An event loop from
+  an older version of the server has old names in it. **Update names** fixes
+  them.
+- **The server does not start after 0.1 gave someone the Leader role.** The
+  server has no such role. Give them another one, or remove it.
 
 ## Planned
 

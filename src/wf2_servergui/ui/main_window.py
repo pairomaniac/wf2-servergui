@@ -41,7 +41,7 @@ LOGO_HEIGHT = 40
 
 
 class MainWindow(QMainWindow):
-    sent = Signal(str, str)  # command, error or empty
+    sent = Signal(str, str, object)  # command, error or empty, answer or None
 
     def __init__(self) -> None:
         super().__init__()
@@ -238,6 +238,8 @@ class MainWindow(QMainWindow):
             notices.append(
                 "The server is running. Stop it to edit: it overwrites these files on shutdown."
             )
+        for file in self.roles.files():
+            notices += [f"The server will not start: {problem}." for problem in file.problems()]
         if self.names_missing:
             notices.append(
                 "Some track or car names could not be read from the server's files, so ids are "
@@ -348,24 +350,25 @@ class MainWindow(QMainWindow):
         server_dir = self.server_dir
 
         def work() -> None:
+            answer, error = None, ""
             try:
-                control.send(server_dir, command)
-                error = ""
+                answer = control.send(server_dir, command)
             except control.ControlError as problem:
                 error = str(problem)
-            self.sent.emit(command, error)
+            self.sent.emit(command, error, answer)
 
         threading.Thread(target=work, daemon=True).start()
 
-    def command_sent(self, command: str, error: str) -> None:
+    def command_sent(self, command: str, error: str, answer: str | None) -> None:
         if error:
             if command == "shutdown":
                 self.stopping_since = None
             self.show_error("Not sent", error)
-        else:
-            self.statusBar().showMessage(
-                f"Sent: {command}. The reply, or a refusal, is in the server's own window.", 8000
-            )
+            return
+        if answer is not None:
+            self.log.show_answer(command, answer)
+        place = "the server's own window" if answer is None else "the Log tab"
+        self.statusBar().showMessage(f"Sent. The server's answer is in {place}.", 8000)
 
     def show_error(self, title: str, text: str) -> None:
         QMessageBox.critical(self, title, text)

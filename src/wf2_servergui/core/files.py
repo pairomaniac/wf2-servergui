@@ -17,6 +17,11 @@ class SaveRefused(Exception):
     """Nothing was written."""
 
 
+def backup_path(path: Path) -> Path:
+    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+    return path.with_name(f"{path.name}.{stamp}.bak")
+
+
 def write_atomic(path: Path, raw: bytes) -> None:
     """Write a temp file in the same folder, then swap it in. Keeps the old file's permissions."""
     handle, temp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=path.parent)
@@ -95,8 +100,7 @@ class JsonFile:
             raise SaveRefused(f"{self.path.name} has changed on disk since it was loaded.")
         backup = None
         if exists:
-            stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-            backup = self.path.with_name(f"{self.path.name}.{stamp}.bak")
+            backup = backup_path(self.path)
             shutil.copy2(self.path, backup)
         write_atomic(self.path, raw)
         self._raw = raw
