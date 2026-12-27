@@ -70,5 +70,6 @@ file, and it keeps the reputation it has with SmartScreen. Delete it when `launc
 - `src/wf2_servergui/core/platform/`: Windows and Linux differences.
 - `src/wf2_servergui/ui/`: PySide6 only. No file or process logic.
 - `launcher/`, `licenses/`, `tools/bundle.py`: the Windows build.
+- `assets/`: the logo. `ui/logo.png` is `servergui-logo-min.png` with its empty edges cut off.
 - `assets/readme/`: screenshots, taken with made-up names and IDs.
 - `tests/`: pytest. `tests/fixtures/` holds server files with dummy values.

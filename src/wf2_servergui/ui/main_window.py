@@ -1,9 +1,10 @@
 import threading
 import time
 from dataclasses import replace
+from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QCloseEvent
+from PySide6.QtGui import QCloseEvent, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -35,6 +36,8 @@ POLL_MS = 1000
 START_SECONDS = 90  # a new Proton prefix takes a while
 STOP_SECONDS = 15
 MODES = ("local", "online")
+LOGO = Path(__file__).parent / "logo.png"
+LOGO_HEIGHT = 40
 
 
 class MainWindow(QMainWindow):
@@ -51,6 +54,14 @@ class MainWindow(QMainWindow):
         self.stopping_since: float | None = None
         self.sent.connect(self.command_sent)
 
+        ratio = self.devicePixelRatioF()
+        picture = QPixmap(str(LOGO)).scaledToHeight(
+            round(LOGO_HEIGHT * ratio), Qt.TransformationMode.SmoothTransformation
+        )
+        picture.setDevicePixelRatio(ratio)
+        logo = QLabel()
+        logo.setPixmap(picture)
+        logo.setAccessibleName("Wreckfest 2 ServerGUI")
         self.state = QLabel()
         self.state.setTextFormat(Qt.TextFormat.RichText)
         self.mode = QComboBox()
@@ -66,7 +77,10 @@ class MainWindow(QMainWindow):
         bar = QFrame()
         bar.setObjectName("bar")
         top = QHBoxLayout(bar)
-        top.setContentsMargins(12, 9, 12, 9)
+        top.setContentsMargins(12, 7, 12, 7)
+        top.setSpacing(8)
+        top.addWidget(logo)
+        top.addSpacing(10)
         top.addWidget(self.state, 1)
         for widget in (self.mode, self.start_button, self.stop_button, self.kill_button):
             top.addWidget(widget)

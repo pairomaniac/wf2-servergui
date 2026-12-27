@@ -4,7 +4,7 @@ from importlib.metadata import version
 from PySide6.QtWidgets import QApplication
 
 from wf2_servergui.core.control import HELPER
-from wf2_servergui.ui.main_window import MainWindow
+from wf2_servergui.ui.main_window import LOGO, MainWindow
 from wf2_servergui.ui.theme import follow_system
 
 
@@ -19,7 +19,7 @@ def main() -> int:
     window.show()
     if "--selfcheck" in sys.argv:  # used by the build: everything loads and the window opens
         app.processEvents()
-        return 0 if HELPER.is_file() else 1
+        return 0 if HELPER.is_file() and LOGO.is_file() else 1
     return app.exec()
 
 

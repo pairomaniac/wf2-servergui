@@ -26,7 +26,8 @@ milestone 7 uses it.
 
 `ui/theme.py` holds them, in a light and a dark set that follow the system. They are picked from the game's
 key art: slate blue for the top bar and selections, dust greys for the background. Orange is only for the
-main action (*Start server*, *Save*) and the open tab. No game images are shipped.
+main action (*Start server*, *Save*) and the open tab. The logo uses the game's
+wordmark and key art. No other game images are shipped.
 
 ## Loading and saving
 
