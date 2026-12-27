@@ -6,24 +6,6 @@ from wf2_servergui.core import platform, settings, steam
 from wf2_servergui.core.settings import Settings
 
 
-@pytest.fixture
-def library(tmp_path, monkeypatch):
-    """A Steam install whose server is in a second library."""
-    root = tmp_path / "steam"
-    library = tmp_path / "Second library"
-    (root / "steamapps").mkdir(parents=True)
-    (library / "steamapps/common/Wreckfest 2 Dedicated Server").mkdir(parents=True)
-    escaped = str(library).replace("\\", "\\\\")
-    (root / "steamapps/libraryfolders.vdf").write_text(f'"0" {{ "path" "{escaped}" }}', "utf-8")
-    (library / "steamapps/appmanifest_3519390.acf").write_text(
-        '"installdir" "Wreckfest 2 Dedicated Server"', "utf-8"
-    )
-    monkeypatch.setattr(platform, "steam_roots", lambda: [root])
-    monkeypatch.setattr(platform, "config_dir", lambda: tmp_path / "config")
-    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
-    return library
-
-
 def local_appdata(library):
     server = library / "steamapps/common/Wreckfest 2 Dedicated Server"
     return platform.local_appdata(server, steam.SERVER_APP)

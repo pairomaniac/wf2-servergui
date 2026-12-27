@@ -1,12 +1,13 @@
 # Notes
 
-This document says how the GUI is meant to work. `core/` has milestone 1; the window is still empty.
+This document says how the GUI is meant to work. Milestones 1 and 2 are done.
 [FORMATS.md](FORMATS.md) has the facts about the server that these choices rest on.
 
 ## Settings
 
 The user can set the server folder, save folder, game folder (optional), Proton (Linux only)
-and extra launch parameters.
+and extra launch parameters. The Settings tab shows only the first two: the others come with the
+feature that uses them, launch settings in milestone 3 and the game folder in milestone 7.
 
 - Detect defaults through Steam: `libraryfolders.vdf`, then `appmanifest_<appid>.acf` for the
   folder name. Windows: Steam path from the registry. Linux: native, Flatpak and Snap Steam
@@ -26,7 +27,11 @@ and extra launch parameters.
 - Refuse to save while the server runs.
 - Preserve `bbmeta`, every unknown key and key order.
 - Keep Steam IDs as Python int; pass them through Qt as strings.
-- Validate flag tokens: the server silently ignores unknown ones.
+- Keep unknown flags and show them in the UI: the server silently ignores tokens it does not know.
+- Several flags are written with ` | `. Flags separated by spaces are ignored by the server; the UI says so
+  and corrects them on the next change.
+- The UI shows countdown and voting times in seconds and bans in minutes.
+- While the server runs the fields are read-only, so values can still be copied.
 - Refuse to save if the file has changed on disk since it was loaded.
 - Save: validate, back up as `<name>.<timestamp>.bak`, write a temp file in the same directory,
   `os.replace`. Backups are never deleted.
@@ -40,6 +45,8 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Track names and previews
 
+- The Events tab lists event loops, cups and single races (venues with their layouts) on the left and the
+  selected entry on the right. The event loop in use is chosen there. Venues follow the game's own order.
 - Names come from the server's own files, so the game is not needed.
 - Fallback order: name, then track id. An unreadable file must never raise into the UI or block saving.
 - Always save the track id, never the display name.
@@ -47,8 +54,8 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Console control
 
-- One interface, two backends. Windows: console API or a pseudo-console. Linux: pty first
-  (FORMATS.md, *Console control on Linux*).
+- One interface, two backends. Windows: console API or a pseudo-console. Linux: a small helper .exe
+  run in the server's Proton prefix (FORMATS.md, *Console control on Linux*).
 - If sending fails, say so. Do not silently kill the server; offer a forced stop as a separate action.
 
 ## Milestones
@@ -64,7 +71,4 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Open questions
 
-- Time units in the UI: milliseconds and minutes as in the files, or seconds and days.
-- While the server runs: greyed-out tabs as in the mockup, or read-only fields that allow copying.
-- Whether the server console under Proton is a terminal or its own window. Decides the Linux backend.
 - Format of a ban entry in `server_privilege.sprv`. Preserve existing entries untouched until known.

@@ -15,7 +15,7 @@ The game changes between builds. When a source conflicts with the installed game
 | Topic | Sources | Rule until settled |
 |---|---|---|
 | Separator for multiple **event rule** flags | G: spaces. T: only `\|` works; spaces, commas or upper case drop ALL flags silently | Write ` \| ` |
-| Separator for multiple **server** flags | G and W: spaces. Never tested by wf2s | Unknown. Test with two flags and `print_config` |
+| Separator for multiple **server** flags | G and W: spaces. U, build 385103: ` \| ` keeps two flags through `print_config` and shutdown; with spaces the server dropped them all | Write ` \| ` |
 | Separator for cup and car restriction flags | No multi-flag test found | Unknown |
 | Damage ids | G: `damage_race`, `damage_derby`. R: `normal`, `realistic`, `wrecker`; T: empty becomes `normal` | List them with the `damage` console command |
 | Game mode `folkrace` | G lists it. R never saw it, but the full list is in encrypted files | Allow with a warning. T/R confirmed: `bangerrace`, `waypointrace`, `suiciderace`, `deathmatch` |
@@ -63,9 +63,12 @@ From the guide (G):
 
 - Flags: `leader enabled`, `idle kicker disabled`, `race end timer disabled`, `event loop disabled`,
   `hide default user liveries`, `disable auto-admin`, `cup auto rotate`. `flags` holds multi-word
-  tokens; the separator is disputed, see the table above before writing more than one.
+  tokens; write ` | ` between them, see the table above.
 - Limits: name 48 characters, description 512, password 32, countdown 30000-500000 ms,
   voting 10000-30000 ms, ban durations 1-525600 min, report limits 0 = off, port default 30100/UDP.
+- Ban sections seen in a live file (U): `auto ban report limits`, `server ban durations`,
+  `admin ban durations`, `default ban durations`. `net server config` also has `public address`: the
+  host:port players use through a tunnel, going by the help of the `public_address` command.
 - `log file name` is a filename only, written to the save directory. Empty disables logging.
 - `event loop name` has no extension or path. A cup's `event loop` does include `.becl`.
 
@@ -99,6 +102,8 @@ reset delay 0-20 s.
 - Weather is per track. The number in `track01_2.weat` is the weather variant, not the layout (R).
 - AI sets (T): `career/ai-class-all.aist` and the class variants `-a` to `-d` (b and c inferred), or a full
   `data/property/career/ai_sets/...aist` path. The short form `career/ai_sets/...` is rejected.
+  U, build 385103: `career/ai-class-all.aist` is now rejected too ("Invalid AI set path" in the log), an empty
+  path and `data/property/career/ai_sets/racing.aist` are accepted. With a rejected path the bots still joined.
 - 24 cars including bots is a hard cap (T).
 - Collecting orders (R): `Collecting None`, `Collecting Sequential`, `Collecting Random`, `Collecting Free`.
 - Rule flags accepted (T): `disable car resets`, `disable tuning`, `disable upgrades`,
@@ -126,10 +131,18 @@ Under `<server>/data/property/`: `event/trackNN/*.evse` (track layouts, ignore `
 These shipped files are binary, including `.becl` and `default_event_rotation.becl`, so do not
 json.load them (R). Layout: 20-byte header, uint32 little-endian payload length at offset 12, then one LZ4 block from
 offset 20. Display names follow keys such as `EVENT_TITLE_...` as a uint32 length plus UTF-8.
-`tools/probe_gamedata.py` has a pure Python decoder: no `lz4` package, it needs compiling on new Python versions.
+`core/tracks.py` has a pure Python decoder: no `lz4` package, it needs compiling on new Python versions.
 
 All 47 track layouts have a readable name in the server's files, and the game's files give the same
 names (U, probe run 2026-12-27).
+
+Other names in the same files (U): `ENVIRONMENT_LOCATION` (country), `ENVIRONMENT_DESCRIPTION`,
+`EVENT_DESCRIPTION`, and `WEATHER_NAME` in `weather/*.weat`. `event/order.evol` lists the venues in
+order: tag, version, count, then ids as uint32 length plus text.
+
+Shipped event loops (U): each event has the tag `lvlm`, two uint32 values and five texts (track, weather,
+two unidentified, mode), then the tag `urve`, two uint32 values, laps and time limit. The order of the texts
+after the track is inferred from the JSON files: they are empty in the shipped loops.
 
 ### Track previews
 
@@ -163,6 +176,7 @@ No RCON or network control. Commands are typed into the server's console.
 |---|---|
 | `shutdown` | Graceful stop, about 2 s (T) |
 | `exit`, `quit` | Immediate stop (R) |
+| `eventloop list` | Prints the events, counted from 0 (U) |
 | `eventloop reload` | Reload the loop, restarts at event 1 and reloads the level (T). Do not use during a cup (T) |
 | `eventloop select N` | Jump to event N, 0-based (T) |
 | `cup reload` | Reload cups; refused while a cup runs |
@@ -172,17 +186,40 @@ No RCON or network control. Commands are typed into the server's console.
 
 Name, password, port and ban settings in the file are read only at startup.
 
-## Console control on Linux: partly solved
+### Commands in the server's own help
 
-Confirmed on our setup (U): commands typed into the server's normal console work under Proton.
-Not confirmed: sending them from another program.
+Read from the help texts in the installed `Wreckfest2.exe` on 2026-12-27 (U). Of these, `print_config`,
+`idle_kick`, `cup_auto_rotate`, `status`, `damage` and `eventloop list` have been sent by this project.
 
-wf2s injects keystrokes with the Windows console API (`AttachConsole`, `WriteConsoleInput`). None of the
-three reference projects sends console commands on Linux; WSM2's Linux edition uses SIGTERM, then SIGKILL.
+| Group | Commands |
+|---|---|
+| Server | `version`, `status`, `restart`, `print_config`, `message` (send chat), `show_join_errors` |
+| Identity, print or set | `name`, `description`, `password` (`disabled` clears it), `public_address` (host:port of a tunnel, `disabled` clears it) |
+| Flags, print or set | `race_director`, `idle_kick`, `race_end_timer`, `cup_auto_rotate` |
+| Lobby | `countdown` (seconds), `restart_countdown`, `race_end` (abandon the race without results) |
+| Current event | `event`, `rules`, `level` or `track`, `levels` or `tracks`, `weather`, `weathers`, `laps`, `grid_size`, `team_split`, `collectingOrder`, `damage` |
+| Bots | `add_bot` or `bot`, `bot_count` or `bots` |
+| Players | `players` or `plrs`, `users` or `clients`, `kick` (player id), `ban`, `censor`, `silence` (user id, duration), `pardon` or `unban`, `banlist`, `roles`, `role` |
+| Mods | `mod_enable`, `mod_disable` |
+| `eventloop` | `enable`, `disable`, `load`, `reload`, `create`, `save`, `list`, `inspect`, `next`, `select`, `replace`, `insert`, `remove` |
+| `cup` | `start`, `abandon`, `reload` |
 
-Options to try, in order:
+`eventloop` also counts its index from 0 in its error texts.
 
-1. Start the server under a pseudo-terminal and write `shutdown\r` to it. Wine can connect a console
-   program to a Unix terminal, but Proton's wrapper may break this. Untested.
-2. A small helper .exe run inside the same Proton prefix that uses the console API.
-3. SIGTERM to the server process. Check whether files are still written correctly.
+## Console control on Linux
+
+Tested on 2026-12-27 with build 385103 and Proton-CachyOS 11.0-100, `--local-server` (U):
+
+- The server starts outside Steam with `proton run` or `proton runinprefix`, `SteamAppId=1203190`,
+  `STEAM_COMPAT_DATA_PATH` and `STEAM_COMPAT_CLIENT_INSTALL_PATH`. Steam was running. It was ready in about 3.5 s.
+- The server opens a console of its own. A pseudo-terminal around Proton therefore gets no output, and
+  what is typed into it does not reach the server.
+- A small Windows program run in the same prefix with `proton runinprefix` can type into that console:
+  `AttachConsole`, open `CONIN$`, `WriteConsoleInputW`. A command took about 0.2 s.
+- `shutdown` sent this way ended the server in 1.1 s with exit code 0.
+- Events go to the log file when `log file name` is set. Replies to commands do not: they are only on
+  the console's screen, which the same kind of program can read (`ReadConsoleOutputCharacterW`). The
+  buffer wraps, so new lines overwrite old ones at the top.
+- `print_config` was seen to print the config as JSON. Treat its output as holding the password.
+
+Not tested: a server that Steam started, other Proton versions, the same method on Windows.

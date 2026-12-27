@@ -17,7 +17,12 @@ FLAGS = (
     "cup auto rotate",
 )
 MAX_LENGTH = {"name": 48, "description": 512, "password": 32}
-MAX_DURATION = 525600
+COUNTDOWN = (30000, 500000)  # ms
+VOTING = (10000, 30000)  # ms
+BAN_DURATION = (1, 525600)  # min
+BAN_KINDS = ("censor", "silence", "suspend")
+REPORT_LIMITS = "auto ban report limits"
+DURATIONS = ("server ban durations", "admin ban durations", "default ban durations")
 
 
 class ServerConfig(JsonFile):
@@ -25,6 +30,9 @@ class ServerConfig(JsonFile):
         super().__init__(save_dir / FILE_NAME)
         self.net = section(self.data, "net server config")
         self.game = section(self.data, "game server config")
+        self.bans = {
+            key: section(self.game, key, required=False) for key in (REPORT_LIMITS, *DURATIONS)
+        }
 
     def problems(self) -> list[str]:
         """Values the server does not accept. Missing keys are left to the server."""
@@ -55,13 +63,12 @@ class ServerConfig(JsonFile):
             found.append("event loop name: must have no folder or extension")
         text(self.game, "flags")
         number(self.net, "game port", 1, 65535)
-        number(self.game, "countdown time", 30000, 500000)
-        number(self.game, "voting time", 10000, 30000)
-        limits = section(self.game, "auto ban report limits", required=False)
-        durations = section(self.game, "server ban durations", required=False)
-        for kind in ("censor", "silence", "suspend"):
-            number(limits, f"{kind} report limit", 0)
-            number(durations, f"{kind} duration", 1, MAX_DURATION)
+        number(self.game, "countdown time", *COUNTDOWN)
+        number(self.game, "voting time", *VOTING)
+        for kind in BAN_KINDS:
+            number(self.bans[REPORT_LIMITS], f"{kind} report limit", 0)
+            for key in DURATIONS:
+                number(self.bans[key], f"{kind} duration", *BAN_DURATION)
         return found
 
     def save(self, is_running: Callable[[], bool]) -> Path:
@@ -82,10 +89,29 @@ def section(parent: dict, key: str, required: bool = True) -> dict:
 
 
 def split_flags(text: str) -> tuple[list[str], str]:
-    """Return (known flags, unknown rest). The separator is disputed, so spaces and | both work."""
+    """Return (known flags, unknown rest). Also reads flags separated by spaces."""
     known = []
     for flag in FLAGS:
         text, count = re.subn(rf"(?<![^\s|]){re.escape(flag)}(?![^\s|])", "|", text)
         if count:
             known.append(flag)
     return known, " ".join(re.split(r"[\s|]+", text)).strip()
+
+
+def set_flag(text: str, flag: str, on: bool) -> str:
+    """Add or remove one flag and leave the rest of the text alone.
+
+    The server drops every flag when several are separated by spaces, so that is corrected.
+    """
+    known, rest = split_flags(text)
+    if on == (flag in known):
+        return text
+    if spaces_between_flags(text):
+        text = " | ".join([*known, rest] if rest else known)
+    if on:
+        return f"{text} | {flag}" if text.strip() else flag
+    return re.sub(rf"[\s|]*(?<![^\s|]){re.escape(flag)}(?![^\s|])", "", text).lstrip(" |")
+
+
+def spaces_between_flags(text: str) -> bool:
+    return "|" not in text and len(split_flags(text)[0]) > 1

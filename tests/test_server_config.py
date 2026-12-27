@@ -6,7 +6,7 @@ from pathlib import Path
 import pytest
 
 from wf2_servergui.core.files import SaveRefused
-from wf2_servergui.core.server_config import FILE_NAME, ServerConfig, split_flags
+from wf2_servergui.core.server_config import FILE_NAME, ServerConfig, set_flag, split_flags
 
 FIXTURE = Path(__file__).parent / "fixtures" / FILE_NAME
 
@@ -140,3 +140,21 @@ def test_damaged_file_raises_value_error(path, raw):
 )
 def test_split_flags(text, expected):
     assert split_flags(text) == expected
+
+
+@pytest.mark.parametrize(
+    "text, flag, on, expected",
+    [
+        ("", "cup auto rotate", True, "cup auto rotate"),
+        ("new thing", "cup auto rotate", True, "new thing | cup auto rotate"),
+        ("new thing | cup auto rotate", "cup auto rotate", False, "new thing"),
+        ("cup auto rotate|a  b", "cup auto rotate", False, "a  b"),
+        ("leader enabled | cup auto rotate | x", "cup auto rotate", False, "leader enabled | x"),
+        ("leader enabled cup auto rotate", "event loop disabled", True,
+         "leader enabled | cup auto rotate | event loop disabled"),
+        ("cup auto rotate leader enabled", "cup auto rotate", False, "leader enabled"),
+        ("leader enabled", "leader enabled", True, "leader enabled"),
+    ],
+)
+def test_set_flag(text, flag, on, expected):
+    assert set_flag(text, flag, on) == expected

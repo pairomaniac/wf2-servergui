@@ -49,8 +49,11 @@ def local_appdata(server_dir: Path, app_id: str) -> Path | None:
     return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local")
 
 
-def process_paths() -> Iterator[str]:
-    """Full path of every process, or only its file name when Windows does not tell the path."""
+def processes() -> Iterator[list[str]]:
+    """The full path of every process, or only its file name when Windows does not tell the path.
+
+    Arguments are not included: Windows has no simple way to read them.
+    """
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
     kernel32.CreateToolhelp32Snapshot.argtypes = [wintypes.DWORD, wintypes.DWORD]
@@ -87,7 +90,7 @@ def process_paths() -> Iterator[str]:
         if not more:
             raise ctypes.WinError(ctypes.get_last_error())
         while more:
-            yield full_path(entry.th32ProcessID) or entry.szExeFile
+            yield [full_path(entry.th32ProcessID) or entry.szExeFile]
             more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
     finally:
         kernel32.CloseHandle(snapshot)

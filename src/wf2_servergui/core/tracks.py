@@ -1,0 +1,168 @@
+"""Track names from the installed game data. Read only."""
+
+import re
+import struct
+from dataclasses import dataclass
+from pathlib import Path
+
+HEADER = 20
+MAX_UNPACKED = 64 * 1024 * 1024
+
+
+def lz4_block(data):
+    """Decode one raw LZ4 block. Raises ValueError on damaged input."""
+    out = bytearray()
+    end = len(data)
+    pos = 0
+
+    def full_length(nibble):
+        nonlocal pos
+        total = nibble
+        while nibble == 15:
+            extra = data[pos]
+            pos += 1
+            total += extra
+            if extra < 255:
+                break
+        return total
+
+    try:
+        while True:
+            token = data[pos]
+            pos += 1
+            count = full_length(token >> 4)
+            if pos + count > end:
+                raise ValueError("literals run past the end")
+            out += data[pos : pos + count]
+            pos += count
+            if pos == end:
+                return bytes(out)
+            distance = int.from_bytes(data[pos : pos + 2], "little")
+            pos += 2
+            count = full_length(token & 15) + 4
+            if not 0 < distance <= len(out):
+                raise ValueError("bad match distance")
+            if len(out) + count > MAX_UNPACKED:
+                raise ValueError("unpacked data too large")
+            # A match may overlap its own output, which repeats the last `distance` bytes.
+            pattern = bytes(out[-distance:])
+            out += (pattern * (count // distance + 1))[:count]
+    except IndexError as error:
+        raise ValueError("data ends too early") from error
+
+
+def unpack(path):
+    """Return the decoded payload of a game property file. Raises ValueError if it is not one."""
+    raw = path.read_bytes()
+    if len(raw) <= HEADER:
+        raise ValueError("too short")
+    size = struct.unpack_from("<I", raw, 12)[0]
+    payload = raw[HEADER : HEADER + size]
+    if not payload or len(payload) != size:
+        raise ValueError("payload length does not match")
+    return lz4_block(payload)
+
+
+def localised(data, key):
+    """Return the first text stored after `key`: key, uint32 length, UTF-8 text."""
+    for match in re.finditer(re.escape(key.encode()) + rb"_\d+(?:_\d+)?", data):
+        # A text of 48-57 bytes has a length byte that looks like a digit, so also try one back.
+        for start in (match.end(), match.end() - 1):
+            if start + 4 > len(data):
+                continue
+            length = struct.unpack_from("<I", data, start)[0]
+            chunk = data[start + 4 : start + 4 + length]
+            if not 0 < length <= 500 or len(chunk) != length:
+                continue
+            try:
+                text = chunk.decode("utf-8").rstrip("\0").strip()
+            except UnicodeDecodeError:
+                continue
+            if text and text.isprintable():
+                return text
+    return None
+
+
+def read_text(path, key, problems):
+    try:
+        return localised(unpack(path), key)
+    except (OSError, ValueError) as error:
+        problems.append(f"{path.name}: {error}")
+        return None
+
+
+@dataclass
+class Track:
+    """One layout of a venue. A name that cannot be read is replaced by the id."""
+
+    id: str
+    venue_id: str
+    venue: str
+    layout: str
+    country: str
+    description: str
+    venue_description: str
+
+
+def read_tracks(install: Path) -> tuple[list[Track], list[str]]:
+    """Return (tracks in the game's own order, problems)."""
+    tracks, problems = [], []
+    events = install / "data/property/event"
+    order = _venue_order(events / "order.evol")
+    folders = {file.parent for file in events.glob("*/*.evse")}
+    for folder in sorted(folders, key=lambda path: (order.get(path.name, len(order)), path.name)):
+        if folder.name == "menutrack":
+            continue
+        venue = _texts(
+            folder / f"{folder.name}.envi",
+            ("ENVIRONMENT_TITLE", "ENVIRONMENT_LOCATION", "ENVIRONMENT_DESCRIPTION"),
+            problems,
+        )
+        for file in sorted(folder.glob("*.evse")):
+            layout = _texts(file, ("EVENT_TITLE", "EVENT_DESCRIPTION"), problems)
+            tracks.append(
+                Track(
+                    id=file.stem,
+                    venue_id=folder.name,
+                    venue=venue[0] or folder.name,
+                    layout=layout[0] or file.stem,
+                    country=venue[1] or "",
+                    description=layout[1] or "",
+                    venue_description=venue[2] or "",
+                )
+            )
+    return tracks, problems
+
+
+def weather_names(install: Path) -> dict[str, str]:
+    """Names by file name without extension. A weather whose name cannot be read is left out."""
+    names = {}
+    for file in (install / "data/property/weather").glob("*.weat"):
+        name = _texts(file, ("WEATHER_NAME",), [])[0]
+        if name:
+            names[file.stem] = name
+    return names
+
+
+def _texts(path: Path, keys: tuple[str, ...], problems: list[str]) -> list[str | None]:
+    try:
+        data = unpack(path)
+    except (OSError, ValueError) as error:
+        problems.append(f"{path.name}: {error}")
+        return [None] * len(keys)
+    return [localised(data, key) for key in keys]
+
+
+def _venue_order(path: Path) -> dict[str, int]:
+    """Tag, version and count, then the venue ids as uint32 length plus text."""
+    try:
+        data = unpack(path)
+        count = struct.unpack_from("<I", data, 8)[0]
+        order, position = {}, 12
+        for index in range(count):
+            length = struct.unpack_from("<I", data, position)[0]
+            order[data[position + 4 : position + 4 + length].decode("ascii")] = index
+            position += 4 + length
+        return order
+    except (OSError, ValueError, struct.error):
+        return {}

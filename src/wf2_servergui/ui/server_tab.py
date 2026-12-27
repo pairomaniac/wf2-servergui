@@ -1,0 +1,238 @@
+from collections.abc import Callable
+
+from PySide6.QtCore import QSignalBlocker, Signal
+from PySide6.QtWidgets import (
+    QAbstractSpinBox,
+    QCheckBox,
+    QDoubleSpinBox,
+    QFormLayout,
+    QGridLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QPlainTextEdit,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
+
+from wf2_servergui.core.server_config import (
+    BAN_DURATION,
+    BAN_KINDS,
+    COUNTDOWN,
+    DURATIONS,
+    MAX_LENGTH,
+    REPORT_LIMITS,
+    VOTING,
+    ServerConfig,
+    set_flag,
+    spaces_between_flags,
+    split_flags,
+)
+
+FLAG_LABELS = {
+    "leader enabled": "Race director",
+    "idle kicker disabled": "Don't kick idle players",
+    "race end timer disabled": "No timeout after the first finisher",
+    "event loop disabled": "Don't advance through the event loop",
+    "hide default user liveries": "Hide custom liveries of normal users",
+    "disable auto-admin": "Don't make the host's Steam account admin",
+    "cup auto rotate": "Run cups back to back without voting",
+}
+DURATION_LABELS = ("Automatic bans", "Admin bans", "Other bans")
+
+
+class SecondsBox(QDoubleSpinBox):
+    """Shows milliseconds as seconds, with decimals only when they are needed."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.setDecimals(3)
+        self.setSuffix(" s")
+
+    def textFromValue(self, value: float) -> str:
+        return self.locale().toString(value, "g", 9)
+
+
+class ServerTab(QWidget):
+    changed = Signal()
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.config: ServerConfig | None = None
+        self.locked = False
+        # (widget, section, key, type in the file, function that shows a value)
+        self.fields: list[tuple[QWidget, str, str, type, Callable]] = []
+
+        identity = QGroupBox("Identity")
+        form = QFormLayout(identity)
+        self.name = self.line("net", "name")
+        self.description = QPlainTextEdit()
+        self.description.setFixedHeight(64)
+        self.description.textChanged.connect(
+            lambda: self.write("net", "description", self.description.toPlainText())
+        )
+        self.fields.append(
+            (self.description, "net", "description", str, self.description.setPlainText)
+        )
+        self.password = self.line("net", "password")
+        self.password.setEchoMode(QLineEdit.EchoMode.Password)
+        show = QCheckBox("Show")
+        show.toggled.connect(
+            lambda on: self.password.setEchoMode(
+                QLineEdit.EchoMode.Normal if on else QLineEdit.EchoMode.Password
+            )
+        )
+        password_row = QHBoxLayout()
+        password_row.addWidget(self.password)
+        password_row.addWidget(show)
+        self.port = self.number("net", "game port", 1, 65535)
+        self.log_file = self.line("net", "log file name")
+        self.log_file.setPlaceholderText("Empty = no log file")
+        form.addRow("Name", self.name)
+        form.addRow("Description", self.description)
+        form.addRow("Password", password_row)
+        form.addRow("Game port (UDP)", self.port)
+        form.addRow("Log file name", self.log_file)
+
+        rotation = QGroupBox("Lobby")
+        form = QFormLayout(rotation)
+        self.countdown = self.seconds("countdown time", COUNTDOWN)
+        self.voting = self.seconds("voting time", VOTING)
+        form.addRow("Countdown", self.countdown)
+        form.addRow("Voting time", self.voting)
+
+        flags = QGroupBox("Server flags")
+        layout = QVBoxLayout(flags)
+        self.flags: dict[str, QCheckBox] = {}
+        for flag, label in FLAG_LABELS.items():
+            check = QCheckBox(label)
+            check.setToolTip(f"Writes the flag: {flag}")
+            check.toggled.connect(lambda on, flag=flag: self.write_flag(flag, on))
+            self.flags[flag] = check
+            layout.addWidget(check)
+        self.flag_note = QLabel()
+        self.flag_note.setWordWrap(True)
+        layout.addWidget(self.flag_note)
+        layout.addStretch()
+
+        bans = QGroupBox("Moderation")
+        grid = QGridLayout(bans)
+        for column, kind in enumerate(BAN_KINDS, 1):
+            grid.addWidget(QLabel(kind.capitalize()), 0, column)
+            limit = self.number(REPORT_LIMITS, f"{kind} report limit", 0, 1000)
+            limit.setSpecialValueText("Off")
+            grid.addWidget(limit, 1, column)
+            for row, section in enumerate(DURATIONS, 2):
+                box = self.number(section, f"{kind} duration", *BAN_DURATION)
+                box.setSuffix(" min")
+                box.setSingleStep(60)
+                grid.addWidget(box, row, column)
+        for row, label in enumerate(("Auto-ban after reports", *DURATION_LABELS), 1):
+            grid.addWidget(QLabel(label), row, 0)
+        grid.setColumnStretch(4, 1)
+
+        layout = QGridLayout(self)
+        layout.addWidget(identity, 0, 0)
+        layout.addWidget(rotation, 1, 0)
+        layout.addWidget(flags, 0, 1, 2, 1)
+        layout.addWidget(bans, 2, 0, 1, 2)
+        layout.setRowStretch(3, 1)
+        layout.setColumnStretch(0, 3)
+        layout.setColumnStretch(1, 2)
+
+    def line(self, section: str, key: str) -> QLineEdit:
+        edit = QLineEdit()
+
+        def show(value: str) -> None:
+            # A longer value from the file is shown whole, so that it can be corrected.
+            length = len(value.encode("utf-16-le")) // 2
+            edit.setMaxLength(max(MAX_LENGTH.get(key, 255), length))
+            edit.setText(value)
+            edit.setCursorPosition(0)
+
+        edit.textEdited.connect(lambda text: self.write(section, key, text))
+        self.fields.append((edit, section, key, str, show))
+        return edit
+
+    def number(self, section: str, key: str, low: int, high: int) -> QSpinBox:
+        box = QSpinBox()
+
+        def show(value: int) -> None:
+            box.setRange(min(low, value), max(high, value))
+            box.setValue(value)
+
+        box.valueChanged.connect(lambda value: self.write(section, key, value))
+        self.fields.append((box, section, key, int, show))
+        return box
+
+    def seconds(self, key: str, limits: tuple[int, int]) -> SecondsBox:
+        box = SecondsBox()
+
+        def show(value: int) -> None:
+            box.setRange(min(limits[0], value) / 1000, max(limits[1], value) / 1000)
+            box.setValue(value / 1000)
+
+        box.valueChanged.connect(lambda value: self.write("game", key, round(value * 1000)))
+        self.fields.append((box, "game", key, int, show))
+        return box
+
+    def values(self, section: str) -> dict:
+        config = self.config
+        if config is None:
+            return {}
+        return {"net": config.net, "game": config.game, **config.bans}[section]
+
+    def write(self, section: str, key: str, value: object) -> None:
+        self.values(section)[key] = value
+        self.changed.emit()
+
+    def write_flag(self, flag: str, on: bool) -> None:
+        self.write("game", "flags", set_flag(self.values("game")["flags"], flag, on))
+        self.show_flag_note()
+
+    def show_flag_note(self) -> None:
+        text = self.values("game").get("flags") or ""
+        unknown = split_flags(text)[1]
+        notes = []
+        if spaces_between_flags(text):
+            notes.append("These flags are separated by spaces, so the server ignores them all. "
+                         "Changing any flag here corrects that.")
+        if unknown:
+            notes.append(f"Unknown flags, kept as they are: {unknown}")
+        self.flag_note.setText("\n".join(notes))
+        self.flag_note.setVisible(bool(notes))
+
+    def load(self, config: ServerConfig) -> None:
+        self.config = config
+        for widget, section, key, kind, show in self.fields:
+            value = self.values(section).get(key)
+            with QSignalBlocker(widget):
+                show(value if type(value) is kind else kind())
+        flags = split_flags(self.config.game.get("flags") or "")[0] if self.has_flags() else []
+        for flag, check in self.flags.items():
+            with QSignalBlocker(check):
+                check.setChecked(flag in flags)
+        if self.has_flags():
+            self.show_flag_note()
+        else:
+            self.flag_note.hide()
+        self.set_locked(self.locked)
+
+    def has_flags(self) -> bool:
+        return isinstance(self.values("game").get("flags"), str)
+
+    def set_locked(self, locked: bool) -> None:
+        """Locked fields can still be read and copied. A key missing from the file is disabled."""
+        self.locked = locked
+        for widget, section, key, kind, _ in self.fields:
+            present = type(self.values(section).get(key)) is kind
+            widget.setToolTip("" if present else "Missing from the file, or not the expected type")
+            widget.setEnabled(present)
+            widget.setReadOnly(locked)
+            if isinstance(widget, QAbstractSpinBox):
+                buttons = QAbstractSpinBox.ButtonSymbols
+                widget.setButtonSymbols(buttons.NoButtons if locked else buttons.UpDownArrows)
+        for check in self.flags.values():
+            check.setEnabled(self.has_flags() and not locked)

@@ -3,8 +3,8 @@
 import sys
 
 if sys.platform == "win32":
-    from .windows import config_dir, local_appdata, process_paths, split_arguments, steam_roots
+    from .windows import config_dir, local_appdata, processes, split_arguments, steam_roots
 else:
-    from .linux import config_dir, local_appdata, process_paths, split_arguments, steam_roots
+    from .linux import config_dir, local_appdata, processes, split_arguments, steam_roots
 
-__all__ = ["config_dir", "local_appdata", "process_paths", "split_arguments", "steam_roots"]
+__all__ = ["config_dir", "local_appdata", "processes", "split_arguments", "steam_roots"]

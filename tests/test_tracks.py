@@ -1,0 +1,109 @@
+import struct
+
+import pytest
+
+from wf2_servergui.core import events, tracks
+
+
+def stored(body):
+    """Encode as an LZ4 block that holds only literals."""
+    size = len(body)
+    if size < 15:
+        return bytes([size << 4]) + body
+    full, rest = divmod(size - 15, 255)
+    return b"\xf0" + b"\xff" * full + bytes([rest]) + body
+
+
+def packed(body):
+    payload = stored(body)
+    return struct.pack("<I4sIII", 7, b"esve", 0, len(payload), 0) + payload
+
+
+def localised(key, text):
+    raw = text.encode()
+    return b"\x01\x02" + key.encode() + struct.pack("<I", len(raw)) + raw + b"\0\0"
+
+
+@pytest.fixture
+def install(tmp_path):
+    events = tmp_path / "data/property/event/track10"
+    events.mkdir(parents=True)
+    venue = localised("ENVIRONMENT_TITLE_1_2", "Crash Canyon")
+    (events / "track10.envi").write_bytes(packed(venue))
+    layout = localised("EVENT_TITLE_1_12", "Waypoint Race")
+    (events / "track10_1.evse").write_bytes(packed(layout))
+    (events / "track10_2.evse").write_bytes(b"not a game file" * 9)
+    # 50 bytes: the length byte is the ASCII digit "2".
+    (events / "track10_3.evse").write_bytes(packed(localised("EVENT_TITLE_1_12", "Ä" * 25)))
+    return tmp_path
+
+
+def test_names_with_fallback(install):
+    found, problems = tracks.read_tracks(install)
+    assert [(track.id, track.venue, track.layout) for track in found] == [
+        ("track10_1", "Crash Canyon", "Waypoint Race"),
+        ("track10_2", "Crash Canyon", "track10_2"),
+        ("track10_3", "Crash Canyon", "Ä" * 25),
+    ]
+    assert len(problems) == 1
+
+
+def test_venues_follow_the_game_order(install):
+    events = install / "data/property/event"
+    for venue in ("track01", "track20"):
+        (events / venue).mkdir()
+        (events / venue / f"{venue}_1.evse").write_bytes(b"")
+    ids = b"".join(struct.pack("<I", 7) + venue for venue in (b"track10", b"track01"))
+    (events / "order.evol").write_bytes(packed(b"rtsb" + struct.pack("<II", 0, 2) + ids))
+    found = [track.venue for track in tracks.read_tracks(install)[0]]
+    assert found == ["Crash Canyon"] * 3 + ["track01", "track20"]
+
+
+def test_weather_names(install):
+    folder = install / "data/property/weather"
+    folder.mkdir()
+    (folder / "a.weat").write_bytes(packed(localised("WEATHER_NAME_1_2", "Bright Day")))
+    (folder / "b.weat").write_bytes(b"damaged")
+    assert tracks.weather_names(install) == {"a": "Bright Day"}
+
+
+def test_empty_folder_gives_no_names(tmp_path):
+    assert tracks.read_tracks(tmp_path) == ([], [])
+
+
+@pytest.mark.parametrize("size", [0, 14, 15, 269, 270, 271, 5000])
+def test_lz4_literals(size):
+    body = bytes(i % 251 for i in range(size))
+    assert tracks.lz4_block(stored(body)) == body
+
+
+def test_lz4_overlapping_match():
+    # Literals "ab", then 8 bytes from 2 back, then the literal "!".
+    assert tracks.lz4_block(b"\x24ab\x02\x00\x10!") == b"abababababab"[:10] + b"!"
+
+
+@pytest.mark.parametrize("data", [b"", b"\x50ab", b"\x14a\x05\x00\x10!", b"\xf0\xff"])
+def test_lz4_damaged(data):
+    with pytest.raises(ValueError):
+        tracks.lz4_block(data)
+
+
+def binary_event(track, laps, minutes):
+    text = struct.pack("<I", len(track)) + track.encode() + bytes(16)
+    return b"lvlm" + struct.pack("<II", 2, 1) + text + b"urve" + struct.pack(
+        "<IIII", 6, 1, laps, minutes
+    )
+
+
+def test_shipped_event_loop(tmp_path):
+    body = b"fnce" + struct.pack("<II", 1, 2) + binary_event("track09_2", 8, 3)
+    path = tmp_path / "cup.becl"
+    path.write_bytes(packed(body + binary_event("track05_1", 3, 5)))
+    found = events.read_events(path)
+    assert [(event.track, event.laps, event.minutes) for event in found] == [
+        ("track09_2", "8", "3"),
+        ("track05_1", "3", "5"),
+    ]
+    path.write_bytes(packed(body[:-10]))
+    with pytest.raises(ValueError):
+        events.read_events(path)

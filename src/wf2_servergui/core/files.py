@@ -1,5 +1,6 @@
 """Load and save the server's JSON files without losing anything."""
 
+import copy
 import json
 import os
 import re
@@ -42,6 +43,11 @@ class JsonFile:
         self.data = json.loads(self._raw.decode("utf-8-sig"))
         if not isinstance(self.data, dict):
             raise ValueError("not a JSON object")
+        self._loaded = copy.deepcopy(self.data)
+
+    @property
+    def changed(self) -> bool:
+        return self.data != self._loaded
 
     def _encode(self) -> bytes:
         """Follow the loaded file's indent, line endings, BOM and final newline."""
@@ -74,4 +80,5 @@ class JsonFile:
         shutil.copy2(self.path, backup)
         write_atomic(self.path, raw)
         self._raw = raw
+        self._loaded = copy.deepcopy(self.data)
         return backup

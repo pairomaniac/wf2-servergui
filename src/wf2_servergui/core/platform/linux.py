@@ -26,8 +26,8 @@ def local_appdata(server_dir: Path, app_id: str) -> Path | None:
     return prefix / "drive_c/users/steamuser/AppData/Local"
 
 
-def process_paths(proc: Path = Path("/proc")) -> Iterator[str]:
-    """argv[0] of every process. Under Proton it is a Windows path."""
+def processes(proc: Path = Path("/proc")) -> Iterator[list[str]]:
+    """The command line of every process. Under Proton argv[0] is a Windows path."""
     for entry in proc.iterdir():
         if not entry.name.isdigit():
             continue
@@ -36,7 +36,7 @@ def process_paths(proc: Path = Path("/proc")) -> Iterator[str]:
         except OSError:  # the process ended, or is not ours to read
             continue
         if command:
-            yield command.split(b"\0")[0].decode("utf-8", "replace")
+            yield command.decode("utf-8", "replace").split("\0")
 
 
 def split_arguments(text: str) -> list[str]:
