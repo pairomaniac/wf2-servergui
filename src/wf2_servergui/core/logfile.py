@@ -12,6 +12,8 @@ STARTING = "--- Server log started ---"  # one log holds many starts
 STARTED = "Server Started"
 LEVEL = re.compile(r"Level loaded: (.+) \(\w+\)$")
 WEATHER = re.compile(r"Weather changed to (.+) \(\S+\)$")
+# Only online servers say this. The time before it tells it from a chat message.
+REACHABLE = re.compile(r"[\d-]+ [\d:.]+: Server is (un)?reachable\b")
 ERROR = re.compile(r"Server Error: (?:Validation Error: )?(.+)")
 # The server makes this one itself.
 NO_DEFAULT_LOOP = re.compile(r"Event loop '\S*default_loop\.becl' doesn't exist")
@@ -61,7 +63,8 @@ class LogReader:
     """Reads what has been added to the server's log since the last time.
 
     `errors` holds what the server rejected at its last start, `track` and `weather` the names of
-    the current ones, as far as the log tells.
+    the current ones, as far as the log tells. `reachable` is what the server found out about
+    being reached from the internet, or None.
     """
 
     def __init__(self, path: Path) -> None:
@@ -69,6 +72,7 @@ class LogReader:
         self.position: int | None = None
         self.errors: list[str] = []
         self.track = self.weather = ""
+        self.reachable: bool | None = None
         self._starting = False
 
     def read(self) -> tuple[str, bool]:
@@ -97,9 +101,12 @@ class LogReader:
                 self.track = match[1]
             elif match := WEATHER.search(line):
                 self.weather = match[1]
+            elif match := REACHABLE.match(line):
+                self.reachable = not match[1]
             if line.endswith(STARTING):
                 self.errors = []
                 self.track = self.weather = ""
+                self.reachable = None
                 self._starting = True
             elif line.endswith(STARTED):
                 self._starting = False

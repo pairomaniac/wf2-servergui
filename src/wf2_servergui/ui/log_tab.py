@@ -89,6 +89,14 @@ class LogTab(QWidget):
         names = (self.reader.track, self.reader.weather) if self.reader else ()
         return " · ".join(filter(None, names))
 
+    def reachable(self) -> bool | None:
+        """What the running server says about being reached from the internet."""
+        return self.reader.reachable if self.reader else None
+
+    def forget_reachable(self) -> None:
+        if self.reader:
+            self.reader.reachable = None
+
     def forget_errors(self) -> None:
         if self.reader:
             self.reader.errors = []

@@ -39,6 +39,22 @@ def test_errors_of_the_last_start(tmp_path):
     assert reader.errors == ["Invalid game mode id 'x' for race 3: track", "Twice"]
 
 
+def test_reachable(tmp_path):
+    path = tmp_path / "a.log"
+    time = "27-12-2026 20:13:09.874: "
+    reader = LogReader(path)
+    for text, expected in (
+        ("Server is reachable from public network.", True),
+        ("Someone: Server is unreachable.", True),  # a chat message
+        ("Server is unreachable.", False),
+        ("--- Server log started ---", None),
+    ):
+        with path.open("a", encoding="utf-8") as file:
+            file.write(f"{time}{text}\n")
+        reader.read()
+        assert reader.reachable is expected
+
+
 def test_summary():
     races = [f"Invalid path 'x' for race {n}: track0{n}_1" for n in (3, 2, 1)]
     assert summary([]) == ""

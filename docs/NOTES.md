@@ -23,6 +23,10 @@ and extra launch parameters.
 - Stored in `settings.json`. Windows: `%APPDATA%\wf2-servergui`. Linux: `~/.config/wf2-servergui`
   or under `XDG_CONFIG_HOME`.
 
+If the server is not found, *Install in Steam* opens `steam://install/3519390`. Steam does the rest, and also keeps
+the server up to date. The window looks every second for the server, and then for the save folder that its first
+start makes. The link has not been tried on a computer without the server.
+
 ## Colours
 
 `ui/theme.py` holds them, in a light and a dark set that follow the system. They are picked from the game's
@@ -69,6 +73,9 @@ On Windows, compare the full path of each process. If only the file name is know
 - After a change the values are read back and compared with what was asked for, because the server says nothing
   about many commands that it ignores. The top bar shows the result for a few seconds.
 - The top bar names the current track and weather. They come from the log.
+- The top bar also says when the server has found itself reachable from the internet, and a notice says when it has
+  not (FORMATS.md, *Server console*). The result counts until the next start. Without one the app says nothing. The
+  app makes no test of its own: that takes a computer outside the user's network.
 - *Start server* names the log file `server.log` if the config names none, as in the server's own default. The very
   first start, when the server still has to make its config, has no log.
 - *Start server* also puts a log of more than 10 MB aside as `<name>-<date>.log` and keeps the newest five of those.

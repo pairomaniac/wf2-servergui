@@ -8,8 +8,8 @@ from functools import partial
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer, Signal
-from PySide6.QtGui import QCloseEvent, QPixmap
+from PySide6.QtCore import Qt, QTimer, QUrl, Signal
+from PySide6.QtGui import QCloseEvent, QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
     QFrame,
@@ -28,10 +28,10 @@ from wf2_servergui.core import control, live, players
 from wf2_servergui.core.events import shipped_ai_sets
 from wf2_servergui.core.files import JsonFile, SaveRefused
 from wf2_servergui.core.logfile import put_aside, summary
-from wf2_servergui.core.process import find_server
+from wf2_servergui.core.process import EXECUTABLE, find_server
 from wf2_servergui.core.server_config import FILE_NAME, LOG_FILE, ServerConfig
 from wf2_servergui.core.settings import load_settings, save_settings
-from wf2_servergui.core.steam import TESTED_BUILD, is_tested, server_build
+from wf2_servergui.core.steam import INSTALL_LINK, TESTED_BUILD, is_tested, server_build
 from wf2_servergui.core.tracks import (
     ai_sets,
     car_names,
@@ -128,12 +128,15 @@ class MainWindow(QMainWindow):
         self.notice.setWordWrap(True)
         self.names_button = QPushButton("Update names")
         self.names_button.clicked.connect(self.update_names)
+        self.install_button = QPushButton("Install in Steam")
+        self.install_button.clicked.connect(self.install_server)
         self.notice_bar = QFrame()
         self.notice_bar.setObjectName("notice")
         row = QHBoxLayout(self.notice_bar)
         row.setContentsMargins(12, 7, 12, 7)
         row.addWidget(self.notice, 1)
         row.addWidget(self.names_button)
+        row.addWidget(self.install_button)
 
         self.server = ServerTab()
         self.events = EventsTab()
@@ -223,10 +226,15 @@ class MainWindow(QMainWindow):
         self.roles.file = None
         self.config_error = ""
         self.disk_state = self.read_disk_state()
-        if self.save_dir is None:
+        if self.save_dir is None and self.server_dir is None:
             self.config_error = (
-                "The save folder was not found. Start the server once, or choose the folder in "
-                "Settings."
+                "The server was not found. Install Wreckfest 2 Dedicated Server from Steam "
+                "(Library → Tools), or choose its folder in Settings."
+            )
+        elif self.save_dir is None:
+            self.config_error = (
+                "The save folder was not found. Start the server once from Steam, or choose the "
+                "folder in Settings."
             )
         else:
             try:
@@ -286,12 +294,23 @@ class MainWindow(QMainWindow):
         self.check_start()
         if self.running:
             self.start_errors = self.log.errors()
+        else:
+            self.log.forget_reachable()  # the next start finds out again
         # The server also writes its files. Unsaved changes stay until reverted.
         stopped = was_running and not self.running
-        if (stopped or self.read_disk_state() != self.disk_state) and not self.dirty:
+        changed = stopped or self.read_disk_state() != self.disk_state or self.folder_appeared()
+        if changed and not self.dirty:
             self.reload()
         else:
             self.refresh()
+
+    def folder_appeared(self) -> bool:
+        """Whether Steam has installed the server, or its first start has made the save folder."""
+        settings = self.settings.settings
+        if self.server_dir is None:
+            server = settings.find_server()
+            return server is not None and (server / EXECUTABLE).is_file()
+        return self.save_dir is None and settings.find_save_dir() is not None
 
     @property
     def dirty(self) -> bool:
@@ -319,6 +338,8 @@ class MainWindow(QMainWindow):
     def refresh(self) -> None:
         color = "#7ed08a" if self.running else "#a9bccb"  # on the blue bar
         text = f'<span style="color:{color}">●</span> <b>{self.state_text}</b>'
+        if self.running and self.log.reachable():
+            text += " · Reachable from the internet"
         if self.running and (race := self.race_text()):
             text += f"<br>{escape(race)}"
         self.state.setText(text)
@@ -334,6 +355,8 @@ class MainWindow(QMainWindow):
             )
         for file in self.roles.files():
             notices += [f"The server will not start: {problem}." for problem in file.problems()]
+        if self.running and self.log.reachable() is False:
+            notices.append(self.unreachable_text())
         if self.start_errors:
             notices.append(f"The server reported: {summary(self.start_errors)}")
         warnings = [
@@ -356,6 +379,7 @@ class MainWindow(QMainWindow):
         self.notice_bar.setVisible(bool(notices))
         old_names = any("AI set path" in error for error in self.start_errors)
         self.names_button.setVisible(old_names and self.events.old_names_in_use())
+        self.install_button.setVisible(self.settings.edited().find_server() is None)
         for page in (self.server_page, self.events, self.roles):
             self.tabs.setTabEnabled(self.tabs.indexOf(page), self.config is not None)
         busy = self.running or self.starting_since is not None
@@ -395,6 +419,26 @@ class MainWindow(QMainWindow):
         name = self.config.net.get("log file name") if self.config else None
         valid = self.save_dir and name and isinstance(name, str)
         self.log.set_file(self.save_dir / name if valid else None)
+
+    def unreachable_text(self) -> str:
+        net = self.config.net if self.config else {}
+        if net.get("public address"):
+            return (
+                "The server says that it cannot be reached from the internet directly. That may "
+                "not matter if players join through the public address."
+            )
+        return (
+            "The server says that it cannot be reached from the internet. Forward UDP port "
+            f"{net.get('game port', 30100)} on your router to this computer."
+        )
+
+    def install_server(self) -> None:
+        """Steam asks the rest. The window goes on by itself when the server is there."""
+        if not QDesktopServices.openUrl(QUrl(INSTALL_LINK)):
+            self.show_error(
+                "Steam did not open",
+                "Open Steam and install Wreckfest 2 Dedicated Server from Library → Tools.",
+            )
 
     def update_names(self) -> None:
         self.tabs.setCurrentWidget(self.events)

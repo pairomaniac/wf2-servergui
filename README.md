@@ -35,8 +35,9 @@ helps.
 
 ## Quick start
 
-Install **Wreckfest 2 Dedicated Server** from Steam (Library → Tools). Start
-it once so that it writes its files. On Linux this also creates its Proton
+Install **Wreckfest 2 Dedicated Server** from Steam (Library → Tools). The app
+has a button for it if the server is missing. Start the server once from Steam
+so that it writes its files. On Linux this also creates its Proton
 prefix.
 
 **Windows** - download `wf2-servergui-*-win.zip` from the
@@ -74,6 +75,9 @@ not, but people can still join it over the internet.
 For players outside your network, forward the game port on your router. It
 is UDP 30100 by default. If you use a tunnel such as playit.gg, enter its
 address as **Public address** instead.
+
+An **Online** server tests this itself when it starts. The top bar then says
+**Reachable from the internet**, or a notice tells you what to forward.
 
 <p align="center">
   <img src="assets/readme/server.png" alt="The Server tab with name, password, port, lobby timers, flags and ban policy" width="80%" />

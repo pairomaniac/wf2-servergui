@@ -244,7 +244,7 @@ def test_opens_without_a_server(library, processes, monkeypatch):
     window = MainWindow()
     window.timer.stop()
     app.processEvents()
-    assert "save folder was not found" in window.notice.text()
+    assert "server was not found" in window.notice.text()
     window.deleteLater()
 
 
@@ -1161,9 +1161,11 @@ def test_chosen_folders_are_checked_before_saving(library, processes, monkeypatc
     manifest.write_text(f'"buildid"\t\t"{steam.TESTED_BUILD}"\n', "utf-8")
     server = library / "steamapps/common/Wreckfest 2 Dedicated Server"
     assert "Not known" in window.settings.build.text()
+    assert not window.install_button.isHidden()
     window.settings.edits["server_dir"].setText(str(server))
+    assert window.install_button.isHidden()
     assert "tested with this version" in window.settings.build.text()
-    assert "save folder was not found" in window.notice.text()
+    assert "server was not found" in window.notice.text()
     folder = tmp_path / "saves"
     folder.mkdir()
     shutil.copy(FIXTURE, folder)
@@ -1649,3 +1651,73 @@ def test_tooltips_say_what_an_option_does(window, editing):
     checks = [*window.server.flags.values(), *editing.editor.flags.values()]
     assert all(check.toolTip() and "flag" not in check.toolTip() for check in checks)
     assert "vote" in window.server.voting.toolTip()
+
+
+def test_server_and_save_folder_appear(library, processes, monkeypatch):
+    """Steam installs the server, and its first start makes the save folder."""
+    server = library / "steamapps/common/Wreckfest 2 Dedicated Server"
+    manifest = library / "steamapps/appmanifest_3519390.acf"
+    text = manifest.read_text("utf-8")
+    manifest.unlink()
+    opened = []
+    monkeypatch.setattr(
+        "wf2_servergui.ui.main_window.QDesktopServices.openUrl",
+        lambda url: not opened.append(url.toString()),
+    )
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    window.timer.stop()
+    window.show()
+    app.processEvents()
+    assert "server was not found" in window.notice.text()
+    window.install_button.click()
+    assert opened == ["steam://install/3519390"]
+    manifest.write_text(text, "utf-8")
+    window.poll()
+    assert window.server_dir is None  # still downloading
+    (server / "Wreckfest2.exe").touch()
+    window.poll()
+    assert window.server_dir == server and window.install_button.isHidden()
+    assert "save folder was not found" in window.notice.text()
+    folder = platform.local_appdata(server, steam.SERVER_APP) / "Wreckfest 2"
+    folder.mkdir(parents=True)
+    shutil.copy(FIXTURE, folder)
+    window.poll()
+    assert window.server.name.text() == "Test Server"
+    window.hide()
+    window.deleteLater()
+
+
+def test_steam_that_does_not_open(window, errors, monkeypatch):
+    monkeypatch.setattr(
+        "wf2_servergui.ui.main_window.QDesktopServices.openUrl", lambda url: False
+    )
+    window.install_server()
+    assert "Library" in errors[0]
+
+
+def test_reachable(window, save_dir, processes):
+    window.config.net["log file name"] = "server.log"
+    window.config.save(lambda: False)
+    window.reload()
+    time = "27-12-2026 22:12:17.516: "
+    log = save_dir / "server.log"
+    start = f"{time}--- Server log started ---\n"
+    log.write_text(f"{start}{time}Server is reachable from public network.\n", "utf-8")
+    window.poll()
+    assert "Reachable" not in window.state.text()  # not running
+    processes.append((5, [SERVER, "--server"]))
+    window.poll()
+    assert "Reachable" not in window.state.text()  # that was the last start
+    with log.open("a", encoding="utf-8") as file:
+        file.write(f"{start}{time}Server is reachable from public network.\n")
+    window.poll()
+    assert "Reachable from the internet" in window.state.text()
+    with log.open("a", encoding="utf-8") as file:
+        file.write(f"{start}{time}Server is unreachable.\n")
+    window.poll()
+    assert "Reachable" not in window.state.text()
+    assert "UDP port 30100" in window.notice.text()
+    window.config.net["public address"] = "name.example.com:12345"
+    window.refresh()
+    assert "public address" in window.notice.text()
