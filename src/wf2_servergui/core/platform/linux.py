@@ -10,6 +10,10 @@ def config_dir() -> Path:
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "wf2-servergui"
 
 
+def set_app_id() -> None:
+    """Only Windows needs it."""
+
+
 def steam_roots() -> list[Path]:
     home = Path.home()
     return [

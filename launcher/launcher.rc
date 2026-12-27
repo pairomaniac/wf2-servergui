@@ -3,6 +3,8 @@
 // release. Raise it when launcher.c or this file changes.
 #include <winver.h>
 
+1 ICON "..\\src\\wf2_servergui\\ui\\icon.ico"
+
 #define LAUNCHER_PARTS 1,0,0,0
 #define LAUNCHER_VERSION "1"
 

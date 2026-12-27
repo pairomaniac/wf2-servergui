@@ -22,7 +22,7 @@ where = ["src"]
 
 [tool.setuptools.package-data]
 "wf2_servergui.core" = ["console/*"]
-"wf2_servergui.ui" = ["logo.png"]
+"wf2_servergui.ui" = ["icon.ico", "logo.png"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

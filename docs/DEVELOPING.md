@@ -55,7 +55,7 @@ with `--selfcheck`, which opens the window and quits.
     git push origin v0.1.0
 
 The tag sets the version. CI tests, builds, signs the launcher and makes a release with
-`wf2-servergui-<tag>-win.zip` and a wheel for Linux. No release has been made this way yet.
+`wf2-servergui-<tag>-win.zip` and a wheel for Linux. `v0.1.0rc1` was made this way.
 
 Signing needs a `signing` environment in the repository's settings that allows only `v*` tags, with the
 secrets `CERTUM_EMAIL` and `CERTUM_OTP`. sr2-patcher's `docs/DEVELOPING.md`, *Setting up signing*, has the
@@ -71,5 +71,7 @@ file, and it keeps the reputation it has with SmartScreen. Delete it when `launc
 - `src/wf2_servergui/ui/`: PySide6 only. No file or process logic.
 - `launcher/`, `licenses/`, `tools/bundle.py`: the Windows build.
 - `assets/`: the logo. `ui/logo.png` is `servergui-logo-min.png` with its empty edges cut off.
+  `ui/icon.ico` is `servergui-logo-icon.png` on a slate blue tile (#2b5577), in seven sizes from 16 to 256. The
+  window and the launcher use it. A new icon means a new launcher, which must be signed again.
 - `assets/readme/`: screenshots, taken with made-up names and IDs.
 - `tests/`: pytest. `tests/fixtures/` holds server files with dummy values.

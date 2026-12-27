@@ -31,6 +31,11 @@ def config_dir() -> Path:
     return Path(os.environ.get("APPDATA") or Path.home() / "AppData/Roaming") / "wf2-servergui"
 
 
+def set_app_id() -> None:
+    """Otherwise the taskbar shows Python's icon and groups the window with Python's."""
+    ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("pairomaniac.wf2-servergui")
+
+
 def steam_roots() -> list[Path]:
     import winreg
 
