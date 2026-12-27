@@ -24,6 +24,8 @@ def server(monkeypatch):
         typed.append(command)
         if command == "users":
             return users(*on)
+        if command.startswith("ban "):  # the server kicks them itself
+            on[:] = [p for p in on if str(p.steam_id) not in command]
         if command.startswith("kick "):
             on[:] = [p for p in on if p.number != int(command[5:])]
         return ""

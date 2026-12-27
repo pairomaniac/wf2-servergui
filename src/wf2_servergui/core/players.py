@@ -75,9 +75,9 @@ def kick(server_dir: Path, player: Player, answered: Answered) -> list[Player]:
 def ban(
     server_dir: Path, player: Player, kind: str, minutes: int | None, answered: Answered
 ) -> list[Player]:
-    """As set_ban(). Returns who is left."""
+    """As set_ban(). Returns who is left: the server kicks a suspended player itself."""
     set_ban(server_dir, player.steam_id, kind, minutes, answered)
-    return kick(server_dir, player, answered) if kind == "suspended" else read(server_dir)
+    return read(server_dir)
 
 
 def set_ban(

@@ -119,7 +119,17 @@ def change(
 
 def refused(answer: str) -> str:
     """Why the server did not do it. Empty if it did, or gave no reason."""
-    if reason := control.cup_refused(answer):
+    if reason := cup_refused(answer):
         return reason
     match = re.search(r".*(?:can't be executed|not allowed|Invalid index).*", answer)
     return match[0].strip() if match else ""
+
+
+def cup_refused(answer: str) -> str:
+    """Why the server did not start a cup, for showing. Empty if it did."""
+    if "Failed to start a new cup" not in answer:
+        return ""
+    reason = re.search(r"Server Error: (.+)", answer)
+    if reason and "old cup is active" in reason[1]:
+        return "Another cup is running. Press End cup first, then start this one."
+    return reason[1] if reason else "The server gave no reason."

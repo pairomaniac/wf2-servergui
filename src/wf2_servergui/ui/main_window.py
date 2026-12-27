@@ -52,12 +52,8 @@ LOGO_HEIGHT = 40
 
 
 class MainWindow(QMainWindow):
-    sent = Signal(str, str, object)  # command, error or empty, answer or None
     answered = Signal(str, object)  # one command of a change, answer or None
-    changed = Signal(dict, object, str)  # wanted values, the race's values or None, error or empty
-    race_read = Signal(object, object, str)  # the dialog, the race or None, error or empty
-    roles_changed = Signal(str)  # error or empty
-    players_read = Signal(object, object, str)  # the dialog, the players or None, error or empty
+    finished = Signal(object)  # background work is done: what to do with the result
 
     def __init__(self) -> None:
         super().__init__()
@@ -69,17 +65,14 @@ class MainWindow(QMainWindow):
         self.starting_since: float | None = None
         self.stopping_since: float | None = None
         self.start_errors: list[str] = []
-        self.sent.connect(self.command_sent)
+        self.finished.connect(self.finish)
         self.changing = False
         self.result = ""  # of the last change, shown for a moment
         self.result_since = 0.0
         self.answered.connect(self.show_answer)
-        self.changed.connect(self.show_change)
         self.race_dialog: RaceDialog | None = None
         self.race_track = ""  # what the dialog was about
-        self.race_read.connect(self.show_race)
         self.players_dialog: PlayersDialog | None = None
-        self.players_read.connect(self.show_players)
 
         ratio = self.devicePixelRatioF()
         picture = QPixmap(str(LOGO)).scaledToHeight(
@@ -142,7 +135,6 @@ class MainWindow(QMainWindow):
         self.roles.live_role.connect(partial(self.change_roles, players.set_role))
         self.roles.live_ban.connect(partial(self.change_roles, players.set_ban))
         self.roles.unban.connect(partial(self.change_roles, players.unban))
-        self.roles_changed.connect(self.show_roles_changed)
         self.log = LogTab()
         self.log.command.connect(self.send_command)
         self.settings = SettingsTab()
@@ -491,19 +483,28 @@ class MainWindow(QMainWindow):
                 self.show_error("Not stopped", str(error))
             self.poll()
 
-    def send_command(self, command: str) -> None:
-        """Runs in the background: starting the helper takes a moment."""
-        server_dir = self.server_dir
+    def in_background(self, work: Callable, done: Callable[[object, str], None]) -> None:
+        """The server's console takes a moment. `done` gets the result or None, and an error."""
 
-        def work() -> None:
+        def run() -> None:
             try:
-                self.sent.emit(command, "", control.send(server_dir, command))
+                result, error = work(), ""
             except control.ControlError as problem:
-                self.sent.emit(command, str(problem), None)
+                result, error = None, str(problem)
+            self.finished.emit(partial(done, result, error))
 
-        threading.Thread(target=work, daemon=True).start()
+        threading.Thread(target=run, daemon=True).start()
 
-    def command_sent(self, command: str, error: str, answer: str | None) -> None:
+    def finish(self, done: Callable[[], None]) -> None:
+        """Runs in the window's own thread."""
+        done()
+
+    def send_command(self, command: str) -> None:
+        self.in_background(
+            partial(control.send, self.server_dir, command), partial(self.command_sent, command)
+        )
+
+    def command_sent(self, command: str, answer: str | None, error: str) -> None:
         if error:
             if command == "shutdown":
                 self.stopping_since = None
@@ -511,27 +512,18 @@ class MainWindow(QMainWindow):
             return
         if answer is not None:
             self.log.show_answer(command, answer)
-            if refused := control.cup_refused(answer):
-                self.show_error("Cup not started", refused)
-                return
         place = "the server's own window" if answer is None else "the Log tab"
         self.statusBar().showMessage(f"Sent. The server's answer is in {place}.", 8000)
 
     def change(self, commands: list[str], wanted: dict) -> None:
         """Send commands and check that the race then has the wanted values."""
-        server_dir = self.server_dir
         self.changing = True
         self.result = ""
         self.refresh()
-
-        def work() -> None:
-            try:
-                values = live.change(server_dir, commands, wanted, self.answered.emit)
-                self.changed.emit(wanted, values, "")
-            except control.ControlError as problem:
-                self.changed.emit(wanted, None, str(problem))
-
-        threading.Thread(target=work, daemon=True).start()
+        self.in_background(
+            partial(live.change, self.server_dir, commands, wanted, self.answered.emit),
+            partial(self.show_change, wanted),
+        )
 
     def show_answer(self, command: str, answer: str | None) -> None:
         self.log.update_text()
@@ -578,18 +570,12 @@ class MainWindow(QMainWindow):
 
     def read_race(self) -> None:
         """The dialog opens at once and is filled when the server has answered."""
-        server_dir = self.server_dir
         dialog = self.race_dialog = RaceDialog(self)
         dialog.accepted.connect(self.change_race)
         dialog.open()
-
-        def work() -> None:
-            try:
-                self.race_read.emit(dialog, live.read_race(server_dir), "")
-            except control.ControlError as problem:
-                self.race_read.emit(dialog, None, str(problem))
-
-        threading.Thread(target=work, daemon=True).start()
+        self.in_background(
+            partial(live.read_race, self.server_dir), partial(self.show_race, dialog)
+        )
 
     def show_race(self, dialog: RaceDialog, race: live.Race | None, error: str) -> None:
         if dialog is not self.race_dialog or not dialog.isVisible():  # closed meanwhile
@@ -608,61 +594,36 @@ class MainWindow(QMainWindow):
             self.change(live.commands(wanted), wanted)
 
     def open_players(self) -> None:
-        server_dir, answered = self.server_dir, self.answered.emit
         dialog = self.players_dialog = PlayersDialog(self)
-        dialog.refresh.connect(
-            lambda: self.ask_players("Reading the players…", lambda: players.read(server_dir))
-        )
-        dialog.kick.connect(
-            lambda player: self.ask_players(
-                "Kicking…", lambda: players.kick(server_dir, player, answered)
-            )
-        )
+        ask, answered = self.ask_players, self.answered.emit
+        dialog.refresh.connect(lambda: ask("Reading the players…", players.read))
+        dialog.kick.connect(lambda player: ask("Kicking…", players.kick, player, answered))
         dialog.set_role.connect(
-            lambda player, role: self.ask_players(
-                "Changing the role…",
-                lambda: players.change_role(server_dir, player, role, answered),
-            )
+            lambda *values: ask("Changing the role…", players.change_role, *values, answered)
         )
-        dialog.ban.connect(
-            lambda player, kind, minutes: self.ask_players(
-                "Banning…", lambda: players.ban(server_dir, player, kind, minutes, answered)
-            )
-        )
+        dialog.ban.connect(lambda *values: ask("Banning…", players.ban, *values, answered))
         dialog.open()
         dialog.refresh.emit()
 
     def change_roles(self, action: Callable, *values: object) -> None:
         """Roles and bans while the server runs. It writes the file."""
-        server_dir = self.server_dir
+        self.in_background(
+            partial(action, self.server_dir, *values, self.answered.emit), self.show_roles_changed
+        )
 
-        def work() -> None:
-            try:
-                action(server_dir, *values, self.answered.emit)
-                self.roles_changed.emit("")
-            except control.ControlError as problem:
-                self.roles_changed.emit(str(problem))
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def show_roles_changed(self, error: str) -> None:
+    def show_roles_changed(self, _: None, error: str) -> None:
         self.poll()  # reads the file again
         if error:
             self.show_error("Not changed", error)
         else:
             self.statusBar().showMessage("Sent. The list shows the change.", 8000)
 
-    def ask_players(self, text: str, action: Callable[[], list[players.Player]]) -> None:
+    def ask_players(self, text: str, action: Callable, *values: object) -> None:
         dialog = self.players_dialog
         dialog.set_busy(text)
-
-        def work() -> None:
-            try:
-                self.players_read.emit(dialog, action(), "")
-            except control.ControlError as problem:
-                self.players_read.emit(dialog, None, str(problem))
-
-        threading.Thread(target=work, daemon=True).start()
+        self.in_background(
+            partial(action, self.server_dir, *values), partial(self.show_players, dialog)
+        )
 
     def show_players(
         self, dialog: PlayersDialog, found: list[players.Player] | None, error: str

@@ -1180,12 +1180,15 @@ def test_chosen_folders_are_checked_before_saving(library, processes, monkeypatc
         ("Invalid cup index", "Invalid cup index"),
     ],
 )
-def test_refused_cup_is_shown(window, errors, reason, shown):
-    window.command_sent("cup start 2", "", "22:04:26.355: Cup started.")
+def test_refused_cup_is_shown(window, errors, monkeypatch, reason, shown):
+    answers = ["22:04:26.355: Cup started.", f"Server Error: {reason}\nFailed to start a new cup"]
+    monkeypatch.setattr(control, "send", lambda folder, text: answers.pop(0))
+    window.change(["cup start 2"], {})
+    wait_until(lambda: not window.changing)
     assert not errors
-    answer = f"22:04:26.355: Server Error: {reason}\nFailed to start a new cup."
-    window.command_sent("cup start 2", "", answer)
-    assert len(errors) == 1 and shown in errors[0]
+    window.change(["cup start 2"], {})
+    wait_until(lambda: errors)
+    assert shown in errors[0]
 
 
 def test_new_cup_asks_for_an_event_loop(window, cups):
