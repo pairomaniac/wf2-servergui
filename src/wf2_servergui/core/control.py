@@ -89,7 +89,7 @@ def answer(command: str, output: str) -> str:
 
 
 def kill(server_dir: Path) -> None:
-    """End the server at once. It does not write its files."""
+    """End the server at once."""
     try:
         server = find_server(server_dir)
         if server:

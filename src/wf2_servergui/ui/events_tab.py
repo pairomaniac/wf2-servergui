@@ -330,6 +330,9 @@ class EventsTab(QWidget):
         path = cup_loop_path(loop, self.save_dir, self.server_dir)
         if path.parent == self.save_dir and path.stem in self.loops:  # with unsaved changes
             self.show_rows(name, "", self.loops[path.stem].rows())
+        elif loop and not path.exists():
+            text = "No cup can be started until this one gets other races."
+            self.show_text(name, f"{path.name} is missing. {text}")
         elif loop:
             self.show_events(name, "", path)
         else:
@@ -354,8 +357,11 @@ class EventsTab(QWidget):
     def show_loop(self, name: str) -> None:
         self.shown_loop = name
         self.loops_shown = True
-        if name == DEFAULT_LOOP and not loop_path(self.save_dir, name).exists():
-            self.show_text(name, "The server makes this event loop when it starts.")
+        if not loop_path(self.save_dir, name).exists() and name not in self.loops:
+            text = f"{name}.becl is missing. Choose another event loop."
+            if name == DEFAULT_LOOP:
+                text = "The server makes this event loop when it starts."
+            self.show_text(name, text)
             return
         try:
             loop = self.open(name)
@@ -636,7 +642,8 @@ class EventsTab(QWidget):
         self.play_button.setVisible(self.shown_track is not None)
         self.play_button.setEnabled(self.can_send)
         self.play_button.setToolTip(
-            "Changes the track. Race type, laps and other rules stay as they are."
+            "Changes the track. Laps and other rules stay as they are, and so does the race type "
+            "if the track allows it."
             if self.can_send
             else "The server is not running"
         )

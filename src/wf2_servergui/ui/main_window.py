@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core import control
+from wf2_servergui.core.events import shipped_ai_sets
 from wf2_servergui.core.files import JsonFile, SaveRefused
 from wf2_servergui.core.logfile import summary
 from wf2_servergui.core.process import find_server
@@ -165,7 +166,10 @@ class MainWindow(QMainWindow):
                 ai_sets(self.server_dir),
                 car_names(self.server_dir),
             )
-            self.events.set_game_data(self.server_dir, *names)
+            shipped = shipped_ai_sets(self.server_dir)
+            self.events.set_game_data(
+                self.server_dir, names[0], {**shipped, **names[1]}, names[2]
+            )
             self.names_missing = names_missing(*names)
         else:
             self.names_missing = False
@@ -192,6 +196,12 @@ class MainWindow(QMainWindow):
                 self.server.load(self.config)
                 self.events.load(self.config, self.save_dir)
                 self.roles.load(self.save_dir, is_tested(self.build))
+            except FileNotFoundError:
+                self.config = None
+                self.config_error = (
+                    f"{FILE_NAME} is missing. The server makes a new one, with its default "
+                    "settings, when it starts."
+                )
             except (OSError, ValueError) as error:
                 self.config = None
                 self.config_error = f"{self.save_dir / FILE_NAME} cannot be read: {error}"
@@ -237,7 +247,7 @@ class MainWindow(QMainWindow):
         self.check_start()
         if self.running:
             self.start_errors = self.log.errors()
-        # The server writes its files when it starts and stops. Unsaved changes stay until reverted.
+        # The server also writes its files. Unsaved changes stay until reverted.
         stopped = was_running and not self.running
         if (stopped or self.read_disk_state() != self.disk_state) and not self.dirty:
             self.reload()
@@ -262,7 +272,7 @@ class MainWindow(QMainWindow):
             notices.append(self.config_error)
         elif self.running:
             notices.append(
-                "The server is running. Stop it to edit: it overwrites these files on shutdown."
+                "The server is running. Stop it to edit: it reads these files only when it starts."
             )
         for file in self.roles.files():
             notices += [f"The server will not start: {problem}." for problem in file.problems()]
@@ -384,8 +394,7 @@ class MainWindow(QMainWindow):
         answer = QMessageBox.warning(
             self,
             "Force stop",
-            "End the server at once? Players are disconnected and the server does not write its "
-            "files.",
+            "End the server at once? Players are disconnected.",
             button.Yes | button.Cancel,
             button.Cancel,
         )

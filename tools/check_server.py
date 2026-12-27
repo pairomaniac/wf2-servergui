@@ -194,7 +194,7 @@ def check(root, folder, proton):
     found += [f"{track.id}: the kind of race is not known" for track in tracks if not track.modes]
     if not any(track.modes == MODES[1] for track in tracks):
         raise Failed("No racing track could be read, so nothing can be compared.")
-    sets = {**BUILT_IN_AI_SETS, **ai_sets(folder)}
+    sets = {**BUILT_IN_AI_SETS, **ai_sets(folder), **events.shipped_ai_sets(folder)}
 
     server = Server(root, "values", folder, proton, make_config("check", 1, 0))
     races = make_races(tracks, sets)
@@ -260,7 +260,7 @@ def check(root, folder, proton):
             found.append(f"{name}: the server does not make it")
         elif name.endswith(".becl"):
             shipped += events.read_events(server.save / name)
-    for path in sorted((folder / cups.SHIPPED).glob("*.becl")):
+    for path in sorted((folder / events.SHIPPED).glob("*.becl")):
         shipped += events.read_events(path)
     modes = {mode for track in tracks for mode in track.modes}
     new = {event.mode for event in shipped} - modes - {""}

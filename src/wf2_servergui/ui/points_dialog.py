@@ -1,0 +1,51 @@
+from PySide6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
+    QGridLayout,
+    QLabel,
+    QSpinBox,
+    QVBoxLayout,
+    QWidget,
+)
+
+POSITIONS = 24
+COLUMNS = 3
+MAX_POINTS = 999
+
+
+class PointsDialog(QDialog):
+    """One number for each finishing position."""
+
+    def __init__(self, parent: QWidget, points: list[int], default: list[int]) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Points by position")
+        self.boxes = []
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(12)
+        count = max(POSITIONS, len(points))
+        rows = -(-count // COLUMNS)
+        for position in range(count):
+            box = QSpinBox()
+            box.setRange(0, max(MAX_POINTS, *points, 0))
+            row, column = position % rows, position // rows * 2
+            grid.addWidget(QLabel(f"{position + 1}."), row, column)
+            grid.addWidget(box, row, column + 1)
+            self.boxes.append(box)
+        self.show_points(points)
+        button = QDialogButtonBox.StandardButton
+        buttons = QDialogButtonBox(button.Ok | button.Cancel | button.RestoreDefaults)
+        buttons.accepted.connect(self.accept)
+        buttons.rejected.connect(self.reject)
+        self.defaults = buttons.button(button.RestoreDefaults)
+        self.defaults.clicked.connect(lambda: self.show_points(default))
+        layout = QVBoxLayout(self)
+        layout.addLayout(grid)
+        layout.addWidget(buttons)
+
+    def show_points(self, points: list[int]) -> None:
+        """Positions without a number get none."""
+        for position, box in enumerate(self.boxes):
+            box.setValue(points[position] if position < len(points) else 0)
+
+    def points(self) -> list[int]:
+        return [box.value() for box in self.boxes]

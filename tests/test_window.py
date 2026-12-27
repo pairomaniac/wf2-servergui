@@ -12,6 +12,7 @@ from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, Track
 from wf2_servergui.ui import theme
 from wf2_servergui.ui.main_window import MainWindow
+from wf2_servergui.ui.points_dialog import PointsDialog
 
 FIXTURE = Path(__file__).parent / "fixtures/server_config.scnf"
 SERVER = r"S:\common\Wreckfest 2 Dedicated Server\Wreckfest2.exe"
@@ -216,7 +217,7 @@ def test_settings(window, tmp_path):
     window.settings.edits["save_dir"].setText(str(tmp_path / "empty"))
     window.save_button.click()
     assert load_settings().save_dir == str(tmp_path / "empty")
-    assert "cannot be read" in window.notice.text()
+    assert "is missing" in window.notice.text()
     assert not window.tabs.isTabEnabled(0)
     window.settings.edits["save_dir"].clear()
     window.save_button.click()
@@ -680,6 +681,20 @@ def test_new_and_deleted_loop(window, editing, save_dir, monkeypatch):
     assert not window.dirty
 
 
+def test_missing_files(window, cups, save_dir):
+    (save_dir / "default_loop.becl").unlink()
+    window.poll()
+    cups.tree.setCurrentItem(group(window, 1)[0])
+    assert "default_loop.becl is missing" in cups.text.text()
+    (save_dir / "server_cup_config.ccnl").unlink()
+    window.poll()
+    assert cups.cup_group.childCount() == 0
+    (save_dir / FIXTURE.name).unlink()
+    window.poll()
+    assert "is missing" in window.notice.text() and window.start_button.isEnabled()
+    assert not window.tabs.isTabEnabled(0)
+
+
 def test_reset_to_the_servers_own(window, cups, save_dir, monkeypatch, processes):
     monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
     cups.tree.setCurrentItem(cups.loop_items["other"])
@@ -747,6 +762,36 @@ def cups(window, save_dir):
     window.events.load(window.config, save_dir)
     window.events.tree.setCurrentItem(group(window, 1)[0])
     return window.events
+
+
+def test_points_by_position(window, cups, save_dir, monkeypatch):
+    editor = cups.cup_editor
+    assert editor.points.text() == "30, 27, 25, 20, 19 … (23 positions)"
+    answers = []
+
+    def answer(dialog):
+        answers.pop(0)(dialog)
+        return True
+
+    monkeypatch.setattr(PointsDialog, "exec", answer)
+    answers.append(lambda dialog: None)
+    editor.points_button.click()
+    assert not window.dirty
+    answers.append(lambda dialog: dialog.show_points([3, 2, 1]))
+    editor.points_button.click()
+    assert editor.points.text() == "3, 2, 1"
+    window.save_button.click()
+    saved = saved_cups(save_dir)[0]["race settings"][0]["point distribution"]
+    assert saved == "3;2;1" + ";0" * 21
+    answers.append(lambda dialog: dialog.defaults.click())
+    editor.points_button.click()
+    assert editor.points.text().startswith("30, 27")
+    cups.cups.set(0, "points", "3,2,1")
+    window.refresh()
+    assert "points must be" in window.changes.text()
+    answers.append(lambda dialog: None)
+    editor.points_button.click()
+    assert editor.points.text() == "None" and "points must be" not in window.changes.text()
 
 
 def test_edit_the_races_of_a_cup(window, cups, save_dir, monkeypatch):

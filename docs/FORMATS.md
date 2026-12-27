@@ -47,7 +47,10 @@ A single flag needs no separator, so it is safe in every case.
 From the guide (G):
 
 - Files are UTF-8 JSON, except `modlist.mods`.
-- The server reads files at startup and overwrites them on shutdown.
+- The server reads files at startup and overwrites them on shutdown. The second part is not so in build 385103 (U):
+  on a local server, edits made to all four files while it ran were still there after `shutdown`. It writes
+  `server_config.scnf` at start and after `name`, `countdown` and `idle_kick`, `server_privilege.sprv` after `ban` and
+  `role`, and an event loop after `eventloop save`. `laps`, `damage`, `level`, `eventloop next` and cups write nothing.
 - Malformed JSON makes the server refuse to start. Unknown flag tokens are silently ignored.
 
 Nested sections are lists holding one object (`"net server config": [ {...} ]`).
@@ -127,7 +130,11 @@ bots in the file (U).
   is 1 for racing and 2 for derby. Suicide and waypoint layouts name their type as
   `data/property/gamemode/<type>.gmde`.
 - An empty loop loads, and the event loop is then disabled. If `default_loop.becl` or `server_cup_config.ccnl`
-  is missing, the server writes its own at start: 44 races and 6 cups (U).
+  is missing, the server writes its own at start: 44 races and 6 cups (U). It also makes a missing
+  `server_config.scnf`, with its defaults and no log file name. It does not make an event loop with another name:
+  the log says that it "doesn't exist!", and the server starts without it.
+- The server leaves an edited, shortened or empty cup file as it is. A damaged one is left too, and no cup can
+  then be started (U).
 - `ai_sets/*.aist` have a display name under `VEHICLE_AI_SET_NAME` (U).
 - Weather is per track. The number in `track01_2.weat` is the weather variant, not the layout (R).
 - AI sets (T): `career/ai-class-all.aist` and the class variants `-a` to `-d` (b and c inferred), or a full
@@ -135,7 +142,10 @@ bots in the file (U).
   U, build 385103: the classes are now `runtime/career/ai-class-all.aist` and `-a` to `-d`. The old names give
   "Invalid AI set path" in the log. For those and for an empty path the server uses
   `runtime/career/ai-class-all.aist`. `data/property/career/ai_sets/singles/<car>.aist` work too.
-- 24 cars including bots is a hard cap (T).
+- 24 cars including bots is a hard cap (T). With 12 bots and room for 4 cars, 4 bots joined (U).
+- The bots drove cars of the chosen set (U: muscle, class A). `quickchallenge/qc_demolition_derby.aist` and
+  `quickchallenge/qc_folk_racing.aist`, which the shipped cups use, are accepted though the folder does not exist.
+- A loop of 1025 races is not read at all ("Too many values. Max=1024"), and the server used its default loop (U).
 - Collecting orders (R): `Collecting None`, `Collecting Sequential`, `Collecting Random`, `Collecting Free`.
 - Rule flags that the server kept (U, build 385103): `disable car resets`, `disable tuning`, `disable upgrades`,
   `disable wrong way limiter`, `disable class a` to `d`, `disable special vehicles`, `disable off-board camera`.
@@ -145,7 +155,7 @@ bots in the file (U).
 ## Cup (`.ccnl`)
 
 - `cup start N` and `cup abandon` work on a cup made by this project (T). `car restriction` entries with no
-  flag allow only those cars; with `reverse rule` they ban them (U, from the shipped cups).
+  flag allow only those cars; with `reverse rule` they ban them. Bots follow both rules (U).
 - At most 9 cups (G). With 10, or with an unknown start order, the server reads none of them (U).
 - If one cup names an event loop that does not exist, no cup can be started (U). The same goes for an empty
   event loop ("has no valid events!") and one with too many different races ("has too many events!"). 66
@@ -260,6 +270,7 @@ Tested on a local server without players (U, build 385103, 2026-12-27):
 
 - `eventloop next`, `eventloop select N` and `level <track id>` load the track at once. The log shows
   `Loading level` and `Level loaded`.
+- `level` keeps the rules, but gives a derby layout a derby race type (seen with a banger race).
 - `level` also sets a weather for the track. The log shows no rules change, unlike for `eventloop`.
 - `eventloop next` after `level` went on from the loop's own position.
 - An unknown track id or an index outside the loop changes nothing, and the log says nothing.

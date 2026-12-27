@@ -5,13 +5,14 @@ import re
 import struct
 from collections.abc import Iterator
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 
 from .files import ListFile, backup_path
 from .tracks import ALL_CARS, BUILT_IN_AI_SETS, Track, unpack
 
 BINARY = b"\x07\0\0\0"  # first bytes of a shipped property file
 MAX_EVENTS = 1024
+SHIPPED = "data/property/settings/cup"  # the event loops of the shipped cups
 DEFAULT_LOOP = "default_loop"  # the server makes it again when it is missing
 SHIPPED_FLAGS = {0: "", 2: "disable wrong way limiter"}  # by the number in the shipped files
 DAMAGE = {"normal": "Normal", "realistic": "Realistic", "wrecker": "Wrecker"}
@@ -173,6 +174,19 @@ def shipped_events(path: Path) -> list[dict]:
             }
         )
     return events
+
+
+def shipped_ai_sets(server_dir: Path) -> dict[str, str]:
+    """Bot cars of the shipped cups, by path. The server knows them but has no files for them."""
+    sets = {}
+    for path in sorted((server_dir / SHIPPED).glob("*.becl")):
+        try:
+            for texts, _ in _binary_parts(unpack(path)):
+                if texts[3]:
+                    sets[texts[3]] = PurePosixPath(texts[3]).stem
+        except (OSError, ValueError):
+            continue
+    return sets
 
 
 def _binary_events(data: bytes) -> list[Event]:

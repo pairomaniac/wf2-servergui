@@ -98,7 +98,7 @@ class EventEditor(QGroupBox):
 
     def set_game_data(self, tracks: list[Track], ai_sets: dict[str, str]) -> None:
         self.tracks = {track.id: track for track in tracks}
-        self.choices["ai_set"] = {"": "Default (all cars)", **ai_sets}
+        self.choices["ai_set"] = {"": "Default", **ai_sets}
 
     def load(self, loop: EventLoop | None, index: int) -> None:
         self.loop = loop

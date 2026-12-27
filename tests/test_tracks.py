@@ -169,6 +169,17 @@ def test_copy_of_a_shipped_event_loop(tmp_path):
     assert not (tmp_path / "other.becl").exists()
 
 
+def test_bot_cars_of_the_shipped_cups(tmp_path):
+    folder = tmp_path / events.SHIPPED
+    folder.mkdir(parents=True)
+    texts = [b"track06_2", b"", b"", b"data/sets/qc_derby.aist", b""]
+    body = b"".join(struct.pack("<I", len(text)) + text for text in texts)
+    event = b"lvlm" + struct.pack("<II", 2, 1) + body + b"urve" + struct.pack("<4I", 6, 1, 3, 5)
+    (folder / "derby.becl").write_bytes(packed(b"fnce" + struct.pack("<II", 1, 1) + event))
+    (folder / "bad.becl").write_bytes(b"damaged")
+    assert events.shipped_ai_sets(tmp_path) == {"data/sets/qc_derby.aist": "qc_derby"}
+
+
 def test_names_missing():
     def track(venue, layout):
         return tracks.Track("track01_1", "track01", venue, layout, "", "", "")

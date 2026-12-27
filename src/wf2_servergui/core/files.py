@@ -109,7 +109,7 @@ class JsonFile:
             raise SaveRefused("\n".join(problems))
         raw = self._encode()
         if is_running():
-            raise SaveRefused("The server is running and would overwrite the file on shutdown.")
+            raise SaveRefused("The server is running and can overwrite the file.")
         exists = self.path.exists()
         if exists != bool(self._raw) or (exists and self.path.read_bytes() != self._raw):
             raise SaveRefused(f"{self.path.name} has changed on disk since it was loaded.")

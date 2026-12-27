@@ -9,15 +9,28 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QListWidget,
     QListWidgetItem,
+    QPushButton,
     QSpinBox,
     QVBoxLayout,
 )
 
-from wf2_servergui.core.cups import ALL, EXCEPT, FLAGS, ONLY, START_ORDERS, CupFile
+from wf2_servergui.core.cups import (
+    ALL,
+    EXCEPT,
+    FLAGS,
+    ONLY,
+    POINTS,
+    START_ORDERS,
+    CupFile,
+    parse_points,
+    trimmed,
+)
 from wf2_servergui.core.server_config import set_flag, split_flags
 
 from .event_editor import fill
+from .points_dialog import PointsDialog
 
+SHOWN_POINTS = 5
 CAR_RULES = {ALL: "All cars", ONLY: "Only the ticked cars", EXCEPT: "All but the ticked cars"}
 NUMBERS = {
     "best_lap": "Best lap bonus",
@@ -38,10 +51,12 @@ class CupEditor(QGroupBox):
         self.car_names: dict[str, str] = {}
         self.locked = False
 
-        self.lines = {field: QLineEdit() for field in ("name", "description", "points")}
+        self.lines = {field: QLineEdit() for field in ("name", "description")}
         for field, line in self.lines.items():
             line.textEdited.connect(lambda text, field=field: self.write(field, text))
-        self.lines["points"].setToolTip("Points for each finishing position, separated by ;")
+        self.points = QLabel()
+        self.points_button = QPushButton("Edit…")
+        self.points_button.clicked.connect(self.edit_points)
         self.loop = QComboBox()
         self.loop.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
@@ -75,7 +90,10 @@ class CupEditor(QGroupBox):
         form.addRow("Description", self.lines["description"])
         form.addRow("Races", self.loop)
         form.addRow("Start order", self.order)
-        form.addRow("Points by position", self.lines["points"])
+        points = QHBoxLayout()
+        points.addWidget(self.points, 1)
+        points.addWidget(self.points_button)
+        form.addRow("Points by position", points)
         for field, label in NUMBERS.items():
             form.addRow(label, self.numbers[field])
         form.addRow("", self.no_bots)
@@ -93,6 +111,7 @@ class CupEditor(QGroupBox):
         for field, line in self.lines.items():
             line.setText(cups.get(index, field))
             line.setCursorPosition(0)
+        self.show_points()
         fill(self.loop, loops, cups.get(index, "loop"))
         orders = {order: order.capitalize() for order in START_ORDERS}
         fill(self.order, orders, cups.get(index, "start_order"))
@@ -141,6 +160,19 @@ class CupEditor(QGroupBox):
             for item in items
             if item.checkState() == Qt.CheckState.Checked
         }
+
+    def show_points(self) -> None:
+        points = trimmed(self.cups.points(self.index))
+        first = ", ".join(map(str, points[:SHOWN_POINTS]))
+        rest = f" … ({len(points)} positions)" if len(points) > SHOWN_POINTS else ""
+        self.points.setText(first + rest or "None")
+
+    def edit_points(self) -> None:
+        dialog = PointsDialog(self, self.cups.points(self.index), parse_points(POINTS))
+        if dialog.exec():
+            self.cups.set_points(self.index, dialog.points())
+            self.show_points()
+            self.changed.emit()
 
     def write(self, field: str, value: str | int) -> None:
         self.cups.set(self.index, field, value)

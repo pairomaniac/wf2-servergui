@@ -3,14 +3,15 @@
 import re
 from pathlib import Path
 
+from .events import SHIPPED
 from .files import ListFile, backup_path, drop_count
 
 FILE_NAME = "server_cup_config.ccnl"
-SHIPPED = "data/property/settings/cup"
 MAX_CUPS = 9
 START_ORDERS = ("random", "points", "points reversed", "last race", "last race reversed")
 FLAGS = ("no points for bots",)
 POINTS = "30;27;25;20;19;18;17;16;15;14;13;12;11;10;9;8;7;6;5;4;3;2;1;0"
+POINTS_FORMAT = r"\d+(;\d+)*"
 ALL, ONLY, EXCEPT = "all", "only", "except"
 BANNED = "reverse rule"
 
@@ -60,6 +61,17 @@ class CupFile(ListFile):
         drop_count(result)
         self.items[index]["car restriction"] = result
 
+    def points(self, index: int) -> list[int]:
+        """Points from the first position on. Empty if the text in the file is not valid."""
+        text = self.get(index, "points")
+        return parse_points(text) if re.fullmatch(POINTS_FORMAT, text) else []
+
+    def set_points(self, index: int, points: list[int]) -> None:
+        """Zeros at the end do not count as a change."""
+        old = self.points(index)
+        if not old or trimmed(points) != trimmed(old):
+            self.set(index, "points", ";".join(map(str, points)))
+
     @property
     def full(self) -> bool:
         return self.strict and len(self.items) >= MAX_CUPS
@@ -73,9 +85,19 @@ class CupFile(ListFile):
         for index in range(len(self.items)):
             if not self.get(index, "loop"):
                 found.append(f"cup {index + 1}: no event loop")
-            if not re.fullmatch(r"\d+(;\d+)*", self.get(index, "points")):
+            if not re.fullmatch(POINTS_FORMAT, self.get(index, "points")):
                 found.append(f"cup {index + 1}: points must be numbers separated by ;")
         return found
+
+
+def parse_points(text: str) -> list[int]:
+    return [int(number) for number in text.split(";")]
+
+
+def trimmed(points: list[int]) -> list[int]:
+    """Without the zeros at the end."""
+    length = max((place for place, value in enumerate(points, 1) if value), default=0)
+    return points[:length]
 
 
 def reset_cups(save_dir: Path) -> Path:

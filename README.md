@@ -131,7 +131,8 @@ others.
 
 While the server runs you can:
 
-- **Play now** - switch to any track.
+- **Play now** - switch to any track. The race type changes if the track does
+  not allow the current one.
 - **Jump to this race** - go to a race in the event loop.
 - **Start this cup** and **End cup**. The event loop carries on after a cup.
 - Read the log and send any console command. The server's answers show up in
@@ -145,8 +146,9 @@ close the GUI, and is found again when you open it.
 
 ## Your files
 
-The server writes over its own files when it shuts down, so they can only
-be edited while it is stopped. Every save first makes a `.bak` copy beside
+The server reads its files when it starts, and writes them when something is
+changed while it runs, such as a ban or its name. So they can only be edited
+while it is stopped. Every save first makes a `.bak` copy beside
 the file. Settings the GUI does not know are left alone.
 
 The server keeps its password in plain text, and so do the backups. Mind
