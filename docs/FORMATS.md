@@ -297,7 +297,8 @@ Tested on 2026-12-27 with build 385103 and Proton-CachyOS 11.0-100, `--local-ser
   window stays hidden, and commands and reading work the same.
 - `print_config` was seen to print the config as JSON. Treat its output as holding the password.
 
-Not tested: a server that Steam started, other Proton versions, the real server on Windows.
+Not tested: a server that Steam started, other Proton versions. The author has run the GUI with the real server on
+Windows (December 2026).
 
 ## Roles and bans
 
