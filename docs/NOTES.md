@@ -22,6 +22,12 @@ milestone 7 uses it.
 - Stored in `settings.json`. Windows: `%APPDATA%\wf2-servergui`. Linux: `~/.config/wf2-servergui`
   or under `XDG_CONFIG_HOME`.
 
+## Colours
+
+`ui/theme.py` holds them, in a light and a dark set that follow the system. They are picked from the game's
+key art: slate blue for the top bar and selections, dust greys for the background. Orange is only for the
+main action (*Start server*, *Save*) and the open tab. No game images are shipped.
+
 ## Loading and saving
 
 - Refuse to save while the server runs.

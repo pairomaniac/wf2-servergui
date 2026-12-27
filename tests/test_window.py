@@ -10,6 +10,7 @@ from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 from wf2_servergui.core import control, platform, steam
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.tracks import Track
+from wf2_servergui.ui import theme
 from wf2_servergui.ui.main_window import MainWindow
 
 FIXTURE = Path(__file__).parent / "fixtures/server_config.scnf"
@@ -632,6 +633,20 @@ def test_start_and_end_cup(window, cups, processes, monkeypatch):
     wait_until(lambda: commands == ["cup start 2"])
     cups.end_cup_button.click()
     wait_until(lambda: commands[1:] == ["cup abandon"])
+
+
+@pytest.mark.parametrize("dark", [False, True])
+def test_theme(window, dark):
+    app = QApplication.instance()
+    style, palette = app.style().name(), app.palette()
+    try:
+        theme.apply(app, dark)
+        assert (app.palette().window().color().lightness() < 128) == dark
+        assert not window.grab().isNull()
+    finally:
+        app.setStyleSheet("")
+        app.setStyle(style)
+        app.setPalette(palette)
 
 
 ID = 76561190000000001 + 10**10  # beyond 2^53, not a real account

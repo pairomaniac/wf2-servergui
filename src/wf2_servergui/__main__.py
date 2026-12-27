@@ -5,6 +5,7 @@ from PySide6.QtWidgets import QApplication
 
 from wf2_servergui.core.control import HELPER
 from wf2_servergui.ui.main_window import MainWindow
+from wf2_servergui.ui.theme import follow_system
 
 
 def main() -> int:
@@ -12,6 +13,7 @@ def main() -> int:
         print(version("wf2-servergui"))
         return 0
     app = QApplication(sys.argv)
+    follow_system(app)
     window = MainWindow()
     window.setWindowTitle(f"{window.windowTitle()} {version('wf2-servergui')}")
     window.show()

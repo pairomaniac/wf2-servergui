@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
     QComboBox,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -56,18 +57,22 @@ class MainWindow(QMainWindow):
         self.mode.addItems(["Local (LAN only)", "Online (listed)"])
         self.mode.currentIndexChanged.connect(self.save_mode)
         self.start_button = QPushButton("Start server")
+        self.start_button.setObjectName("primary")
         self.start_button.clicked.connect(self.start_server)
         self.stop_button = QPushButton("Stop server")
         self.stop_button.clicked.connect(self.stop_server)
         self.kill_button = QPushButton("Force stop…")
         self.kill_button.clicked.connect(self.kill_server)
-        top = QHBoxLayout()
+        bar = QFrame()
+        bar.setObjectName("bar")
+        top = QHBoxLayout(bar)
+        top.setContentsMargins(12, 9, 12, 9)
         top.addWidget(self.state, 1)
         for widget in (self.mode, self.start_button, self.stop_button, self.kill_button):
             top.addWidget(widget)
         self.notice = QLabel()
         self.notice.setWordWrap(True)
-        self.notice.setStyleSheet("background: #ffe8a3; color: #3b2f00; padding: 6px;")
+        self.notice.setObjectName("notice")
 
         self.server = ServerTab()
         self.events = EventsTab()
@@ -91,6 +96,7 @@ class MainWindow(QMainWindow):
         self.revert_button = QPushButton("Revert")
         self.revert_button.clicked.connect(self.reload)
         self.save_button = QPushButton("Save")
+        self.save_button.setObjectName("primary")
         self.save_button.clicked.connect(self.save)
         bottom = QHBoxLayout()
         bottom.addWidget(self.changes, 1)
@@ -99,10 +105,17 @@ class MainWindow(QMainWindow):
 
         body = QWidget()
         layout = QVBoxLayout(body)
-        layout.addLayout(top)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(0)
+        layout.addWidget(bar)
         layout.addWidget(self.notice)
-        layout.addWidget(self.tabs, 1)
-        layout.addLayout(bottom)
+        content = QVBoxLayout()
+        content.setContentsMargins(10, 8, 10, 10)
+        content.setSpacing(8)
+        bottom.setSpacing(6)
+        content.addWidget(self.tabs, 1)
+        content.addLayout(bottom)
+        layout.addLayout(content, 1)
         self.setCentralWidget(body)
 
         self.reload()
@@ -200,7 +213,7 @@ class MainWindow(QMainWindow):
         ]
 
     def refresh(self) -> None:
-        color = "#2e9e4f" if self.running else "#888888"
+        color = "#7ed08a" if self.running else "#a9bccb"  # on the blue bar
         self.state.setText(f'<span style="color:{color}">●</span> <b>{self.state_text}</b>')
         notice = self.config_error
         if self.running and not notice:
