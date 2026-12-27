@@ -1,0 +1,39 @@
+{
+    "bbmeta": "scnf v0 n1",
+    "net server config": [
+        {
+            "bbmeta": "ncnf v2 n1",
+            "name": "Test Server",
+            "description": "Fixture",
+            "password": "dummy",
+            "log file name": "",
+            "game port": 30100
+        }
+    ],
+    "game server config": [
+        {
+            "bbmeta": "gcnf v5 n1",
+            "cup list": "",
+            "event loop name": "default_loop",
+            "countdown time": 100000,
+            "voting time": 20000,
+            "flags": "",
+            "auto ban report limits": [
+                {
+                    "bbmeta": "gsbl v0 n1",
+                    "censor report limit": 4,
+                    "silence report limit": 8,
+                    "suspend report limit": 12
+                }
+            ],
+            "server ban durations": [
+                {
+                    "bbmeta": "gsbd v0 n1",
+                    "censor duration": 1440,
+                    "silence duration": 1440,
+                    "suspend duration": 525600
+                }
+            ]
+        }
+    ]
+}

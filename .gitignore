@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+dist/
+.claude/settings.local.json
+
+# Real server files hold passwords and Steam IDs
+*.scnf
+*.sprv
+*.becl
+*.ccnl
+!tests/fixtures/*
+docs/reference/
