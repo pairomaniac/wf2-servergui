@@ -336,6 +336,18 @@ Tested on a local server without players (U, build 385103, 2026-12-27):
 - `message TEXT` reached the server's chat, also with quotes and ä.
 - These commands did not change the event loop file.
 
+Editing the event loop from the console, on a server without players (U, 2026-12-28):
+
+- `eventloop replace` puts the current race, with the changes made to it, in its place in the loop. `insert N` adds the
+  current race at N, and `remove N` removes one. None of them loads a level.
+- Nothing is written until `eventloop save`, or `eventloop save NAME` for a copy.
+- `eventloop create NAME` switches to an empty loop, and makes no file.
+- There is no command for a race's time limit, flags, bot cars or allowed cars, and none to move a race.
+
+`cup reload` takes an edited cup file, but not during a cup. `eventloop reload` takes an edited loop, and loads its first
+race at once. The server left edited cup and loop files alone, also at shutdown, but wrote over an edited
+`server_config.scnf`. The guide says to stop the server before any edit, and the GUI does that.
+
 The exe has the text "Level change currently not allowed!". When that happens has not been seen.
 
 ## Console control on Linux

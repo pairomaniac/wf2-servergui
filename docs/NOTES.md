@@ -64,8 +64,8 @@ On Windows, compare the full path of each process. If only the file name is know
 - *Current race* reads the race with `event`, `rules` and `bots`, and sends a command for each changed value. It
   cannot do so when the server's console is visible, because the answers are only there.
 - *Players* lists who is on the server, from `users`. *Kick* reads the list again first, because the server gives a
-  player id to someone else later, and afterwards checks that the player is gone. *Ban* goes by Steam ID, and a
-  suspended player who is still on the server is kicked as well.
+  player id to someone else later, and afterwards checks that the player is gone. *Ban* goes by Steam ID, and the
+  server kicks a suspended player itself.
 - After a change the values are read back and compared with what was asked for, because the server says nothing
   about many commands that it ignores. The top bar shows the result for a few seconds.
 - The top bar names the current track and weather. They come from the log.
