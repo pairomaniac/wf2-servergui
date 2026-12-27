@@ -123,4 +123,5 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Open questions
 
-- Do the edited car rules, roles and bans act as expected with real players? Only loading was tested.
+- Do roles, bans and a cup's edited car rules act as expected with real players? A race's allowed cars did, with one
+  player (FORMATS.md, *Event*).

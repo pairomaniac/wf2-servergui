@@ -160,6 +160,9 @@ A race as the server saves it with `eventloop save` (U, build 385103):
   no difference to them. `disable off-board camera` forces the on-board view (G), not tried with a player (U).
 - `car restriction` works on a race too, with the same entries as on a cup (U). It overrules the bot cars: with only
   `car01` allowed, all bots drove that car although the bot set was another.
+- With a player on the server (U, one player, 2026-12-28): in a race that allowed only `car25`, the player's Buggy
+  was replaced by a Blade, and in the next race without the rule the Buggy was back. `level` kept the rule on
+  another track. The game did not let the player pick another car.
 - `number of teams` made no difference to the bots (U).
 - How car rules add up, seen with bots (U): a cup's car rule overrules the race's bot cars, and the race's own
   `car restriction` is dropped ("Event 0 car restrictions ignored"). Class flags on the race also overrule the bot
