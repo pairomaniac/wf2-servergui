@@ -9,8 +9,9 @@ from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
 from wf2_servergui.core import control, platform, steam
 from wf2_servergui.core.settings import load_settings
+from wf2_servergui.core.track_map import TrackMap
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, Track
-from wf2_servergui.ui import theme
+from wf2_servergui.ui import events_tab, theme
 from wf2_servergui.ui.main_window import MainWindow
 from wf2_servergui.ui.points_dialog import PointsDialog
 
@@ -1185,3 +1186,23 @@ def test_new_cup_asks_for_an_event_loop(window, cups):
     assert cups.cups.get(cups.shown_cup, "loop") == combo.currentData()
     assert not cups.edit_races_button.isHidden()
     assert window.save_button.isEnabled()
+
+
+def test_track_map(window, save_dir, monkeypatch):
+    shapes = {
+        "Loop": TrackMap([(0, 0), (90, 0), (90, 90)], [[(0, 0), (5, 50), (90, 90)]]),
+        "Arena": TrackMap([(0, 0), (90, 0), (90, 90)], is_arena=True),
+        "Unreadable": None,
+    }
+    monkeypatch.setattr(events_tab, "read_map", lambda folder, track: shapes[track.layout])
+    tab = window.events
+    tab.set_game_data(save_dir, [Track(n, "v", "Venue", n, "", "", "") for n in shapes], {}, {})
+    tab.load(window.config, save_dir)
+    layouts = group(window, 2)[0]
+    for index, shape in enumerate(shapes.values()):
+        tab.tree.setCurrentItem(layouts.child(index))
+        assert tab.map.isHidden() == (shape is None)
+        tab.map.grab()  # draws it
+    tab.tree.setCurrentItem(layouts.child(0))
+    tab.tree.setCurrentItem(group(window, 0)[0])
+    assert tab.map.isHidden()

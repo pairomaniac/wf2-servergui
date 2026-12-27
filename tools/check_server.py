@@ -20,6 +20,7 @@ from wf2_servergui.core.logfile import STARTED, LogReader
 from wf2_servergui.core.privileges import ROLES
 from wf2_servergui.core.process import EXECUTABLE, find_server
 from wf2_servergui.core.settings import load_settings
+from wf2_servergui.core.track_map import read_map
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, MODES, ai_sets, read_tracks
 
 PORT = 30390
@@ -192,6 +193,7 @@ def check(root, folder, proton):
     tracks, problems = read_tracks(folder)
     found += [f"game data: {problem}" for problem in problems]
     found += [f"{track.id}: the kind of race is not known" for track in tracks if not track.modes]
+    found += [f"{track.id}: no map" for track in tracks if not read_map(folder, track)]
     if not any(track.modes == MODES[1] for track in tracks):
         raise Failed("No racing track could be read, so nothing can be compared.")
     sets = {**BUILT_IN_AI_SETS, **ai_sets(folder), **events.shipped_ai_sets(folder)}

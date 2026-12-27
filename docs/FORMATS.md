@@ -202,14 +202,22 @@ limit, teams, max cars, flags (0, or 2 = `disable wrong way limiter`), collectin
 delay, team split and the length of the damage id. Last are the tag `ercc`, two zeros and the number of bots. This
 was compared with what the server runs in five of the seven loops. The mode and damage id are empty in all.
 
-### Track previews
+### Track maps
 
-From an earlier version of the probe, same date (U):
+All from build 385103 (U):
 
-- 23 files have image-like names. None is a PNG, JPEG, DDS or WebP file. They are shaders, settings and
-  `minimap*.scnh` files.
-- The `minimap*.scnh` files exist for 7 of the 47 layouts. They have not been decoded.
-- The game has 4243 `.bmap` files, probably textures. None has an image-like name. They have not been examined.
+- Each layout's `.evse` file names a route file, `.tcat`. Suicide layouts name two, one for each direction.
+- A route is the tag `csia`, two uint32 values (4 and the number of points) and 64 bytes for each point. A point
+  begins with six floats: x, height and z of the left edge, then of the right edge. The rest is not decoded.
+- The first route is the main one, and it is closed. After the points of every other route come two uint32
+  values: the points of the main route where it leaves and rejoins. That fits all 40 of them.
+- Four derby arenas and the inner oval of Speedway have no route there. Their `.tcat` names a `navigation.tnav`
+  file that has it.
+- From above, x goes right and z goes up. The author has confirmed that the maps are not mirrored.
+
+The game has no usable pictures of the tracks among its loose files (U). Its 4243 `.bmap` files are LZ4 blocks with a
+DDS picture inside. By their names they are textures. The 23 that could have shown a track were logos,
+backgrounds and terrain masks.
 
 Never write into `data/`. Extra files there cause checksum mismatches and clients cannot join (R).
 

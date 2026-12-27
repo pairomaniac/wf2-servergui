@@ -131,8 +131,8 @@ others.
 
 While the server runs you can:
 
-- **Play now** - switch to any track. The race type changes if the track does
-  not allow the current one.
+- **Play now** - switch to any track, shown with its map. The race type
+  changes if the track does not allow the current one.
 - **Jump to this race** - go to a race in the event loop.
 - **Start this cup** and **End cup**. The event loop carries on after a cup.
 - Read the log and send any console command. The server's answers show up in
@@ -159,11 +159,6 @@ that before sending them to anyone.
 - **Weather cannot be chosen.** The server ignores the weather in an event
   loop and picks one that the track allows.
 - **Not tried with a full lobby yet.**
-
-## Planned
-
-- **Pictures of the tracks**, if the game's files turn out to have any that
-  can be used.
 
 ## Reporting a bug
 

@@ -36,10 +36,12 @@ from wf2_servergui.core.events import (
 )
 from wf2_servergui.core.files import ListFile
 from wf2_servergui.core.server_config import ServerConfig
+from wf2_servergui.core.track_map import read_map
 from wf2_servergui.core.tracks import DERBIES, Track
 
 from .cup_editor import CupEditor
 from .event_editor import MODES, EventEditor
+from .track_map import TrackMapView
 
 HEADERS = ["#", "Track", "Layout", "Race", "Laps", "Time", "Bots"]
 SHOW = Qt.ItemDataRole.UserRole  # function that shows the entry on the right
@@ -146,6 +148,8 @@ class EventsTab(QWidget):
         for label in (self.title, self.text):
             label.setTextFormat(Qt.TextFormat.PlainText)
 
+        self.map = TrackMapView()
+
         self.table = QTableWidget(0, len(HEADERS))
         self.table.setHorizontalHeaderLabels(HEADERS)
         self.table.verticalHeader().hide()
@@ -182,6 +186,7 @@ class EventsTab(QWidget):
         layout.setContentsMargins(8, 0, 0, 0)
         layout.addLayout(top)
         layout.addWidget(self.text)
+        layout.addWidget(self.map, 1)
         ai_row = QHBoxLayout()
         ai_row.addWidget(self.ai_note, 1)
         ai_row.addWidget(self.ai_button)
@@ -424,11 +429,13 @@ class EventsTab(QWidget):
         self.shown_track = track
         text = "\n\n".join(filter(None, (track.country, track.description, f"Id: {track.id}")))
         self.show_text(f"{track.venue}: {track.layout}", text)
+        self.map.show_map(read_map(self.server_dir, track) if self.server_dir else None)
 
     def show_text(self, title: str, text: str) -> None:
         self.title.setText(title)
         self.text.setText(text)
         self.text.setVisible(bool(text))
+        self.map.show_map(None)
         self.table.hide()
 
     def show_events(self, title: str, text: str, path: Path) -> None:
