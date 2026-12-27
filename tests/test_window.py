@@ -1,3 +1,4 @@
+import copy
 import json
 import shutil
 import time
@@ -10,7 +11,7 @@ from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 from wf2_servergui.core import control, live, platform, steam
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import TrackMap
-from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, Track
+from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, SINGLES, Track
 from wf2_servergui.ui import events_tab, theme
 from wf2_servergui.ui.main_window import MainWindow
 from wf2_servergui.ui.points_dialog import PointsDialog
@@ -175,7 +176,7 @@ def test_event_loops(window, save_dir):
     default, other = group(window, 0)
     assert default.text(0) == "default_loop (in use)"
     assert cells(window, 0) == [
-        "1", "Crash Canyon", "Waypoint Race", "Default", "", "", "–"
+        "1", "Crash Canyon", "Waypoint Race", "", "", "", "–"
     ]
     assert not window.events.use_button.isEnabled()
     window.events.tree.setCurrentItem(other)
@@ -538,7 +539,7 @@ def test_edit_race(window, editing, save_dir):
     editor.numbers["laps"].setValue(9)
     editor.flags["disable tuning"].setChecked(True)
     editor.flags["disable upgrades"].setChecked(True)
-    editor.combos["ai_set"].setCurrentIndex(editor.combos["ai_set"].findData("good.aist"))
+    editor.car_set.setCurrentIndex(editor.car_set.findData("good.aist"))
     assert cells(window, 1)[4] == "9"
     assert editing.table.currentRow() == 1
     assert editing.loop_items["default_loop"].text(0) == "default_loop (in use) *"
@@ -551,19 +552,19 @@ def test_edit_race(window, editing, save_dir):
 
 def test_change_track(editing):
     editing.table.selectRow(0)
-    combo = editing.editor.track
-    combo.setCurrentIndex(combo.findData("track04_1"))
+    combo = editing.editor.venue  # each has one layout here
+    combo.setCurrentIndex(combo.findData("track04"))
     loop = editing.loop()
     assert [loop.get(0, field) for field in ("track", "mode", "weather")] == [
         "track04_1", "waypointrace", ""
     ]
     types = editing.editor.combos["mode"]
-    assert [types.itemData(index) for index in range(types.count())] == ["", "waypointrace"]
+    assert [types.itemData(index) for index in range(types.count())] == ["waypointrace"]
     editing.table.selectRow(1)
     types.setCurrentIndex(types.findData("gauntlet"))
-    combo.setCurrentIndex(combo.findData("track01_1"))
+    combo.setCurrentIndex(combo.findData("track01"))
     assert loop.get(1, "mode") == "gauntlet"  # not the usual one, so it is kept if possible
-    combo.setCurrentIndex(combo.findData("track03_1"))
+    combo.setCurrentIndex(combo.findData("track03"))
     assert loop.get(1, "mode") == "deathmatch"
 
 
@@ -1303,3 +1304,64 @@ def test_chat(window, processes, monkeypatch):
     window.log.line.setText("hello there")
     window.log.chat_button.click()
     wait_until(lambda: commands == ["message hello there"])
+
+
+def test_choose_layout(window, editing, save_dir):
+    tracks = [
+        Track(f"track01_{n}", "track01", "Venue 1", f"Layout {n}", "", "", "", ("bangerrace",))
+        for n in (1, 2)
+    ]
+    editing.editor.set_game_data(tracks, {})
+    editing.table.selectRow(1)
+    editing.table.selectRow(0)
+    layouts = editing.editor.track
+    assert [layouts.itemText(index) for index in range(layouts.count())] == ["Layout 1", "Layout 2"]
+    layouts.setCurrentIndex(1)
+    assert editing.loop().get(0, "track") == "track01_2"
+
+
+def test_values_the_file_lacks_are_shown_as_the_server_reads_them(editing):
+    loop = editing.loop()
+    for field in ("mode", "ai_set", "damage"):
+        loop.set(1, field, "")
+    before = copy.deepcopy(loop.data)
+    editing.table.selectRow(1)
+    editor = editing.editor
+    assert editor.combos["mode"].currentText() == "Banger race"
+    assert editor.combos["damage"].currentText() == "Normal"
+    assert editor.car_set.currentText() == "All Cars"
+    assert editor.car.isHidden()
+    assert loop.data == before
+
+
+def test_one_bot_car(editing):
+    editor, loop = editing.editor, editing.loop()
+    blade, bus = f"{SINGLES}/car25.aist", f"{SINGLES}/school_bus.aist"
+    editor.set_game_data(
+        editing.tracks, {**BUILT_IN_AI_SETS, blade: "Blade", bus: "School Bus"}
+    )
+    editing.table.selectRow(1)
+    editor.car_set.setCurrentIndex(editor.car_set.findText("One car"))
+    assert not editor.car.isHidden()
+    assert loop.get(1, "ai_set") == blade
+    editor.car.setCurrentIndex(1)
+    assert loop.get(1, "ai_set") == bus
+    editing.table.selectRow(0)
+    editing.table.selectRow(1)
+    assert (editor.car_set.currentText(), editor.car.currentText()) == ("One car", "School Bus")
+    editor.car_set.setCurrentIndex(0)
+    assert loop.get(1, "ai_set") == ALL_CARS
+    assert editor.car.isHidden()
+
+
+def test_car_classes(editing):
+    editing.table.selectRow(1)
+    a, b, c, d = editing.editor.classes.values()
+    assert all(check.isChecked() for check in (a, b, c, d))
+    for check in (a, b, c):
+        check.setChecked(False)
+    assert editing.loop().get(1, "flags") == "disable class a | disable class b | disable class c"
+    assert not d.isEnabled()  # one has to stay
+    a.setChecked(True)
+    assert d.isEnabled()
+    assert editing.loop().get(1, "flags") == "disable class b | disable class c"

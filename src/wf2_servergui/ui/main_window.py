@@ -181,7 +181,7 @@ class MainWindow(QMainWindow):
             )
             shipped = shipped_ai_sets(self.server_dir)
             self.events.set_game_data(
-                self.server_dir, names[0], {**shipped, **names[1]}, names[2]
+                self.server_dir, names[0], {**names[1], **shipped}, names[2]
             )
             self.names_missing = names_missing(*names)
         else:

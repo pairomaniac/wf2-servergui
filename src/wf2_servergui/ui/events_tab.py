@@ -199,6 +199,7 @@ class EventsTab(QWidget):
         edit_row = QHBoxLayout()
         for button in self.edit_buttons.values():
             edit_row.addWidget(button)
+        edit_row.addWidget(self.editor.apply_button)
         edit_row.addWidget(self.edit_races_button)
         edit_row.addStretch()
         layout.addLayout(edit_row)
@@ -472,12 +473,13 @@ class EventsTab(QWidget):
         self.table.show()
 
     def row(self, event: Event, track: Track | None) -> list[str]:
+        mode = event.mode or (track.modes[0] if track and track.modes else "")
         return [
             "",
             track.venue if track else event.track,
             track.layout if track else "",
-            MODES.get(event.mode, event.mode),
-            "–" if event.mode in DERBIES else event.laps,
+            MODES.get(mode, mode),
+            "–" if mode in DERBIES else event.laps,
             f"{event.minutes} min" if event.minutes else "",
             event.bots or "–",
         ]
@@ -719,6 +721,8 @@ class EventsTab(QWidget):
         can_edit = loop is not None and not self.locked
         self.editor.setVisible(row >= 0)
         self.editor.setEnabled(can_edit)
+        self.editor.apply_button.setVisible(loop is not None)
+        self.editor.apply_button.setEnabled(can_edit and row >= 0)
 
         cup = self.shown_cup if self.cups else -1  # without a config the cups are gone
         cups = len(self.cups.items) if self.cups else 0

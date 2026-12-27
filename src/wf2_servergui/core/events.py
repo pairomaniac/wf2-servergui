@@ -195,7 +195,8 @@ def shipped_ai_sets(server_dir: Path) -> dict[str, str]:
         try:
             for texts, _ in _binary_parts(unpack(path)):
                 if texts[3]:
-                    sets[texts[3]] = PurePosixPath(texts[3]).stem
+                    name = PurePosixPath(texts[3]).stem.removeprefix("qc_")  # quick challenge
+                    sets[texts[3]] = f"{name.replace('_', ' ').title()} Cars"
         except (OSError, ValueError):
             continue
     return sets

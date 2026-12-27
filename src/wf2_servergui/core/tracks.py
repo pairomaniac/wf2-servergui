@@ -8,10 +8,11 @@ from pathlib import Path
 HEADER = 20
 MAX_UNPACKED = 64 * 1024 * 1024
 AI_SETS = "data/property/career/ai_sets"
+SINGLES = f"{AI_SETS}/singles"  # sets of one car
 ALL_CARS = "runtime/career/ai-class-all.aist"
 # The server makes these itself, so there are no files with names.
-BUILT_IN_AI_SETS = {ALL_CARS: "All cars"} | {
-    f"runtime/career/ai-class-{letter}.aist": f"Class {letter.upper()} cars" for letter in "abcd"
+BUILT_IN_AI_SETS = {ALL_CARS: "All Cars"} | {
+    f"runtime/career/ai-class-{letter}.aist": f"Class {letter.upper()} Cars" for letter in "abcd"
 }
 DERBIES = ("deathmatch", "demolitionderby", "lastmanstanding")
 # By the number at offset 8 of a layout's file. The server gives a race of another type the first.
@@ -153,9 +154,9 @@ def ai_sets(install: Path) -> dict[str, str]:
     for file in sorted((install / AI_SETS).glob("*.aist")):
         path = f"{AI_SETS}/{file.name}"
         names[path] = _texts(file, ("VEHICLE_AI_SET_NAME",), [])[0] or file.stem
-    singles = {  # one car each
-        f"{AI_SETS}/singles/{file.name}": _texts(file, ("VEHICLE_AI_SET_NAME",), [])[0] or file.stem
-        for file in (install / AI_SETS / "singles").glob("*.aist")
+    singles = {
+        f"{SINGLES}/{file.name}": _texts(file, ("VEHICLE_AI_SET_NAME",), [])[0] or file.stem
+        for file in (install / SINGLES).glob("*.aist")
     }
     return names | dict(sorted(singles.items(), key=lambda item: item[1].lower()))
 

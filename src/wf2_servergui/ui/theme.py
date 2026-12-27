@@ -40,6 +40,7 @@ STYLE = """
 #notice {{ background: {notice}; }}
 #notice QLabel {{ color: {notice_text}; }}
 QTabWidget::pane {{ border: 1px solid {border}; background: {window}; top: -1px; }}
+QComboBox {{ combobox-popup: 0; }}  /* a list that scrolls, not one as high as the screen */
 QTabBar::tab {{
     padding: 7px 14px; color: {muted}; background: transparent;
     border: none; border-bottom: 3px solid transparent;

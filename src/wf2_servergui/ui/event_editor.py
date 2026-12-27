@@ -3,20 +3,20 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFormLayout,
-    QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QMenu,
     QPushButton,
     QSpinBox,
+    QVBoxLayout,
+    QWidget,
 )
 
 from wf2_servergui.core.events import DAMAGE, FLAGS, EventLoop
 from wf2_servergui.core.server_config import set_flag, split_flags
-from wf2_servergui.core.tracks import Track
+from wf2_servergui.core.tracks import ALL_CARS, SINGLES, Track
 
 MODES = {
-    "": "Default",
     "bangerrace": "Banger race",
     "deathmatch": "Deathmatch",
     "demolitionderby": "Demolition derby",
@@ -39,18 +39,15 @@ FLAG_LABELS = {
     "disable upgrades": "No upgrades",
     "disable tuning": "No tuning",
     "disable off-board camera": "On-board view only",
-    "disable class a": "No class A",
-    "disable class b": "No class B",
-    "disable class c": "No class C",
-    "disable class d": "No class D",
 }
-FLAG_ROWS = 5
+CLASSES = {f"disable class {letter}": letter.upper() for letter in "abcd"}
+ONE_CAR = "one car"  # an entry of the bot cars, not a value in the file
 # Fields that can be copied to all races. The track and its race type are left out.
 COPIED = {
     "ai_set": "Bot cars",
     "damage": "Damage",
     **{field: label for field, (label, _) in NUMBERS.items()},
-    "flags": "Restrictions",
+    "flags": "Restrictions and car classes",
 }
 
 
@@ -66,22 +63,33 @@ class EventEditor(QGroupBox):
         self.tracks: dict[str, Track] = {}
         self.choices: dict[str, dict[str, str]] = {
             "mode": MODES,
-            "damage": {"": "Default", **DAMAGE},
-            "ai_set": {},
+            "damage": DAMAGE,
         }
+        self.car_sets: dict[str, str] = {}
+        self.single_cars: dict[str, str] = {}
 
+        self.venue = QComboBox()
+        self.venue.setMaxVisibleItems(20)
+        self.venue.currentIndexChanged.connect(self.write_venue)
         self.track = QComboBox()
         self.track.currentIndexChanged.connect(self.write_track)
-        self.combos = {field: QComboBox() for field in ("mode", "ai_set", "damage")}
+        self.car_set = QComboBox()
+        self.car_set.setMaxVisibleItems(20)
+        self.car_set.currentIndexChanged.connect(self.write_car_set)
+        self.car = QComboBox()
+        self.car.setMaxVisibleItems(12)
+        self.car.currentIndexChanged.connect(lambda: self.write("ai_set", self.car.currentData()))
+        self.combos = {field: QComboBox() for field in ("mode", "damage")}
         for field, combo in self.combos.items():
             combo.currentIndexChanged.connect(
                 lambda _, field=field, combo=combo: self.write(field, combo.currentData())
             )
-        for combo in (self.track, *self.combos.values()):  # long names must not widen the panel
+        # Long names must not widen the panel.
+        for combo in (self.venue, self.track, self.car_set, self.car, *self.combos.values()):
             combo.setSizeAdjustPolicy(
                 QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
             )
-            combo.setMinimumContentsLength(18)
+            combo.setMinimumContentsLength(12)
         self.numbers = {}
         for field, (_, suffix) in NUMBERS.items():
             box = QSpinBox()
@@ -91,13 +99,17 @@ class EventEditor(QGroupBox):
         self.flags = {}
         for flag, label in FLAG_LABELS.items():
             check = QCheckBox(label)
-            tip = f"Writes the flag: {flag}"
-            if "class" in flag:
-                tip += "\nWith all four classes ruled out, bots drive any car."
-            check.setToolTip(tip)
+            check.setToolTip(f"Writes the flag: {flag}")
             check.toggled.connect(lambda on, flag=flag: self.write_flag(flag, on))
             self.flags[flag] = check
+        self.classes = {}
+        for flag, letter in CLASSES.items():
+            check = QCheckBox(letter)
+            check.setToolTip(f"Unticked, class {letter} cars are not allowed")
+            check.toggled.connect(lambda on, flag=flag: self.write_flag(flag, not on))
+            self.classes[flag] = check
 
+        # Shown by the Events tab, beside the other buttons for the selected race.
         self.apply_button = QPushButton("Apply to all races")
         menu = QMenu(self)
         for label, copied in (
@@ -112,26 +124,27 @@ class EventEditor(QGroupBox):
         self.apply_button.setMenu(menu)
 
         left, right = QFormLayout(), QFormLayout()
-        left.addRow("Track", self.track)
+        left.addRow("Track", side_by_side(self.venue, self.track))
         left.addRow("Race type", self.combos["mode"])
-        left.addRow("Bot cars", self.combos["ai_set"])
+        left.addRow("Bot cars", side_by_side(self.car_set, self.car))
         left.addRow("Damage", self.combos["damage"])
-        left.addRow("", self.apply_button)
+        left.addRow("Car classes", side_by_side(*self.classes.values()))
         for field, (label, _) in NUMBERS.items():
             right.addRow(label, self.numbers[field])
         columns = QHBoxLayout()
         columns.addLayout(left, 3)
         columns.addLayout(right, 2)
-        checks = QGridLayout()
-        for position, check in enumerate(self.flags.values()):
-            checks.addWidget(check, position % FLAG_ROWS, position // FLAG_ROWS)
-        checks.setRowStretch(FLAG_ROWS, 1)
+        checks = QVBoxLayout()
+        for check in self.flags.values():
+            checks.addWidget(check)
+        checks.addStretch()
         columns.addLayout(checks, 1)
         self.setLayout(columns)
 
     def set_game_data(self, tracks: list[Track], ai_sets: dict[str, str]) -> None:
         self.tracks = {track.id: track for track in tracks}
-        self.choices["ai_set"] = {"": "Default", **ai_sets}
+        self.car_sets = {path: name for path, name in ai_sets.items() if SINGLES not in path}
+        self.single_cars = {path: name for path, name in ai_sets.items() if SINGLES in path}
 
     def load(self, loop: EventLoop | None, index: int) -> None:
         self.loop = loop
@@ -139,24 +152,48 @@ class EventEditor(QGroupBox):
         if loop is None:
             return
         self.setTitle(f"Race {index + 1}")
-        names = {track.id: f"{track.venue}: {track.layout}" for track in self.tracks.values()}
-        fill(self.track, names, loop.get(index, "track"))
         track = self.tracks.get(loop.get(index, "track"))
+        venues = {track.venue_id: track.venue for track in self.tracks.values()}
+        fill(self.venue, venues, track.venue_id if track else loop.get(index, "track"))
+        layouts = {
+            other.id: other.layout
+            for other in self.tracks.values()
+            if track and other.venue_id == track.venue_id
+        }
+        fill(self.track, layouts, track.id if track else "")
+        self.track.setVisible(track is not None)
         allowed = track.modes if track else ()
         self.choices["mode"] = {
-            mode: label for mode, label in MODES.items() if not allowed or mode in ("", *allowed)
+            mode: label for mode, label in MODES.items() if not allowed or mode in allowed
         }
+        # What the server uses when the file has no value.
+        usual = {"mode": allowed[0] if allowed else "", "damage": "normal"}
         for field, combo in self.combos.items():
-            fill(combo, self.choices[field], loop.get(index, field))
+            fill(combo, self.choices[field], loop.get(index, field) or usual[field])
+        cars = loop.get(index, "ai_set") or ALL_CARS
+        one = cars in self.single_cars
+        sets = self.car_sets | ({ONE_CAR: "One car"} if self.single_cars else {})
+        fill(self.car_set, sets, ONE_CAR if one else cars)
+        fill(self.car, self.single_cars, cars if one else "")
+        self.car.setVisible(one)
         for field, box in self.numbers.items():
             value = loop.get(index, field)
             low, high = loop.limits(field)
             with QSignalBlocker(box):
                 set_number(box, low, high, value)
-        flags = split_flags(loop.get(index, "flags"), FLAGS)[0]
+        self.show_flags()
+
+    def show_flags(self) -> None:
+        flags = split_flags(self.loop.get(self.index, "flags"), FLAGS)[0]
         for flag, check in self.flags.items():
             with QSignalBlocker(check):
                 check.setChecked(flag in flags)
+        allowed = [flag for flag in self.classes if flag not in flags]
+        for flag, check in self.classes.items():
+            with QSignalBlocker(check):
+                check.setChecked(flag in allowed)
+            # The server ignores the classes when none is allowed.
+            check.setEnabled(allowed != [flag])
 
     def write(self, field: str, value: str | int) -> None:
         self.loop.set(self.index, field, value)
@@ -164,19 +201,42 @@ class EventEditor(QGroupBox):
 
     def write_flag(self, flag: str, on: bool) -> None:
         self.write("flags", set_flag(self.loop.get(self.index, "flags"), flag, on, FLAGS))
+        self.show_flags()
+
+    def write_car_set(self) -> None:
+        one = self.car_set.currentData() == ONE_CAR
+        self.car.setVisible(one)
+        if one:
+            fill(self.car, self.single_cars, next(iter(self.single_cars)))
+        self.write("ai_set", (self.car if one else self.car_set).currentData())
 
     def apply_to_all(self, copied: tuple[str, ...]) -> None:
         for field in copied:
             self.loop.apply_to_all(self.index, field)
         self.changed.emit()
 
+    def write_venue(self) -> None:
+        """Take the venue's first layout."""
+        venue = self.venue.currentData()
+        tracks = (track for track in self.tracks.values() if track.venue_id == venue)
+        self.set_track(next(tracks, None))
+
     def write_track(self) -> None:
-        track = self.tracks.get(self.track.currentData())
+        self.set_track(self.tracks.get(self.track.currentData()))
+
+    def set_track(self, track: Track | None) -> None:
         if track:
             old = self.tracks.get(self.loop.get(self.index, "track"))
             self.loop.set_track(self.index, track, old)
             self.load(self.loop, self.index)
             self.changed.emit()
+
+
+def side_by_side(*widgets: QWidget) -> QHBoxLayout:
+    row = QHBoxLayout()
+    for widget in widgets:
+        row.addWidget(widget, 1)
+    return row
 
 
 def set_number(box: QSpinBox, low: int, high: int, value: int) -> None:

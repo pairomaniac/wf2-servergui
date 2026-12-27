@@ -159,6 +159,8 @@ A race as the server saves it with `eventloop save` (U, build 385103):
 - Bots followed the class flags. With all four classes ruled out they drove any car. `disable special vehicles` made
   no difference to them. `disable off-board camera` forces the on-board view (G), not tried with a player (U).
 - `car restriction` on a race outside a cup made no difference to the bots, nor did `number of teams` (U).
+- An empty `vehicle damage id` became `normal` in banger races, deathmatches and demolition derbies. An empty
+  `game mode id` became the track's first race type (U).
 - Turning resets off is the flag, not a delay of 0 (R).
 
 ## Cup (`.ccnl`)
