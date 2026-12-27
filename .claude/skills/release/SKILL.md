@@ -1,0 +1,28 @@
+---
+name: release
+description: Release wf2-servergui, or replace the current release under the same version, and check the published files. Use when the user asks to release, re-release or tag, or to check whether a release is good.
+---
+
+# Release
+
+Only when the user asks for it. A yes to committing or pushing is not a yes to a release.
+
+1. `git fetch`, and look at `git log origin/main` and `gh run list`. Another conversation may be releasing: if a
+   run is in progress, wait for it.
+2. Run ruff and pytest. If starting, saving, events or the console changed, run the `try-live` skill too.
+   If the look changed, retake the screenshots.
+3. Commit and push to `main`, if the user has approved that.
+4. Which version: the user has replaced `v0.1` in place so far. Use a new number only if they say so.
+5. Run in the background, outside the sandbox. It takes about 5 minutes:
+
+       .claude/skills/release/release.sh ship v0.1
+
+   It waits for CI on `main`, moves the tag, waits for the release, and then checks the signature and that the
+   zip and the wheel hold exactly the tagged code. It stops at the first failure and prints CI's log.
+6. Read the release notes (`gh release view v0.1`) and correct what is no longer true, such as known issues.
+7. If the user has allowed it, install the new wheel: `pipx install --force WHEEL`.
+8. Report what was checked. After a replaced release, say that earlier downloads show the same version number.
+
+`release.sh check v0.1` only checks what is published and changes nothing.
+
+A change to `launcher/` or `ui/icon.ico` needs a newly signed launcher: `docs/DEVELOPING.md`, *The committed launcher*.

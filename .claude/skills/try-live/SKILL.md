@@ -1,0 +1,41 @@
+---
+name: try-live
+description: Try wf2-servergui or a claim about the Wreckfest 2 server against a real, throwaway server through the real window, without showing windows on the desktop. Use before stating how the server behaves, after a change to starting, stopping, saving, events, cups or the console, and to retake the README screenshots.
+---
+
+# Try it on a real server
+
+`lab.py` opens the app's real window with a save folder, Proton prefix and settings of its own, and a server
+that only that window sees. The user's server, save folder and settings are not written. Linux only.
+
+Run everything through `run.sh`, outside the sandbox (Steam and Proton are not reachable inside it). It uses a
+virtual screen and stops after 100 seconds:
+
+    .claude/skills/try-live/run.sh .claude/skills/try-live/smoke.py
+    .claude/skills/try-live/run.sh .claude/skills/try-live/screenshots.py OUTPUT_FOLDER [dark]
+
+`smoke.py` takes about 20 seconds: start, answers to commands, Play now, reopen the window, stop.
+
+## Your own check
+
+Copy the pattern of `smoke.py` to the scratchpad. `Lab(port, config, files)` takes the files to begin with;
+`start()`, `stop()`, `say(command)`, `until(condition, seconds)`, `levels`, `log`, `window`, `save` do the rest.
+
+- Give each lab its own port, 30391 or higher. Never 30100: the user's own server uses it. `tools/check_server.py`
+  uses 30390 and wants every server stopped.
+- Separate labs can run at the same time. Once, with two running, a server did not start; it worked when repeated. Run
+  a failed start again alone before drawing conclusions.
+- Click the real buttons, and read the result from the server's files, its log or a console answer. That the app
+  shows a value does not prove that the server took it.
+- The server cuts or drops bad values without always saying so. To see what it accepts, compare the file before and
+  after the start, or use `eventloop save NAME`.
+- Afterwards `pgrep -af wf2-lab` should find nothing.
+
+Players, online mode and Windows cannot be tried this way. Say so in the answer.
+
+## Afterwards
+
+Put what was seen into `docs/FORMATS.md` with its source mark. After a server update run
+`tools/check_server.py` first: it compares every value the app can write.
+
+Screenshots: look at the pictures, then copy them to `assets/readme/`. They use made-up names and IDs.

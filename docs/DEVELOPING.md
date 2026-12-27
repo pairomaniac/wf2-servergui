@@ -91,4 +91,5 @@ CI fails if the committed launcher is not validly signed, or is older than its s
   `ui/icon.ico` is `servergui-logo-icon.png` on a slate blue tile (#2b5577), in seven sizes from 16 to 256. The
   window and the launcher use it. A new icon means a new launcher, which must be signed again.
 - `assets/readme/`: screenshots, taken with made-up names and IDs.
+- `CLAUDE.md`, `.claude/`: instructions, settings and skills for Claude Code.
 - `tests/`: pytest. `tests/fixtures/` holds server files with dummy values.
