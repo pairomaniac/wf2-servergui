@@ -1,5 +1,7 @@
 import os
 import shlex
+import signal
+import subprocess
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -18,16 +20,21 @@ def steam_roots() -> list[Path]:
     ]
 
 
-def local_appdata(server_dir: Path, app_id: str) -> Path | None:
-    """The AppData/Local folder in the server's Proton prefix. None outside a Steam library."""
+def compat_dir(server_dir: Path, app_id: str) -> Path | None:
+    """Steam's folder for the server's Proton prefix. None outside a Steam library."""
     if server_dir.parent.name != "common":
         return None
-    prefix = server_dir.parent.parent / "compatdata" / app_id / "pfx"
-    return prefix / "drive_c/users/steamuser/AppData/Local"
+    return server_dir.parent.parent / "compatdata" / app_id
 
 
-def processes(proc: Path = Path("/proc")) -> Iterator[list[str]]:
-    """The command line of every process. Under Proton argv[0] is a Windows path."""
+def local_appdata(server_dir: Path, app_id: str) -> Path | None:
+    """The AppData/Local folder in the server's Proton prefix. None outside a Steam library."""
+    compat = compat_dir(server_dir, app_id)
+    return compat / "pfx/drive_c/users/steamuser/AppData/Local" if compat else None
+
+
+def processes(proc: Path = Path("/proc")) -> Iterator[tuple[int, list[str]]]:
+    """The id and command line of every process. Under Proton argv[0] is a Windows path."""
     for entry in proc.iterdir():
         if not entry.name.isdigit():
             continue
@@ -36,8 +43,82 @@ def processes(proc: Path = Path("/proc")) -> Iterator[list[str]]:
         except OSError:  # the process ended, or is not ours to read
             continue
         if command:
-            yield command.decode("utf-8", "replace").split("\0")
+            yield int(entry.name), command.decode("utf-8", "replace").split("\0")
 
 
 def split_arguments(text: str) -> list[str]:
     return shlex.split(text)
+
+
+def windows_path(path: Path) -> str:
+    return "Z:" + str(path).replace("/", "\\")
+
+
+def last_proton(server_dir: Path, app_id: str) -> Path | None:
+    """The Proton that last used the server's prefix, whoever started it."""
+    compat = compat_dir(server_dir, app_id)
+    if compat is None:
+        return None
+    try:
+        lines = (compat / "config_info").read_text("utf-8", "replace").splitlines()
+    except OSError:
+        return None
+    # The second line is a folder inside that Proton.
+    for folder in Path(lines[1]).parents if len(lines) > 1 else []:
+        if (folder / "proton").is_file():
+            return folder
+    return None
+
+
+def _proton_command(proton: Path, verb: str, server_dir: Path, app_id: str) -> tuple[list, dict]:
+    compat = compat_dir(server_dir, app_id)
+    if compat is None:
+        raise OSError("The server is not in a Steam library, so its Proton prefix is not known.")
+    compat.mkdir(parents=True, exist_ok=True)
+    steam = next((root for root in steam_roots() if root.is_dir()), Path())
+    environment = {
+        **os.environ,
+        "STEAM_COMPAT_DATA_PATH": str(compat),
+        "STEAM_COMPAT_CLIENT_INSTALL_PATH": str(steam),
+    }
+    return [str(proton / "proton"), verb], environment
+
+
+def start(
+    executable: Path, arguments: list[str], app_id: str, steam_app_id: str, proton_dir: str
+) -> subprocess.Popen:
+    """Start the server in a session of its own, so that it outlives the GUI."""
+    folder = executable.parent
+    proton = Path(proton_dir) if proton_dir else last_proton(folder, app_id)
+    if proton is None:
+        raise OSError("Proton was not found. Start the server once in Steam, or choose the folder.")
+    command, environment = _proton_command(proton, "run", folder, app_id)
+    return subprocess.Popen(
+        [*command, str(executable), *arguments],
+        cwd=folder,
+        env={**environment, "SteamAppId": steam_app_id},
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def run_helper(helper: Path, arguments: list[str], server_dir: Path, app_id: str) -> int:
+    """Run a Windows program in the server's prefix, with the Proton that the server uses."""
+    proton = last_proton(server_dir, app_id)
+    if proton is None:
+        raise OSError("The server's Proton was not found.")
+    command, environment = _proton_command(proton, "runinprefix", server_dir, app_id)
+    return subprocess.run(
+        [*command, str(helper), *arguments],
+        env=environment,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL,
+        timeout=20,
+    ).returncode
+
+
+def kill(pid: int) -> None:
+    os.kill(pid, signal.SIGKILL)

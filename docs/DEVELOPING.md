@@ -19,7 +19,16 @@ On Windows use `py -m venv .venv` and `.venv\Scripts\` instead of `.venv/bin/`.
     .venv/bin/python tools/ui_mockup.py         # the agreed layout, dummy data
     .venv/bin/python tools/probe_gamedata.py    # track names from the installed game data
 
-CI runs lint and tests on Ubuntu and Windows. Neither starts a Wreckfest 2 server.
+CI runs lint and tests on Ubuntu and Windows. They never start a Wreckfest 2 server.
+
+## The console helper
+
+`src/wf2_servergui/core/console/console.exe` is built from `console.c` beside it and committed. After a
+change to the source, rebuild it in that folder with MinGW:
+
+    i686-w64-mingw32-gcc -municode -Os -s -Wall -Wextra -Wl,--no-insert-timestamp -o console.exe console.c
+
+The Windows CI job tests it on a real console, with a copy of `cmd.exe` in place of the server.
 
 ## Layout
 

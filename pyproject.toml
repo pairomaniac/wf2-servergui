@@ -20,6 +20,9 @@ wf2-servergui = "wf2_servergui.__main__:main"
 [tool.setuptools.packages.find]
 where = ["src"]
 
+[tool.setuptools.package-data]
+"wf2_servergui.core" = ["console/*"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 

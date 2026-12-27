@@ -17,6 +17,7 @@ class Settings:
     game_dir: str = ""
     proton_dir: str = ""  # Linux only
     extra_arguments: str = ""
+    mode: str = "local"  # or "online"
 
     def find_server(self) -> Path | None:
         return Path(self.server_dir) if self.server_dir else steam.find_install(steam.SERVER_APP)
@@ -29,6 +30,13 @@ class Settings:
             return Path(self.save_dir)
         server = self.find_server()
         return steam.default_save_dir(server) if server else None
+
+    def find_proton(self) -> Path | None:
+        """Linux only: the chosen Proton, or the one that last ran the server."""
+        if self.proton_dir:
+            return Path(self.proton_dir)
+        server = self.find_server()
+        return platform.last_proton(server, steam.SERVER_APP) if server else None
 
 
 def settings_path() -> Path:

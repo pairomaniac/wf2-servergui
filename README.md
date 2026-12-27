@@ -3,8 +3,11 @@
 GUI for configuring and running a Wreckfest 2 dedicated server, for Windows and Linux (Steam/Proton).
 
 **Early development.** It edits the server's main settings (`server_config.scnf`) and shows the
-selected event loop. It cannot start or stop the server yet. Stop the server before saving; every
-save makes a backup beside the file. Backups contain the server password.
+event loops, cups and tracks. It starts and stops the server, sends console commands and shows the
+log. Settings can be saved only while the server is stopped; every save makes a backup beside the
+file. Backups contain the server password.
+
+On Linux, start the server once in Steam first, so that its Proton prefix exists.
 
 Not affiliated with Bugbear Entertainment or THQ Nordic.
 

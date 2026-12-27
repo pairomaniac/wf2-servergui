@@ -1,13 +1,13 @@
 # Notes
 
-This document says how the GUI is meant to work. Milestones 1 and 2 are done.
+This document says how the GUI is meant to work. Milestones 1 to 3 are done.
 [FORMATS.md](FORMATS.md) has the facts about the server that these choices rest on.
 
 ## Settings
 
 The user can set the server folder, save folder, game folder (optional), Proton (Linux only)
-and extra launch parameters. The Settings tab shows only the first two: the others come with the
-feature that uses them, launch settings in milestone 3 and the game folder in milestone 7.
+and extra launch parameters. The Settings tab leaves out the game folder until
+milestone 7 uses it.
 
 - Detect defaults through Steam: `libraryfolders.vdf`, then `appmanifest_<appid>.acf` for the
   folder name. Windows: Steam path from the registry. Linux: native, Flatpak and Snap Steam
@@ -54,8 +54,12 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Console control
 
-- One interface, two backends. Windows: console API or a pseudo-console. Linux: a small helper .exe
-  run in the server's Proton prefix (FORMATS.md, *Console control on Linux*).
+- `core/console/console.exe` types a command into the server's console. The GUI runs it directly on Windows
+  and in the server's Proton prefix on Linux (FORMATS.md, *Console control on Linux*).
+- The GUI starts the server with the chosen Proton, or with the one that last used the prefix. Commands
+  always use the one that last used the prefix: that is the one the running server uses.
+- The server runs in a session of its own and stays up when the GUI is closed.
+- Replies to commands are shown only in the server's own window.
 - If sending fails, say so. Do not silently kill the server; offer a forced stop as a separate action.
 
 ## Milestones

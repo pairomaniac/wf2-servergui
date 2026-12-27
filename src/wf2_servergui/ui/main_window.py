@@ -1,6 +1,11 @@
-from PySide6.QtCore import Qt, QTimer
+import threading
+import time
+from dataclasses import replace
+
+from PySide6.QtCore import Qt, QTimer, Signal
 from PySide6.QtGui import QCloseEvent
 from PySide6.QtWidgets import (
+    QComboBox,
     QHBoxLayout,
     QLabel,
     QMainWindow,
@@ -12,35 +17,61 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from wf2_servergui.core import control
 from wf2_servergui.core.files import SaveRefused
-from wf2_servergui.core.process import server_arguments, server_mode
+from wf2_servergui.core.process import find_server
 from wf2_servergui.core.server_config import FILE_NAME, ServerConfig
 from wf2_servergui.core.settings import load_settings, save_settings
 from wf2_servergui.core.tracks import read_tracks, weather_names
 
 from .events_tab import EventsTab
+from .log_tab import LogTab
 from .server_tab import ServerTab
 from .settings_tab import SettingsTab
 
-POLL_MS = 2000
+POLL_MS = 1000
+START_SECONDS = 90  # a new Proton prefix takes a while
+STOP_SECONDS = 15
+MODES = ("local", "online")
 
 
 class MainWindow(QMainWindow):
+    sent = Signal(str, str)  # command, error or empty
+
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle("Wreckfest 2 Server")
         self.resize(1080, 760)
         self.config: ServerConfig | None = None
         self.running = False
+        self.process = None  # what start() returned, until it ends
+        self.starting_since: float | None = None
+        self.stopping_since: float | None = None
+        self.sent.connect(self.command_sent)
 
         self.state = QLabel()
         self.state.setTextFormat(Qt.TextFormat.RichText)
+        self.mode = QComboBox()
+        self.mode.addItems(["Local (LAN only)", "Online (listed)"])
+        self.mode.currentIndexChanged.connect(self.save_mode)
+        self.start_button = QPushButton("Start server")
+        self.start_button.clicked.connect(self.start_server)
+        self.stop_button = QPushButton("Stop server")
+        self.stop_button.clicked.connect(self.stop_server)
+        self.kill_button = QPushButton("Force stop…")
+        self.kill_button.clicked.connect(self.kill_server)
+        top = QHBoxLayout()
+        top.addWidget(self.state, 1)
+        for widget in (self.mode, self.start_button, self.stop_button, self.kill_button):
+            top.addWidget(widget)
         self.notice = QLabel()
         self.notice.setWordWrap(True)
         self.notice.setStyleSheet("background: #ffe8a3; color: #3b2f00; padding: 6px;")
 
         self.server = ServerTab()
         self.events = EventsTab()
+        self.log = LogTab()
+        self.log.command.connect(self.send_command)
         self.settings = SettingsTab()
         self.server_page = QScrollArea()
         self.server_page.setWidgetResizable(True)
@@ -49,6 +80,7 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.addTab(self.server_page, "Server")
         self.tabs.addTab(self.events, "Events")
+        self.tabs.addTab(self.log, "Log")
         self.tabs.addTab(self.settings, "Settings")
 
         self.changes = QLabel()
@@ -64,7 +96,7 @@ class MainWindow(QMainWindow):
 
         body = QWidget()
         layout = QVBoxLayout(body)
-        layout.addWidget(self.state)
+        layout.addLayout(top)
         layout.addWidget(self.notice)
         layout.addWidget(self.tabs, 1)
         layout.addLayout(bottom)
@@ -90,6 +122,9 @@ class MainWindow(QMainWindow):
         else:
             self.events.set_game_data(None, [], {})
         self.settings.load(settings)
+        self.mode.blockSignals(True)
+        self.mode.setCurrentIndex(1 if settings.mode == "online" else 0)
+        self.mode.blockSignals(False)
         self.config = None
         self.config_error = ""
         if self.save_dir is None:
@@ -109,22 +144,33 @@ class MainWindow(QMainWindow):
         self.refresh()
 
     def is_running(self) -> bool:
-        return server_arguments(self.server_dir) is not None
+        return find_server(self.server_dir) is not None
 
     def check_server(self) -> None:
         try:
-            arguments = server_arguments(self.server_dir)
+            server = find_server(self.server_dir)
         except OSError as error:  # not known, so nothing may be saved
             self.running = True
             self.state_text = f"Cannot tell whether the server is running: {error}"
             return
-        self.running = arguments is not None
-        mode = server_mode(arguments) if arguments else ""
-        self.state_text = f"Running{f' ({mode})' if mode else ''}" if self.running else "Stopped"
+        self.running = server is not None
+        mode = f" ({server.mode})" if server and server.mode else ""
+        self.state_text = f"Running{mode}" if self.running else "Stopped"
+        if self.running:
+            self.starting_since = None
+            if self.stopping_since is not None:
+                late = time.monotonic() - self.stopping_since > STOP_SECONDS
+                self.state_text = "Still running after shutdown was sent" if late else "Stopping…"
+        else:
+            self.stopping_since = None
+            if self.starting_since is not None:
+                self.state_text = "Starting…"
 
     def poll(self) -> None:
         was_running = self.running
         self.check_server()
+        self.check_start()
+        self.log.update_text()
         # The server writes its files on shutdown. Unsaved changes stay until reverted.
         if was_running and not self.running and not self.dirty:
             self.reload()
@@ -147,9 +193,10 @@ class MainWindow(QMainWindow):
         self.notice.setVisible(bool(notice))
         for page in (self.server_page, self.events):
             self.tabs.setTabEnabled(self.tabs.indexOf(page), self.config is not None)
-        self.server.set_locked(self.running)
-        self.events.set_locked(self.running)
-        self.settings.set_locked(self.running)
+        busy = self.running or self.starting_since is not None
+        self.server.set_locked(busy)
+        self.events.set_locked(busy)
+        self.settings.set_locked(busy)
 
         dirty = self.dirty
         problems = self.settings.problems()
@@ -160,7 +207,18 @@ class MainWindow(QMainWindow):
             text = "Cannot save. " + "; ".join(problems)
         self.changes.setText(text)
         self.revert_button.setEnabled(dirty)
-        self.save_button.setEnabled(dirty and not problems and not self.running)
+        self.save_button.setEnabled(dirty and not problems and not busy)
+
+        self.mode.setEnabled(not busy)
+        self.start_button.setVisible(not self.running)
+        self.start_button.setEnabled(not busy and not dirty)
+        self.start_button.setToolTip("Save or revert first" if dirty else "")
+        self.stop_button.setVisible(self.running)
+        self.stop_button.setEnabled(self.server_dir is not None and self.stopping_since is None)
+        self.kill_button.setVisible(self.running and self.server_dir is not None)
+        self.log.set_can_send(self.running and self.server_dir is not None)
+        name = self.config.net.get("log file name") if self.config else None
+        self.log.set_file(self.save_dir / name if self.save_dir and name else None)
 
     def save(self) -> bool:
         try:
@@ -169,13 +227,87 @@ class MainWindow(QMainWindow):
             if self.settings.edited() != self.settings.settings:
                 save_settings(self.settings.edited())
         except (SaveRefused, OSError) as error:
-            self.show_error(str(error))
+            self.show_error("Not saved", str(error))
             return False
         self.reload()
         return True
 
-    def show_error(self, text: str) -> None:
-        QMessageBox.critical(self, "Not saved", text)
+    def save_mode(self, index: int) -> None:
+        """The mode is saved at once: it is not part of the form."""
+        self.settings.settings = replace(self.settings.settings, mode=MODES[index])
+        self.settings.show_command()
+        try:
+            save_settings(self.settings.settings)
+        except OSError as error:
+            self.show_error("Not saved", str(error))
+
+    def start_server(self) -> None:
+        try:
+            self.process = control.start(self.settings.settings)
+        except control.ControlError as error:
+            self.show_error("Not started", str(error))
+        else:
+            self.starting_since = time.monotonic()
+        self.poll()
+
+    def check_start(self) -> None:
+        """Notice a start that failed. Also collects the ended process."""
+        code = self.process.poll() if self.process else None
+        ended = code is not None
+        if ended:
+            self.process = None
+        if self.starting_since is None:
+            return
+        if ended or time.monotonic() - self.starting_since > START_SECONDS:
+            self.starting_since = None
+            self.state_text = "Stopped"
+            reason = f"It ended with code {code}." if ended else "It has not appeared."
+            self.show_error("Not started", f"The server did not start. {reason}")
+
+    def stop_server(self) -> None:
+        self.stopping_since = time.monotonic()
+        self.send_command("shutdown")
+        self.poll()
+
+    def kill_server(self) -> None:
+        button = QMessageBox.StandardButton
+        answer = QMessageBox.warning(
+            self,
+            "Force stop",
+            "End the server at once? Players are disconnected and the server does not write its "
+            "files.",
+            button.Yes | button.Cancel,
+            button.Cancel,
+        )
+        if answer == button.Yes:
+            try:
+                control.kill(self.server_dir)
+            except control.ControlError as error:
+                self.show_error("Not stopped", str(error))
+            self.poll()
+
+    def send_command(self, command: str) -> None:
+        """Runs in the background: starting the helper can take a moment."""
+        server_dir = self.server_dir
+
+        def work() -> None:
+            try:
+                control.send(server_dir, command)
+                error = ""
+            except control.ControlError as problem:
+                error = str(problem)
+            self.sent.emit(command, error)
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def command_sent(self, command: str, error: str) -> None:
+        if error:
+            if command == "shutdown":
+                self.stopping_since = None
+            self.show_error("Not sent", error)
+
+    def show_error(self, title: str, text: str) -> None:
+        QMessageBox.critical(self, title, text)
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if self.dirty:

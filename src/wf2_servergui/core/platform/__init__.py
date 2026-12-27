@@ -3,8 +3,41 @@
 import sys
 
 if sys.platform == "win32":
-    from .windows import config_dir, local_appdata, processes, split_arguments, steam_roots
+    from .windows import (
+        config_dir,
+        kill,
+        last_proton,
+        local_appdata,
+        processes,
+        run_helper,
+        split_arguments,
+        start,
+        steam_roots,
+        windows_path,
+    )
 else:
-    from .linux import config_dir, local_appdata, processes, split_arguments, steam_roots
+    from .linux import (
+        config_dir,
+        kill,
+        last_proton,
+        local_appdata,
+        processes,
+        run_helper,
+        split_arguments,
+        start,
+        steam_roots,
+        windows_path,
+    )
 
-__all__ = ["config_dir", "local_appdata", "processes", "split_arguments", "steam_roots"]
+__all__ = [
+    "config_dir",
+    "kill",
+    "last_proton",
+    "local_appdata",
+    "processes",
+    "run_helper",
+    "split_arguments",
+    "start",
+    "steam_roots",
+    "windows_path",
+]

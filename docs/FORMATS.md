@@ -164,6 +164,7 @@ Never write into `data/`. Extra files there cause checksum mismatches and client
 - Steam starts the server through `start_community_server.bat`, which hardcodes its arguments, so
   arguments appended in Steam launch options are lost (U). This launch option bypasses the .bat:
   `bash -c 'exec "${@/start_*_server.bat/Wreckfest2.exe}" --local-server' _ %command%`
+- Under Proton a `--save-dir` with spaces in it worked (U, build 385103).
 - W: on Windows a quoted `--save-dir` containing spaces fails with "Fatal Error". Use a save
   directory without spaces, or leave the option out and use the default directory.
 - `steam_appid.txt` containing `1203190` next to the exe is what other tools use when starting outside Steam.
@@ -222,4 +223,4 @@ Tested on 2026-12-27 with build 385103 and Proton-CachyOS 11.0-100, `--local-ser
   buffer wraps, so new lines overwrite old ones at the top.
 - `print_config` was seen to print the config as JSON. Treat its output as holding the password.
 
-Not tested: a server that Steam started, other Proton versions, the same method on Windows.
+Not tested: a server that Steam started, other Proton versions, the real server on Windows.

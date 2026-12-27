@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 import pytest
@@ -19,14 +20,14 @@ SERVER = Path("/library/steamapps/common/Wreckfest 2 Dedicated Server")
     ],
 )
 def test_server_running(monkeypatch, path, running):
-    monkeypatch.setattr(platform, "processes", lambda: iter([["/usr/bin/x"], [path]]))
-    assert (process.server_arguments(SERVER) is not None) is running
+    monkeypatch.setattr(platform, "processes", lambda: iter([(1, ["/usr/bin/x"]), (2, [path])]))
+    assert (process.find_server(SERVER) is not None) is running
 
 
 def test_any_folder_counts_when_the_server_is_unknown(monkeypatch):
-    monkeypatch.setattr(platform, "processes", lambda: iter([["/other/Wreckfest2.exe"]]))
-    assert process.server_arguments(None) == ["/other/Wreckfest2.exe"]
-    assert process.server_arguments(SERVER) is None
+    monkeypatch.setattr(platform, "processes", lambda: iter([(7, ["/other/Wreckfest2.exe"])]))
+    assert process.find_server(None).pid == 7
+    assert process.find_server(SERVER) is None
 
 
 @pytest.mark.parametrize(
@@ -34,7 +35,7 @@ def test_any_folder_counts_when_the_server_is_unknown(monkeypatch):
     [(["--server"], "online"), (["--local-server", "--save-dir=x"], "local"), ([], "")],
 )
 def test_server_mode(arguments, mode):
-    assert process.server_mode(["Wreckfest2.exe", *arguments]) == mode
+    assert process.Server(1, ["Wreckfest2.exe", *arguments]).mode == mode
 
 
 def test_reads_command_lines(tmp_path):
@@ -44,9 +45,12 @@ def test_reads_command_lines(tmp_path):
     (tmp_path / "3").mkdir()
     (tmp_path / "self").mkdir()
     found = list(linux.processes(tmp_path))
-    assert [arguments[0] for arguments in found] == ["/proton"]
+    assert [(pid, arguments[0]) for pid, arguments in found] == [(1, "/proton")]
 
 
 def test_lists_this_process():
     """Runs the real process list, on Windows through the Windows API."""
-    assert any("python" in arguments[0].lower() for arguments in platform.processes())
+    assert any(
+        pid == os.getpid() and "python" in arguments[0].lower()
+        for pid, arguments in platform.processes()
+    )

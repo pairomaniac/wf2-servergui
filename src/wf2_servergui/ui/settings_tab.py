@@ -1,24 +1,29 @@
+import sys
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
+    QLabel,
     QLineEdit,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
+from wf2_servergui.core.control import command_line
 from wf2_servergui.core.settings import Settings
 
-FOLDERS = (
+FOLDERS = [
     ("server_dir", "Server", Settings.find_server),
     ("save_dir", "Save folder", Settings.find_save_dir),
-)
+]
+if sys.platform != "win32":
+    FOLDERS.append(("proton_dir", "Proton", Settings.find_proton))
 
 
 class SettingsTab(QWidget):
@@ -42,8 +47,23 @@ class SettingsTab(QWidget):
             form.addRow(label, row)
             self.edits[key] = edit
             self.buttons.append(button)
+
+        launch = QGroupBox("Launch")
+        form = QFormLayout(launch)
+        self.extra = QLineEdit()
+        self.extra.setPlaceholderText("Example: --disable-eventloop")
+        self.extra.textChanged.connect(self.changed)
+        self.runs = QLabel()
+        self.runs.setWordWrap(True)
+        self.runs.setTextFormat(Qt.TextFormat.PlainText)
+        self.runs.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        form.addRow("Extra parameters", self.extra)
+        form.addRow("Runs", self.runs)
+        self.changed.connect(self.show_command)
+
         layout = QVBoxLayout(self)
         layout.addWidget(folders)
+        layout.addWidget(launch)
         layout.addStretch()
 
     def load(self, settings: Settings) -> None:
@@ -52,16 +72,34 @@ class SettingsTab(QWidget):
             found = find(replace(settings, **{key: ""}))
             self.edits[key].setPlaceholderText(f"Automatic: {found or 'not found'}")
             self.edits[key].setText(getattr(settings, key))
+        self.extra.setText(settings.extra_arguments)
+        self.show_command()
 
     def edited(self) -> Settings:
-        return replace(self.settings, **{key: edit.text() for key, edit in self.edits.items()})
+        folders = {key: edit.text() for key, edit in self.edits.items()}
+        return replace(self.settings, **folders, extra_arguments=self.extra.text())
+
+    def show_command(self) -> None:
+        try:
+            command = command_line(self.edited())
+        except ValueError as error:
+            command = f"Extra parameters: {error}"
+        self.runs.setText(command)
 
     def problems(self) -> list[str]:
-        return [
+        found = [
             f"{label}: not a folder"
             for key, label, _ in FOLDERS
             if self.edits[key].text() and not Path(self.edits[key].text()).is_dir()
         ]
+        proton = self.edits.get("proton_dir")
+        if proton and proton.text() and not (Path(proton.text()) / "proton").is_file():
+            found.append("Proton: the folder has no file named proton")
+        try:
+            command_line(self.edited())
+        except ValueError as error:
+            found.append(f"Extra parameters: {error}")
+        return found
 
     def browse(self, key: str) -> None:
         folder = QFileDialog.getExistingDirectory(self, "Choose folder", self.edits[key].text())
@@ -69,7 +107,7 @@ class SettingsTab(QWidget):
             self.edits[key].setText(str(Path(folder)))
 
     def set_locked(self, locked: bool) -> None:
-        for edit in self.edits.values():
+        for edit in (*self.edits.values(), self.extra):
             edit.setReadOnly(locked)
         for button in self.buttons:
             button.setEnabled(not locked)

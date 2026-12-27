@@ -1,6 +1,8 @@
 import ctypes
 import os
 import shlex
+import signal
+import subprocess
 from collections.abc import Iterator
 from ctypes import wintypes
 from pathlib import Path
@@ -49,8 +51,8 @@ def local_appdata(server_dir: Path, app_id: str) -> Path | None:
     return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local")
 
 
-def processes() -> Iterator[list[str]]:
-    """The full path of every process, or only its file name when Windows does not tell the path.
+def processes() -> Iterator[tuple[int, list[str]]]:
+    """The id and full path of every process. Without access to the path, only its file name.
 
     Arguments are not included: Windows has no simple way to read them.
     """
@@ -90,7 +92,8 @@ def processes() -> Iterator[list[str]]:
         if not more:
             raise ctypes.WinError(ctypes.get_last_error())
         while more:
-            yield [full_path(entry.th32ProcessID) or entry.szExeFile]
+            pid = entry.th32ProcessID
+            yield pid, [full_path(pid) or entry.szExeFile]
             more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
     finally:
         kernel32.CloseHandle(snapshot)
@@ -104,3 +107,32 @@ def split_arguments(text: str) -> list[str]:
     lexer.quotes = '"'
     lexer.commenters = ""
     return list(lexer)
+
+
+def windows_path(path: Path) -> str:
+    return str(path)
+
+
+def last_proton(server_dir: Path, app_id: str) -> Path | None:
+    return None
+
+
+def start(
+    executable: Path, arguments: list[str], app_id: str, steam_app_id: str, proton_dir: str
+) -> subprocess.Popen:
+    return subprocess.Popen(
+        [str(executable), *arguments],
+        cwd=executable.parent,
+        env={**os.environ, "SteamAppId": steam_app_id},
+        creationflags=subprocess.CREATE_NEW_CONSOLE,
+    )
+
+
+def run_helper(helper: Path, arguments: list[str], server_dir: Path, app_id: str) -> int:
+    return subprocess.run(
+        [str(helper), *arguments], creationflags=subprocess.CREATE_NO_WINDOW, timeout=20
+    ).returncode
+
+
+def kill(pid: int) -> None:
+    os.kill(pid, signal.SIGTERM)  # on Windows this ends the process at once
