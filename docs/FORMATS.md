@@ -158,7 +158,12 @@ A race as the server saves it with `eventloop save` (U, build 385103):
   No other lowercase phrase in the exe is kept as a race flag, and none beside the seven known ones as a server flag (U).
 - Bots followed the class flags. With all four classes ruled out they drove any car. `disable special vehicles` made
   no difference to them. `disable off-board camera` forces the on-board view (G), not tried with a player (U).
-- `car restriction` on a race outside a cup made no difference to the bots, nor did `number of teams` (U).
+- `car restriction` works on a race too, with the same entries as on a cup (U). It overrules the bot cars: with only
+  `car01` allowed, all bots drove that car although the bot set was another.
+- `number of teams` made no difference to the bots (U).
+- How car rules add up, seen with bots (U): a cup's car rule overrules the race's bot cars, and the race's own
+  `car restriction` is dropped ("Event 0 car restrictions ignored"). Class flags on the race also overrule the bot
+  cars. A cup's rule and class flags both apply. If no car is left, bots drive any car.
 - An empty `vehicle damage id` became `normal` in banger races, deathmatches and demolition derbies. An empty
   `game mode id` became the track's first race type (U).
 - Turning resets off is the flag, not a delay of 0 (R).
@@ -305,6 +310,9 @@ Tested on a local server without players (U, build 385103, 2026-12-27):
 - `eventloop next` after `level` went on from the loop's own position.
 - An unknown track id or an index outside the loop changes nothing, and the log says nothing.
 - `eventloop select N` changes nothing after `eventloop disable`.
+- During a cup, `eventloop select` and `next` use the cup's own races, and an index outside them is answered with
+  "Invalid index 2! Valid index values are [0-1]". `eventloop reload` loads the event loop's race and `level` loads
+  its track, both with the cup still active. `cup` answers "Cup is active." or "Cup is inactive." (U).
 - `weather <id>` changes the weather at once, also when it is sent right after `level`. It lasts until the next
   track is loaded. The id is the name of a `.weat` file from the layout's list, without the extension.
 - `laps`, `bots`, `grid_size` and `damage` with a value change the current race. `event`, `rules` and `bots` print it.

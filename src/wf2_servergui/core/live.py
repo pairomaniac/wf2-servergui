@@ -104,6 +104,12 @@ def change(
 
     `answered` gets each command and its answer. Raises ControlError.
     """
+    if any(command.startswith("eventloop ") for command in typed):
+        # During a cup the server would take the cup's own list of races instead.
+        if "Cup is active" in (control.send(server_dir, "cup") or ""):
+            raise control.ControlError(
+                "A cup is being played. Press End cup first, on any page under Cups."
+            )
     for command in typed:
         answer = control.send(server_dir, command)
         answered(command, answer)
@@ -118,5 +124,5 @@ def refused(answer: str) -> str:
     """Why the server did not do it. Empty if it did, or gave no reason."""
     if reason := control.cup_refused(answer):
         return reason
-    match = re.search(r".*(?:can't be executed|not allowed).*", answer)
+    match = re.search(r".*(?:can't be executed|not allowed|Invalid index).*", answer)
     return match[0].strip() if match else ""

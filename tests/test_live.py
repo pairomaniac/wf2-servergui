@@ -79,3 +79,14 @@ def test_change_with_a_visible_console(console, tmp_path):
     answers["laps 9"] = None
     assert live.change(tmp_path, ["laps 9"], {"laps": 9}, lambda *_: None) is None
     assert typed == ["laps 9"]
+
+
+def test_no_jump_during_a_cup(console, tmp_path):
+    answers, typed = console
+    answers["cup"] = "Cup is active. Cup commands:"
+    with pytest.raises(control.ControlError, match="End cup first"):
+        live.change(tmp_path, ["eventloop select 5"], {"track": "track04_1"}, lambda *_: None)
+    assert typed == ["cup"]
+    answers["cup"] = "Cup is inactive. Cup commands:"
+    live.change(tmp_path, ["eventloop select 5"], {"track": "track04_1"}, lambda *_: None)
+    assert typed[1:] == ["cup", "eventloop select 5", "event"]
