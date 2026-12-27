@@ -1638,3 +1638,9 @@ def test_roles_and_bans_while_running(window, processes, save_dir, errors, monke
     assert typed[2:] == [f"ban {ID + 2},30"] and "stricter ban" in errors[0]
     assert not window.dirty  # the server writes the file
     assert (save_dir / "server_privilege.sprv").read_bytes() == before
+
+
+def test_tooltips_say_what_an_option_does(window, editing):
+    checks = [*window.server.flags.values(), *editing.editor.flags.values()]
+    assert all(check.toolTip() and "flag" not in check.toolTip() for check in checks)
+    assert "vote" in window.server.voting.toolTip()

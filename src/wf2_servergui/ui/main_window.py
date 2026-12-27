@@ -102,7 +102,7 @@ class MainWindow(QMainWindow):
         self.race_button.setToolTip("Change the weather, laps, bots or damage while it runs")
         self.race_button.clicked.connect(self.read_race)
         self.players_button = QPushButton("Players…")
-        self.players_button.setToolTip("See who is on the server, kick or ban")
+        self.players_button.setToolTip("See who is on the server, kick, ban or give a role")
         self.players_button.clicked.connect(self.open_players)
         self.stop_button = QPushButton("Stop server")
         self.stop_button.clicked.connect(self.stop_server)

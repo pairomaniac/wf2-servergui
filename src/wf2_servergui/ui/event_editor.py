@@ -36,12 +36,18 @@ NUMBERS = {
     "reset_delay": ("Car reset delay", " s"),
 }
 MAX_NUMBER = 2**31 - 1  # the highest that a QSpinBox takes
-FLAG_LABELS = {
-    "disable car resets": "No car resets",
-    "disable wrong way limiter": "No wrong-way limiter",
-    "disable upgrades": "No upgrades",
-    "disable tuning": "No tuning",
-    "disable off-board camera": "On-board view only",
+OPTIONS = {  # flag: (label, tooltip)
+    "disable car resets": ("No car resets", "Players cannot reset their car during the race."),
+    "disable wrong way limiter": (
+        "No wrong-way limiter",
+        "No countdown or limiting for driving the wrong way.",
+    ),
+    "disable upgrades": ("No upgrades", "Part upgrades are not allowed."),
+    "disable tuning": ("No tuning", "Tuning is not allowed."),
+    "disable off-board camera": (
+        "On-board view only",
+        "Players cannot use the cameras outside the car.",
+    ),
 }
 CLASSES = {f"disable class {letter}": letter.upper() for letter in "abcd"}
 ONE_CAR = "one car"  # an entry of the bot cars, not a value in the file
@@ -80,6 +86,7 @@ class EventEditor(QGroupBox):
         self.track.currentIndexChanged.connect(self.write_track)
         self.car_set = QComboBox()
         self.car_set.setMaxVisibleItems(20)
+        self.car_set.setToolTip("Allowed cars and car classes go before this")
         self.car_set.currentIndexChanged.connect(self.write_car_set)
         self.car = QComboBox()
         self.car.setMaxVisibleItems(12)
@@ -102,9 +109,9 @@ class EventEditor(QGroupBox):
             box.valueChanged.connect(lambda value, field=field: self.write(field, value))
             self.numbers[field] = box
         self.flags = {}
-        for flag, label in FLAG_LABELS.items():
+        for flag, (label, tip) in OPTIONS.items():
             check = QCheckBox(label)
-            check.setToolTip(f"Writes the flag: {flag}")
+            check.setToolTip(tip)
             check.toggled.connect(lambda on, flag=flag: self.write_flag(flag, on))
             self.flags[flag] = check
         self.classes = {}

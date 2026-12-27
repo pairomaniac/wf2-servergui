@@ -56,6 +56,10 @@ class CupEditor(QGroupBox):
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
         self.order = QComboBox()
+        self.order.setToolTip(
+            "Points: the cup's leaders start in front.\nLast race: in the order they finished it.\n"
+            "Reversed: the other way round."
+        )
         for field, combo in (("loop", self.loop), ("start_order", self.order)):
             combo.currentIndexChanged.connect(
                 lambda _, field=field, combo=combo: self.write(field, combo.currentData())

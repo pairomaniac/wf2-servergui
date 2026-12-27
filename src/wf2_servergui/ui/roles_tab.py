@@ -218,8 +218,8 @@ def ban_fields() -> tuple[QComboBox, QSpinBox, QCheckBox]:
     kind = QComboBox()
     kind.addItems([name(kind) for kind in BAN_TYPES])
     kind.setToolTip(
-        "Suspended: cannot join. Silenced: no chat or liveries for others. "
-        "Censored: no liveries for others."
+        "Suspended: cannot join.\nSilenced: liveries and chat are hidden from others.\n"
+        "Censored: liveries are hidden from others."
     )
     minutes = QSpinBox()
     minutes.setRange(*BAN_DURATION)

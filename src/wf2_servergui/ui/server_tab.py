@@ -36,16 +36,50 @@ from wf2_servergui.core.server_config import (
 
 from .event_editor import set_number
 
-FLAG_LABELS = {
-    "leader enabled": "Race director",
-    "idle kicker disabled": "Don't kick idle players",
-    "race end timer disabled": "No timeout after the first finisher",
-    "event loop disabled": "Don't advance through the event loop",
-    "hide default user liveries": "Hide custom liveries of normal users",
-    "disable auto-admin": "Don't make the host's Steam account admin",
-    "cup auto rotate": "Run cups back to back without voting",
+OPTIONS = {  # flag: (label, tooltip)
+    "leader enabled": (
+        "Race director",
+        "The first player to join can change the track and rules from the lobby.",
+    ),
+    "idle kicker disabled": (
+        "Don't kick idle players",
+        "Normally a player who does nothing for 60 seconds from the race start is kicked.",
+    ),
+    "race end timer disabled": (
+        "No timeout after the first finisher",
+        "Normally the others have limited time left once the first player finishes.",
+    ),
+    "event loop disabled": (
+        "Don't advance through the event loop",
+        "The server does not go to the next race by itself.",
+    ),
+    "hide default user liveries": (
+        "Hide custom liveries of normal users",
+        "Hides the liveries of players without a role. Admins can still show them.",
+    ),
+    "disable auto-admin": (
+        "Don't make the host's Steam account admin",
+        "Normally the Steam account that runs the server becomes admin at the first start.",
+    ),
+    "cup auto rotate": (
+        "Run cups back to back without voting",
+        "When a cup ends, the next one on the list starts.",
+    ),
 }
-DURATION_LABELS = ("Automatic bans", "Admin bans", "Other bans")
+DURATION_LABELS = (  # label, tooltip
+    ("Automatic bans", "Length of the bans that come from reports"),
+    ("Admin bans", "Length of the bans that moderators and admins give"),
+    ("Other bans", "Length of any other ban"),
+)
+BAN_TIPS = {
+    "censor": "Liveries are hidden from others",
+    "silence": "Liveries and chat are hidden from others",
+    "suspend": "Cannot join the server",
+}
+TIPS = {
+    "countdown time": "How long the lobby waits before a race",
+    "voting time": "How long players can vote for the next cup",
+}
 
 
 class SecondsBox(QDoubleSpinBox):
@@ -116,9 +150,9 @@ class ServerTab(QWidget):
         flags = QGroupBox("Server flags")
         layout = QVBoxLayout(flags)
         self.flags: dict[str, QCheckBox] = {}
-        for flag, label in FLAG_LABELS.items():
-            check = QCheckBox(label)
-            check.setToolTip(f"Writes the flag: {flag}")
+        for flag, (text, tip) in OPTIONS.items():
+            check = QCheckBox(text)
+            check.setToolTip(tip)
             check.toggled.connect(lambda on, flag=flag: self.write_flag(flag, on))
             self.flags[flag] = check
             layout.addWidget(check)
@@ -130,7 +164,7 @@ class ServerTab(QWidget):
         bans = QGroupBox("Moderation")
         grid = QGridLayout(bans)
         for column, kind in enumerate(BAN_KINDS, 1):
-            grid.addWidget(QLabel(kind.capitalize()), 0, column)
+            grid.addWidget(label(kind.capitalize(), BAN_TIPS[kind]), 0, column)
             limit = self.number(REPORT_LIMITS, f"{kind} report limit", *REPORT_LIMIT)
             limit.setSpecialValueText("Off")
             grid.addWidget(limit, 1, column)
@@ -139,8 +173,9 @@ class ServerTab(QWidget):
                 box.setSuffix(" min")
                 box.setSingleStep(60)
                 grid.addWidget(box, row, column)
-        for row, label in enumerate(("Auto-ban after reports", *DURATION_LABELS), 1):
-            grid.addWidget(QLabel(label), row, 0)
+        reports = ("Auto-ban after reports", "This many reports from players lead to a ban")
+        for row, texts in enumerate((reports, *DURATION_LABELS), 1):
+            grid.addWidget(label(*texts), row, 0)
         grid.setColumnStretch(4, 1)
 
         layout = QGridLayout(self)
@@ -243,7 +278,8 @@ class ServerTab(QWidget):
         for widget, section, key, kind, _ in self.fields:
             values = self.values(section)
             present = type(values.get(key)) is kind or (key in OPTIONAL and key not in values)
-            widget.setToolTip("" if present else "Missing from the file, or not the expected type")
+            missing = "Missing from the file, or not the expected type"
+            widget.setToolTip(TIPS.get(key, "") if present else missing)
             widget.setEnabled(present)
             widget.setReadOnly(locked)
             if isinstance(widget, QAbstractSpinBox):
@@ -251,3 +287,9 @@ class ServerTab(QWidget):
                 widget.setButtonSymbols(buttons.NoButtons if locked else buttons.UpDownArrows)
         for check in self.flags.values():
             check.setEnabled(self.has_flags() and not locked)
+
+
+def label(text: str, tip: str) -> QLabel:
+    result = QLabel(text)
+    result.setToolTip(tip)
+    return result

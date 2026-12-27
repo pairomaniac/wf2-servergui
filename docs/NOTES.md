@@ -128,4 +128,4 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Open questions
 
-- Do roles act as expected with real players? Kicks, bans and the allowed cars of a race and a cup did, with one player.
+- Does *Race director* go to the first player who joins? That is from a hosting provider's guide.

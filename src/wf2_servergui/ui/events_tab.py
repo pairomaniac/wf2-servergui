@@ -734,7 +734,9 @@ class EventsTab(QWidget):
         )
         self.jump_button.setVisible(running_loop)
         self.jump_button.setEnabled(running_loop and ready and bool(self.table.selectedItems()))
-        self.jump_button.setToolTip("Select a race in the list first")
+        self.jump_button.setToolTip(
+            "" if self.table.selectedItems() else "Select a race in the list first"
+        )
         row = self.table.currentRow() if loop and self.table.selectedItems() else -1
         count = len(loop.items) if loop else 0
         can_edit = loop is not None and not self.locked

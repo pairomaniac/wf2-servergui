@@ -2,7 +2,7 @@
 
 Facts only, no code taken from other projects. Sources:
 
-- **G**: official server guide (Bugbear PDF)
+- **G**: official server guide by Bugbear, `SERVER_CONFIG_GUIDE.pdf` in the game's folder
 - **T**: tested on a live server by the wf2s project (Windows, Steam build 25956988, October 2026)
 - **R**: read from game files or exe strings by wf2s
 - **W**: from WSM2, not independently confirmed
@@ -68,6 +68,13 @@ From the guide (G):
 - Flags: `leader enabled`, `idle kicker disabled`, `race end timer disabled`, `event loop disabled`,
   `hide default user liveries`, `disable auto-admin`, `cup auto rotate`. `flags` holds multi-word
   tokens; write ` | ` between them, see the table above.
+- `leader enabled` turns on the race director (G). The server's help calls it an "auto-assigned" role (U). A hosting
+  provider's guide says that the first player to join gets it and can change tracks, modes and rules. Not tried.
+- `idle kicker disabled`: without it, players who are inactive for 60 s from the race start are kicked (G).
+- `race end timer disabled`: without it, a timeout runs once the first human player finishes (G).
+- `hide default user liveries` hides the custom liveries of players without a role. Admins can still show them (G).
+- `cup auto rotate`: after the last cup the first starts again. An empty server abandons its cup, and starts the
+  next one when a player joins (G).
 - `disable auto-admin`: without it, the server makes the Steam account that launched it an admin on its first run. It
   does so once per server, and leaves a role that is already saved for that account as it is.
 - Limits (U, build 385103: the server cuts what is outside them, and writes the file when it starts): name 47 bytes in
@@ -157,7 +164,7 @@ A race as the server saves it with `eventloop save` (U, build 385103):
   It dropped `disable off board camera` and `disable mechanical particle effects`.
   No other lowercase phrase in the exe is kept as a race flag, and none beside the seven known ones as a server flag (U).
 - Bots followed the class flags. With all four classes ruled out they drove any car. `disable special vehicles` made
-  no difference to them. `disable off-board camera` forces the on-board view (G), not tried with a player (U).
+  no difference to them. `disable off-board camera` forces the on-board view (G), and did so for a player (U).
 - `car restriction` works on a race too, with the same entries as on a cup (U). It overrules the bot cars: with only
   `car01` allowed, all bots drove that car although the bot set was another.
 - With a player on the server (U, one player, 2026-12-28): in a race that allowed only `car25`, the player's Buggy
@@ -306,7 +313,8 @@ a command was tried. What was seen of a command is said where its effect is desc
 | `cup` | `start`, `abandon`, `reload` |
 
 Without mods, `mods` answers "No mods in" and the folder `mods` beside `Wreckfest2.exe`. `mod_enable` and `mod_disable`
-take a mod's id (U, build 385103). Not tried with a mod.
+take a mod's number in that list. A new mod starts disabled, and mods load only at startup, so `restart` after a
+change (G). Not tried with a mod.
 
 `eventloop` also counts its index from 0 in its error texts.
 
