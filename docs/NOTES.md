@@ -46,7 +46,8 @@ On Windows, compare the full path of each process. If only the file name is know
 ## Track names and previews
 
 - The Events tab lists event loops, cups and single races (venues with their layouts) on the left and the
-  selected entry on the right. The event loop in use is chosen there. Venues follow the game's own order.
+  selected entry on the right. The event loop in use is chosen there.
+  While the server runs, *Play now* sends `level` and *Jump to this race* sends `eventloop select`. Venues follow the game's own order.
 - Names come from the server's own files, so the game is not needed.
 - Fallback order: name, then track id. An unreadable file must never raise into the UI or block saving.
 - Always save the track id, never the display name.

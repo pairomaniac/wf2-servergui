@@ -207,6 +207,20 @@ Read from the help texts in the installed `Wreckfest2.exe` on 2026-12-27 (U). Of
 
 `eventloop` also counts its index from 0 in its error texts.
 
+Tested on a LAN server without players (U, build 385103, 2026-12-27):
+
+- `eventloop next`, `eventloop select N` and `level <track id>` load the track at once. The log shows
+  `Loading level` and `Level loaded`.
+- `level` also sets a weather for the track. The log shows no rules change, unlike for `eventloop`.
+- `eventloop next` after `level` went on from the loop's own position.
+- An unknown track id or an index outside the loop changes nothing, and the log says nothing.
+- `eventloop select N` changes nothing after `eventloop disable`.
+- These commands did not change the event loop file.
+- Event 5 of the tested `default_loop.becl` names the weather `sandpit_cloudy_2_b`, but the server loaded
+  `sandpit_sunnyday_1`. The reason is not known.
+
+The exe has the text "Level change currently not allowed!". When that happens has not been seen.
+
 ## Console control on Linux
 
 Tested on 2026-12-27 with build 385103 and Proton-CachyOS 11.0-100, `--local-server` (U):

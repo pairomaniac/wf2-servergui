@@ -105,6 +105,7 @@ class MainWindow(QMainWindow):
         self.reload()
         self.server.changed.connect(self.refresh)
         self.events.changed.connect(self.refresh)
+        self.events.command.connect(self.send_command)
         self.settings.changed.connect(self.refresh)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
@@ -216,7 +217,9 @@ class MainWindow(QMainWindow):
         self.stop_button.setVisible(self.running)
         self.stop_button.setEnabled(self.server_dir is not None and self.stopping_since is None)
         self.kill_button.setVisible(self.running and self.server_dir is not None)
-        self.log.set_can_send(self.running and self.server_dir is not None)
+        can_send = self.running and self.server_dir is not None
+        self.log.set_can_send(can_send)
+        self.events.set_can_send(can_send and self.stopping_since is None)
         name = self.config.net.get("log file name") if self.config else None
         self.log.set_file(self.save_dir / name if self.save_dir and name else None)
 
@@ -305,6 +308,10 @@ class MainWindow(QMainWindow):
             if command == "shutdown":
                 self.stopping_since = None
             self.show_error("Not sent", error)
+        else:
+            self.statusBar().showMessage(
+                f"Sent: {command}. The reply, or a refusal, is in the server's own window.", 8000
+            )
 
     def show_error(self, title: str, text: str) -> None:
         QMessageBox.critical(self, title, text)

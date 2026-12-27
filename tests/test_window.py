@@ -350,3 +350,37 @@ def test_extra_parameters(window):
     window.settings.extra.setText("--server")
     assert "set by the GUI" in window.changes.text()
     assert not window.save_button.isEnabled()
+
+
+def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
+    commands = []
+    monkeypatch.setattr(control, "send", lambda folder, text: commands.append(text))
+    events = window.events
+    track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
+    events.set_game_data(None, [track], {})
+    events.load(window.config, save_dir)
+    assert events.jump_button.isHidden()
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert not events.jump_button.isHidden()
+    assert not events.jump_button.isEnabled()
+    events.table.selectRow(0)
+    events.jump_button.click()
+    wait_until(lambda: commands == ["eventloop select 0"])
+    (venue,) = group(window, 2)
+    events.tree.setCurrentItem(venue.child(0))
+    assert events.jump_button.isHidden()
+    events.play_button.click()
+    wait_until(lambda: commands[1:] == ["level track10_1"])
+    wait_until(lambda: "level track10_1" in window.statusBar().currentMessage())
+    events.tree.setCurrentItem(group(window, 0)[1])  # a loop that is not in use
+    assert events.jump_button.isHidden() and events.play_button.isHidden()
+
+
+def test_play_now_needs_a_running_server(window, save_dir):
+    track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
+    window.events.set_game_data(None, [track], {})
+    window.events.load(window.config, save_dir)
+    window.events.tree.setCurrentItem(group(window, 2)[0].child(0))
+    assert not window.events.play_button.isHidden()
+    assert not window.events.play_button.isEnabled()
