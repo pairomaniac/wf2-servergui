@@ -43,12 +43,17 @@ unzip it anywhere and run `wf2-servergui.exe`. The `_internal` folder
 beside it has to stay.
 
 **Linux** - download the `.whl` file from the same page and install it with
-[pipx](https://pipx.pypa.io). It needs Python 3.11 or newer:
+[pipx](https://pipx.pypa.io), from your distribution's packages. It needs
+Python 3.11 or newer:
 
 ```bash
+sudo dnf install pipx    # Fedora; sudo apt install pipx on Debian and Ubuntu
 pipx install ./wf2_servergui-*.whl
 wf2-servergui
 ```
+
+Plain `pip install` can mix it with your distribution's own Qt for Python,
+and then it does not start.
 
 The server and its save folder are found through Steam. If yours are
 somewhere else, point to them under **Settings**, where you can also add
