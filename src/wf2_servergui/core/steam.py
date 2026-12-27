@@ -8,6 +8,7 @@ from . import platform
 
 SERVER_APP = "3519390"
 GAME_APP = "1203190"
+TESTED_BUILD = "27480574"  # Steam's id for the server that calls itself build 385103
 
 
 def libraries() -> list[Path]:
@@ -37,6 +38,16 @@ def find_install(app_id: str) -> Path | None:
             if folder.is_dir():
                 return folder
     return None
+
+
+def server_build(server_dir: Path) -> str:
+    """Steam's id for the installed version. Empty if it is not known."""
+    manifest = server_dir.parent.parent / f"appmanifest_{SERVER_APP}.acf"
+    try:
+        match = re.search(r'"buildid"\s+"(\d+)"', manifest.read_text("utf-8", "replace"))
+    except OSError:
+        return ""
+    return match.group(1) if match else ""
 
 
 def default_save_dir(server_dir: Path) -> Path | None:

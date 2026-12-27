@@ -150,8 +150,8 @@ that before sending them to anyone.
 ## Reporting a bug
 
 Open an [issue](https://github.com/pairomaniac/wf2-servergui/issues) with
-the version (in the window title), Windows or Linux with the Proton
-version, and what you were doing just before. The server's log helps if the
+the version (in the window title), the server build (under **Settings**),
+Windows or Linux with the Proton version, and what you were doing just before. The server's log helps if the
 server is what went wrong. Check it for names and addresses first.
 
 ## Working on the code

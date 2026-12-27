@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
 
 from wf2_servergui.core.control import command_line
 from wf2_servergui.core.settings import Settings
+from wf2_servergui.core.steam import TESTED_BUILD, server_build
 
 FOLDERS = [
     ("server_dir", "Server", Settings.find_server),
@@ -48,6 +49,11 @@ class SettingsTab(QWidget):
             self.edits[key] = edit
             self.buttons.append(button)
 
+        self.build = QLabel()
+        self.build.setWordWrap(True)
+        self.build.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        form.addRow("Server build", self.build)
+
         launch = QGroupBox("Launch")
         form = QFormLayout(launch)
         self.extra = QLineEdit()
@@ -73,6 +79,13 @@ class SettingsTab(QWidget):
             self.edits[key].setPlaceholderText(f"Automatic: {found or 'not found'}")
             self.edits[key].setText(getattr(settings, key))
         self.extra.setText(settings.extra_arguments)
+        server = settings.find_server()
+        build = server_build(server) if server else ""
+        if build == TESTED_BUILD:
+            self.build.setText(f"{build} (tested with this version of the GUI)")
+        else:
+            build = build or "Not known"
+            self.build.setText(f"{build} (the GUI was last tested with {TESTED_BUILD})")
         self.show_command()
 
     def edited(self) -> Settings:

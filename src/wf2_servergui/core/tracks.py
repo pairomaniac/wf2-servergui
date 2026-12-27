@@ -158,6 +158,16 @@ def car_names(install: Path) -> dict[str, str]:
     return dict(sorted(names.items(), key=lambda item: item[1].lower()))
 
 
+def names_missing(tracks: list[Track], sets: dict[str, str], cars: dict[str, str]) -> bool:
+    """Whether some names were replaced by ids, or a whole list is empty."""
+    return (
+        not (tracks and sets and cars)
+        or any(track.venue == track.venue_id or track.layout == track.id for track in tracks)
+        or any(name == Path(path).stem for path, name in sets.items())
+        or any(name == car for car, name in cars.items())
+    )
+
+
 def _weathers(install: Path, event: Path) -> tuple[str, ...]:
     """The event file names a weather list, and the list names the weathers."""
     try:

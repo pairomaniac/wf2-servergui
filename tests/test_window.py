@@ -722,3 +722,26 @@ def test_damaged_roles_file(window, save_dir):
     assert "cannot be read" in window.roles.error.text()
     assert not window.roles.role_add.isEnabled()
     assert window.server.name.text() == "Test Server"
+
+
+def test_notice_when_names_are_missing(window, processes):
+    assert "could not be read" in window.notice.text()  # the fixture has no game data
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert "Stop it to edit" in window.notice.text()
+    assert "could not be read" in window.notice.text()
+    window.names_missing = False
+    window.refresh()
+    assert "could not be read" not in window.notice.text()
+
+
+def test_server_build_in_settings(window, library):
+    assert "Not known" in window.settings.build.text()
+    manifest = library / "steamapps/appmanifest_3519390.acf"
+    text = manifest.read_text("utf-8")
+    manifest.write_text(text + '\n"buildid"\t\t"123"\n', "utf-8")
+    window.reload()
+    assert window.settings.build.text().startswith("123 (the GUI was last tested with")
+    manifest.write_text(text + f'\n"buildid"\t\t"{steam.TESTED_BUILD}"\n', "utf-8")
+    window.reload()
+    assert "tested with this version" in window.settings.build.text()

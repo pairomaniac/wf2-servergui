@@ -127,3 +127,16 @@ def test_shipped_event_loop(tmp_path):
     path.write_bytes(packed(body[:-10]))
     with pytest.raises(ValueError):
         events.read_events(path)
+
+
+def test_names_missing():
+    def track(venue, layout):
+        return tracks.Track("track01_1", "track01", venue, layout, "", "", "")
+
+    good, sets, cars = [track("Venue", "Oval")], {"a/fwd.aist": "FWD Cars"}, {"car01": "Slayer"}
+    assert not tracks.names_missing(good, sets, cars)
+    assert tracks.names_missing([track("track01", "Oval")], sets, cars)
+    assert tracks.names_missing([track("Venue", "track01_1")], sets, cars)
+    assert tracks.names_missing(good, {"a/fwd.aist": "fwd"}, cars)
+    assert tracks.names_missing(good, sets, {"car01": "car01"})
+    assert tracks.names_missing([], sets, cars)

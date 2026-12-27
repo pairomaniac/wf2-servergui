@@ -23,7 +23,7 @@ from wf2_servergui.core.files import JsonFile, SaveRefused
 from wf2_servergui.core.process import find_server
 from wf2_servergui.core.server_config import FILE_NAME, ServerConfig
 from wf2_servergui.core.settings import load_settings, save_settings
-from wf2_servergui.core.tracks import ai_sets, car_names, read_tracks
+from wf2_servergui.core.tracks import ai_sets, car_names, names_missing, read_tracks
 
 from .events_tab import EventsTab
 from .log_tab import LogTab
@@ -135,13 +135,15 @@ class MainWindow(QMainWindow):
         self.server_dir = settings.find_server()
         self.save_dir = settings.find_save_dir()
         if self.server_dir:
-            self.events.set_game_data(
-                self.server_dir,
+            names = (
                 read_tracks(self.server_dir)[0],
                 ai_sets(self.server_dir),
                 car_names(self.server_dir),
             )
+            self.events.set_game_data(self.server_dir, *names)
+            self.names_missing = names_missing(*names)
         else:
+            self.names_missing = False
             self.events.set_game_data(None, [], {}, {})
         self.settings.load(settings)
         self.mode.blockSignals(True)
@@ -215,12 +217,20 @@ class MainWindow(QMainWindow):
     def refresh(self) -> None:
         color = "#7ed08a" if self.running else "#a9bccb"  # on the blue bar
         self.state.setText(f'<span style="color:{color}">●</span> <b>{self.state_text}</b>')
-        notice = self.config_error
-        if self.running and not notice:
-            notice = ("The server is running. Stop it to edit: it overwrites these files on "
-                      "shutdown.")
-        self.notice.setText(notice)
-        self.notice.setVisible(bool(notice))
+        notices = []
+        if self.config_error:
+            notices.append(self.config_error)
+        elif self.running:
+            notices.append(
+                "The server is running. Stop it to edit: it overwrites these files on shutdown."
+            )
+        if self.names_missing:
+            notices.append(
+                "Some track or car names could not be read from the server's files, so ids are "
+                "shown. A server update may have changed them. The Settings tab shows the build."
+            )
+        self.notice.setText("\n".join(notices))
+        self.notice.setVisible(bool(notices))
         for page in (self.server_page, self.events, self.roles):
             self.tabs.setTabEnabled(self.tabs.indexOf(page), self.config is not None)
         busy = self.running or self.starting_since is not None

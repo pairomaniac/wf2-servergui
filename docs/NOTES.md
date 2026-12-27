@@ -63,6 +63,8 @@ On Windows, compare the full path of each process. If only the file name is know
 - Names come from the server's own files, so the game is not needed.
 - Fallback order: name, then track id. An unreadable file must never raise into the UI or block saving.
 - Always save the track id, never the display name.
+- If any name falls back to an id, or a list is empty, a notice says so. The Settings tab shows Steam's build id
+  of the server and the last tested one, `TESTED_BUILD` in `core/steam.py`. Raise it after testing a new build.
 - Previews: use a placeholder. The probe found no usable image (FORMATS.md, *Track previews*).
 
 ## Cups, roles and bans
