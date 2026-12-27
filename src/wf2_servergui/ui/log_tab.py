@@ -84,6 +84,11 @@ class LogTab(QWidget):
         """What the server rejected at its last start, as far as the log has been read."""
         return self.reader.errors if self.reader else []
 
+    def current_race(self) -> str:
+        """The track and its weather, as far as the log tells."""
+        names = (self.reader.track, self.reader.weather) if self.reader else ()
+        return " · ".join(filter(None, names))
+
     def forget_errors(self) -> None:
         if self.reader:
             self.reader.errors = []

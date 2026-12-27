@@ -15,7 +15,6 @@ from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, SINGL
 from wf2_servergui.ui import events_tab, theme
 from wf2_servergui.ui.main_window import MainWindow
 from wf2_servergui.ui.points_dialog import PointsDialog
-from wf2_servergui.ui.race_dialog import RaceDialog
 
 FIXTURE = Path(__file__).parent / "fixtures/server_config.scnf"
 SERVER = r"S:\common\Wreckfest 2 Dedicated Server\Wreckfest2.exe"
@@ -478,12 +477,14 @@ def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
     events.table.selectRow(0)
     events.jump_button.click()
     wait_until(lambda: commands == ["eventloop select 0"])
+    wait_until(lambda: not window.changing)
     (venue,) = group(window, 2)
     events.tree.setCurrentItem(venue.child(0))
     assert events.jump_button.isHidden()
     events.play_button.click()
     wait_until(lambda: commands[1:] == ["level track10_1"])
-    wait_until(lambda: "own window" in window.statusBar().currentMessage())
+    wait_until(lambda: not window.changing)
+    assert "own window" in window.state.text()
     events.tree.setCurrentItem(group(window, 0)[1])  # a loop that is not in use
     assert events.jump_button.isHidden() and events.play_button.isHidden()
 
@@ -926,8 +927,10 @@ def test_start_and_end_cup(window, cups, processes, monkeypatch):
     assert not cups.cup_editor.isEnabled()
     cups.start_cup_button.click()
     wait_until(lambda: commands == ["cup start 2"])
+    wait_until(lambda: not window.changing)
     cups.end_cup_button.click()
     wait_until(lambda: commands[1:] == ["cup abandon"])
+    wait_until(lambda: not window.changing)
 
 
 @pytest.mark.parametrize("dark", [False, True])
@@ -1274,25 +1277,62 @@ def test_play_now_with_weather(window, processes, save_dir, monkeypatch):
     wait_until(lambda: commands == ["level track10_1", "weather dry"])
 
 
-def test_current_race(window, processes, monkeypatch):
-    commands, dialogs = [], []
-
-    def choose(dialog):
-        dialogs.append(dialog)
-        dialog.numbers["laps"].setValue(7)
-        return True
-
-    monkeypatch.setattr(control, "send", lambda folder, text: commands.append(text))
-    monkeypatch.setattr(RaceDialog, "exec", choose)
-    race = live.Race("track10_1", "dry", "", 3, 24, 6)
+def test_current_race(window, processes, errors, monkeypatch):
+    started, race = [], live.Race("track10_1", "dry", "normal", 3, 24, 6)
     monkeypatch.setattr(live, "read_race", lambda folder: race)
+
+    def change(folder, commands, wanted, answered):
+        started.append(commands)
+        return {"laps": 7, "bots": 6}
+
+    monkeypatch.setattr(live, "change", change)
     assert window.race_button.isHidden()
     processes.append((5, [SERVER]))
     window.poll()
     window.race_button.click()
-    wait_until(lambda: commands == ["laps 7"])
-    assert dialogs[0].race() == live.Race("track10_1", "dry", "", 7, 24, 6)
+    dialog = window.race_dialog
+    assert dialog.isVisible() and not dialog.numbers["laps"].isEnabled()  # open before the answer
+    wait_until(dialog.numbers["laps"].isEnabled)
+    dialog.numbers["laps"].setValue(7)
+    dialog.numbers["bots"].setValue(4)
+    dialog.accept()
+    assert window.changing and "Changing" in window.state.text()
+    assert not window.race_button.isEnabled()
+    wait_until(lambda: not window.changing)
+    assert started == [["laps 7", "bots 4"]]
+    assert "It has: bots 6" in errors[0]  # the server kept its own number
     assert window.race_button.isEnabled()
+
+
+def test_closed_dialog_ignores_the_answer(window, processes, errors, monkeypatch):
+    monkeypatch.setattr(live, "read_race", lambda folder: None)
+    processes.append((5, [SERVER]))
+    window.poll()
+    window.race_button.click()
+    window.race_dialog.reject()
+    window.show_race(window.race_dialog, None, "no answer")
+    assert not errors
+
+
+def test_track_and_weather_in_the_top_bar(window, processes, save_dir):
+    data = stored(save_dir)
+    data["net server config"][0]["log file name"] = "a.log"
+    (save_dir / FIXTURE.name).write_text(json.dumps(data), "utf-8")
+    window.reload()
+    lines = (
+        "Weather changed to Overcast Midday (track04_4.weat)",
+        "Level loaded: Cannonhill, Main Circuit (track04_1)",
+    )
+    (save_dir / "a.log").write_text(START + "".join(f"20:13:10.1: {x}\n" for x in lines), "utf-8")
+    window.poll()
+    assert "Cannonhill" not in window.state.text()  # not running
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert "Cannonhill, Main Circuit · Overcast Midday" in window.state.text()
+    with (save_dir / "a.log").open("a") as file:
+        file.write(START)
+    window.poll()
+    assert "Cannonhill" not in window.state.text()
 
 
 def test_chat(window, processes, monkeypatch):
@@ -1365,3 +1405,33 @@ def test_car_classes(editing):
     a.setChecked(True)
     assert d.isEnabled()
     assert editing.loop().get(1, "flags") == "disable class b | disable class c"
+
+
+def test_event_loop_names_the_cups_that_use_it(editing):
+    index = editing.cups.append_default()
+    editing.cups.set(index, "name", "Folk Tour")
+    editing.cups.set(index, "loop", "other.becl")
+    assert editing.used_by("default_loop") == ""
+    assert editing.used_by("other") == "Used by the cup Folk Tour"
+    second = editing.cups.duplicate(index)
+    editing.cups.set(second, "name", "Second")
+    assert editing.used_by("other") == "Used by the cups Folk Tour, Second"
+    editing.cups.set(index, "loop", "default_loop.becl")
+    editing.tree.setCurrentItem(editing.cup_group)
+    editing.tree.setCurrentItem(editing.loop_items["default_loop"])
+    assert "Used by the cup Folk Tour" in editing.text.text()
+    assert not editing.delete_button.isEnabled()
+    assert editing.delete_button.toolTip() == "Used by the cup Folk Tour"
+
+
+def test_result_of_a_change_is_shown(window, processes, errors, monkeypatch):
+    monkeypatch.setattr(live, "change", lambda folder, commands, wanted, answered: dict(wanted))
+    processes.append((5, [SERVER]))
+    window.poll()
+    window.change(["laps 7"], {"laps": 7})
+    wait_until(lambda: not window.changing)
+    assert "Done. laps 7" in window.state.text()
+    window.result_since -= 100
+    window.poll()
+    assert "Done" not in window.state.text()
+    assert not errors

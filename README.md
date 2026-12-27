@@ -133,7 +133,8 @@ others.
   <img src="assets/readme/log.png" alt="The server's log with a line for console commands" width="49.5%" />
 </p>
 
-While the server runs you can:
+While the server runs, the top bar shows the current track and weather, if
+the log file is on. You can:
 
 - **Play now** - switch to any track, shown with its map, and pick its
   weather. The race type changes if the track does not allow the current one.

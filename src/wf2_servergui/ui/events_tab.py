@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from wf2_servergui.core import live
 from wf2_servergui.core.cups import FILE_NAME as CUPS_FILE
 from wf2_servergui.core.cups import MAX_CUPS, CupFile, cup_loop_path, cup_loops, reset_cups
 from wf2_servergui.core.events import (
@@ -53,7 +54,8 @@ class EventsTab(QWidget):
     """Event loops, cups and all tracks on the left, the selected one on the right."""
 
     changed = Signal()
-    command = Signal(str)  # for the server's console, one on each line
+    # Commands for the server's console, and the values that the race should have after them.
+    change = Signal(list, dict)
     message = Signal(str)  # for the status bar
 
     def __init__(self) -> None:
@@ -66,6 +68,7 @@ class EventsTab(QWidget):
         self.target = ""  # the loop that tracks are added to
         self.locked = False
         self.can_send = False
+        self.changing = False  # a command is on its way
         self.shown_loop: str | None = None
         self.shown_track: Track | None = None
         self.cups: CupFile | None = None
@@ -132,11 +135,11 @@ class EventsTab(QWidget):
         self.cup_editor.changed.connect(self.cup_edited)
         self.start_cup_button = QPushButton("Start this cup")
         self.start_cup_button.clicked.connect(
-            lambda: self.command.emit(f"cup start {self.shown_cup + 1}")  # counted from 1
+            lambda: self.change.emit([f"cup start {self.shown_cup + 1}"], {})  # counted from 1
         )
         self.end_cup_button = QPushButton("End cup")
         self.end_cup_button.setToolTip("Ends the cup that is being played, whichever it is")
-        self.end_cup_button.clicked.connect(lambda: self.command.emit("cup abandon"))
+        self.end_cup_button.clicked.connect(lambda: self.change.emit(["cup abandon"], {}))
         self.new_cup_button = QPushButton("New cup")
         self.new_cup_button.clicked.connect(self.new_cup)
         self.ai_note = QLabel()
@@ -413,7 +416,7 @@ class EventsTab(QWidget):
             self.show_text(name, f"{name}.becl cannot be read: {error}")
             return
         self.target = name
-        self.show_rows(name, "", loop.rows())
+        self.show_rows(name, self.used_by(name), loop.rows())
         self.table.selectRow(0)
 
     def show_loops(self) -> None:
@@ -495,7 +498,7 @@ class EventsTab(QWidget):
             row, bar = self.table.currentRow(), self.table.verticalScrollBar()
             position = bar.value()
             with QSignalBlocker(self.table):
-                self.show_rows(self.shown_loop, "", loop.rows())
+                self.show_rows(self.shown_loop, self.used_by(self.shown_loop), loop.rows())
                 self.table.selectRow(min(row, self.table.rowCount() - 1))
             bar.setValue(position)
         self.mark_loops()
@@ -631,10 +634,14 @@ class EventsTab(QWidget):
         choices = button.Yes | button.Cancel
         return QMessageBox.question(self, title, text, choices, button.Cancel) == button.Yes
 
-    def loop_in_cup(self, name: str) -> bool:
-        """One cup without its event loop makes the server refuse to start any cup."""
-        cups = range(len(self.cups.items)) if self.cups else ()
-        return any(self.cups.get(cup, "loop").lower() == f"{name}.becl".lower() for cup in cups)
+    def used_by(self, name: str) -> str:
+        """Which cups use the event loop. Without its loop, one cup stops them all."""
+        cups = [
+            self.cups.get(cup, "name") or "(no name)"
+            for cup in range(len(self.cups.items) if self.cups else 0)
+            if self.cups.get(cup, "loop").lower() == f"{name}.becl".lower()
+        ]
+        return f"Used by the cup{'s' if len(cups) > 1 else ''} {', '.join(cups)}" if cups else ""
 
     def old_names_in_use(self) -> bool:
         """Whether the event loop in use names bot cars that the server does not know."""
@@ -680,24 +687,35 @@ class EventsTab(QWidget):
 
     def play_track(self) -> None:
         weather = self.weather.currentData()
-        command = f"level {self.shown_track.id}"
-        self.command.emit(f"{command}\nweather {weather}" if weather else command)
+        wanted = {"weather": weather} if weather else {}
+        self.change.emit(
+            [f"level {self.shown_track.id}", *live.commands(wanted)],
+            {"track": self.shown_track.id, **wanted},
+        )
 
     def jump(self) -> None:
-        self.command.emit(f"eventloop select {self.table.currentRow()}")  # counted from 0
+        row = self.table.currentRow()  # counted from 0
+        self.change.emit([f"eventloop select {row}"], {"track": self.loop().get(row, "track")})
 
     def set_locked(self, locked: bool) -> None:
         self.locked = locked
         self.update_buttons()
 
-    def set_can_send(self, can_send: bool) -> None:
+    def set_can_send(self, can_send: bool, changing: bool) -> None:
         self.can_send = can_send
+        self.changing = changing
         self.update_buttons()
 
     def update_buttons(self) -> None:
         loop = self.loop()
         self.play_button.setVisible(self.shown_track is not None)
-        self.play_button.setEnabled(self.can_send)
+        ready = self.can_send and not self.changing
+        self.play_button.setEnabled(ready)
+        self.play_button.setText("Changing…" if self.changing else "Play now")
+        self.jump_button.setText("Changing…" if self.changing else "Jump to this race")
+        self.start_cup_button.setEnabled(ready)
+        self.start_cup_button.setText("Changing…" if self.changing else "Start this cup")
+        self.end_cup_button.setEnabled(ready)
         self.weather.setVisible(self.shown_track is not None and self.can_send)
         self.play_button.setToolTip(
             "Changes the track. Laps and other rules stay as they are, and so does the race type "
@@ -714,7 +732,7 @@ class EventsTab(QWidget):
             and not (loop and loop.changed)
         )
         self.jump_button.setVisible(running_loop)
-        self.jump_button.setEnabled(running_loop and bool(self.table.selectedItems()))
+        self.jump_button.setEnabled(running_loop and ready and bool(self.table.selectedItems()))
         self.jump_button.setToolTip("Select a race in the list first")
         row = self.table.currentRow() if loop and self.table.selectedItems() else -1
         count = len(loop.items) if loop else 0
@@ -778,10 +796,10 @@ class EventsTab(QWidget):
         default = name == DEFAULT_LOOP
         # Both the saved and the unsaved choice count, so that Revert cannot lead to a missing loop.
         in_use = not default and name in (self.active_loop(), self.loop_at_load)
-        in_cup = exists and self.loop_in_cup(name)
+        in_cup = self.used_by(name) if exists else ""
         self.delete_button.setVisible(exists)
         self.delete_button.setText("Reset…" if default else "Delete…")
         self.delete_button.setEnabled(not (self.locked or in_use or in_cup))
         self.delete_button.setToolTip(
-            "A cup uses it" if in_cup else "It is in use" if in_use else ""
+            in_cup or ("It is in use" if in_use else "")
         )

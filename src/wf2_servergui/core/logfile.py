@@ -7,6 +7,8 @@ FIRST_READ = 256 * 1024
 
 STARTING = "--- Server log started ---"  # one log holds many starts
 STARTED = "Server Started"
+LEVEL = re.compile(r"Level loaded: (.+) \(\w+\)$")
+WEATHER = re.compile(r"Weather changed to (.+) \(\S+\)$")
 ERROR = re.compile(r"Server Error: (?:Validation Error: )?(.+)")
 # The server makes this one itself.
 NO_DEFAULT_LOOP = re.compile(r"Event loop '\S*default_loop\.becl' doesn't exist")
@@ -26,13 +28,15 @@ def summary(errors: list[str]) -> str:
 class LogReader:
     """Reads what has been added to the server's log since the last time.
 
-    `errors` holds what the server rejected at its last start.
+    `errors` holds what the server rejected at its last start, `track` and `weather` the names of
+    the current ones, as far as the log tells.
     """
 
     def __init__(self, path: Path) -> None:
         self.path = path
         self.position: int | None = None
         self.errors: list[str] = []
+        self.track = self.weather = ""
         self._starting = False
 
     def read(self) -> tuple[str, bool]:
@@ -52,13 +56,18 @@ class LogReader:
         data = data[: data.rfind(b"\n") + 1]
         self.position += len(data)
         text = data.decode("utf-8", "replace").replace("\r\n", "\n")
-        self._find_errors(text)
+        self._follow(text)
         return text, restarted
 
-    def _find_errors(self, text: str) -> None:
+    def _follow(self, text: str) -> None:
         for line in text.splitlines():
+            if match := LEVEL.search(line):
+                self.track = match[1]
+            elif match := WEATHER.search(line):
+                self.weather = match[1]
             if line.endswith(STARTING):
                 self.errors = []
+                self.track = self.weather = ""
                 self._starting = True
             elif line.endswith(STARTED):
                 self._starting = False

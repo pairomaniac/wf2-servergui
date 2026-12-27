@@ -2,6 +2,7 @@ import threading
 import time
 from contextlib import suppress
 from dataclasses import replace
+from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, Signal
@@ -21,7 +22,7 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core import control, live
-from wf2_servergui.core.events import shipped_ai_sets
+from wf2_servergui.core.events import DAMAGE, shipped_ai_sets
 from wf2_servergui.core.files import JsonFile, SaveRefused
 from wf2_servergui.core.logfile import summary
 from wf2_servergui.core.process import find_server
@@ -38,6 +39,7 @@ from .server_tab import ServerTab
 from .settings_tab import SettingsTab
 
 POLL_MS = 1000
+RESULT_SECONDS = 6
 START_SECONDS = 90  # a new Proton prefix takes a while
 STOP_SECONDS = 15
 MODES = ("local", "online")
@@ -47,7 +49,9 @@ LOGO_HEIGHT = 40
 
 class MainWindow(QMainWindow):
     sent = Signal(str, str, object)  # command, error or empty, answer or None
-    race_read = Signal(object, str)  # the current race or None, error or empty
+    answered = Signal(str, object)  # one command of a change, answer or None
+    changed = Signal(dict, object, str)  # wanted values, the race's values or None, error or empty
+    race_read = Signal(object, object, str)  # the dialog, the race or None, error or empty
 
     def __init__(self) -> None:
         super().__init__()
@@ -60,8 +64,14 @@ class MainWindow(QMainWindow):
         self.stopping_since: float | None = None
         self.start_errors: list[str] = []
         self.sent.connect(self.command_sent)
-        self.reading_race = False
-        self.race_read.connect(self.change_race)
+        self.changing = False
+        self.result = ""  # of the last change, shown for a moment
+        self.result_since = 0.0
+        self.answered.connect(self.show_answer)
+        self.changed.connect(self.show_change)
+        self.race_dialog: RaceDialog | None = None
+        self.race_track = ""  # what the dialog was about
+        self.race_read.connect(self.show_race)
 
         ratio = self.devicePixelRatioF()
         picture = QPixmap(str(LOGO)).scaledToHeight(
@@ -73,6 +83,7 @@ class MainWindow(QMainWindow):
         logo.setAccessibleName("Wreckfest 2 ServerGUI")
         self.state = QLabel()
         self.state.setTextFormat(Qt.TextFormat.RichText)
+        self.state.setMinimumWidth(1)  # a long track name must not widen the window
         self.mode = QComboBox()
         self.mode.addItems(["Local (not listed)", "Online (listed)"])
         self.mode.currentIndexChanged.connect(self.save_mode)
@@ -161,7 +172,7 @@ class MainWindow(QMainWindow):
         self.server.changed.connect(self.refresh)
         self.events.changed.connect(self.refresh)
         self.roles.changed.connect(self.refresh)
-        self.events.command.connect(self.send_command)
+        self.events.change.connect(self.change)
         self.events.message.connect(lambda text: self.statusBar().showMessage(text, 8000))
         self.settings.changed.connect(self.refresh)
         self.timer = QTimer(self)
@@ -282,9 +293,20 @@ class MainWindow(QMainWindow):
         folder = self.settings.edited().find_save_dir()
         return folder is not None and folder != self.save_dir and (folder / FILE_NAME).is_file()
 
+    def race_text(self) -> str:
+        """What the second line of the top bar says while the server runs."""
+        if self.changing:
+            return "Changing…"
+        if self.result and time.monotonic() - self.result_since < RESULT_SECONDS:
+            return self.result
+        return self.log.current_race()
+
     def refresh(self) -> None:
         color = "#7ed08a" if self.running else "#a9bccb"  # on the blue bar
-        self.state.setText(f'<span style="color:{color}">●</span> <b>{self.state_text}</b>')
+        text = f'<span style="color:{color}">●</span> <b>{self.state_text}</b>'
+        if self.running and (race := self.race_text()):
+            text += f"<br>{escape(race)}"
+        self.state.setText(text)
         notices = []
         if self.config_error and self.new_save_dir():
             notices.append("The server's files were found in the chosen folder. Save to open them.")
@@ -348,9 +370,9 @@ class MainWindow(QMainWindow):
         self.kill_button.setVisible(self.running and self.server_dir is not None)
         can_send = self.running and self.server_dir is not None
         self.log.set_can_send(can_send)
-        self.events.set_can_send(can_send and self.stopping_since is None)
+        self.events.set_can_send(can_send and self.stopping_since is None, self.changing)
         self.race_button.setVisible(can_send)
-        self.race_button.setEnabled(self.stopping_since is None and not self.reading_race)
+        self.race_button.setEnabled(self.stopping_since is None and not self.changing)
         name = self.config.net.get("log file name") if self.config else None
         valid = self.save_dir and name and isinstance(name, str)
         self.log.set_file(self.save_dir / name if valid else None)
@@ -429,46 +451,16 @@ class MainWindow(QMainWindow):
             self.poll()
 
     def send_command(self, command: str) -> None:
-        """One command on each line. Runs in the background: starting the helper takes a moment."""
+        """Runs in the background: starting the helper takes a moment."""
         server_dir = self.server_dir
-
-        def work() -> None:
-            for line in command.split("\n"):
-                try:
-                    self.sent.emit(line, "", control.send(server_dir, line))
-                except control.ControlError as problem:
-                    self.sent.emit(line, str(problem), None)
-                    return
-
-        threading.Thread(target=work, daemon=True).start()
-
-    def read_race(self) -> None:
-        server_dir = self.server_dir
-        self.reading_race = True
-        self.statusBar().showMessage("Reading the current race…")
-        self.refresh()
 
         def work() -> None:
             try:
-                self.race_read.emit(live.read_race(server_dir), "")
+                self.sent.emit(command, "", control.send(server_dir, command))
             except control.ControlError as problem:
-                self.race_read.emit(None, str(problem))
+                self.sent.emit(command, str(problem), None)
 
         threading.Thread(target=work, daemon=True).start()
-
-    def change_race(self, race: live.Race | None, error: str) -> None:
-        self.reading_race = False
-        self.statusBar().clearMessage()
-        self.refresh()
-        if race is None:
-            self.show_error("Current race", error)
-            return
-        names = {track.id: f"{track.venue}: {track.layout}" for track in self.events.tracks}
-        dialog = RaceDialog(
-            self, race, names.get(race.track, race.track), self.events.weathers(race.track)
-        )
-        if dialog.exec() and (commands := live.commands(race, dialog.race())):
-            self.send_command("\n".join(commands))
 
     def command_sent(self, command: str, error: str, answer: str | None) -> None:
         if error:
@@ -483,6 +475,96 @@ class MainWindow(QMainWindow):
                 return
         place = "the server's own window" if answer is None else "the Log tab"
         self.statusBar().showMessage(f"Sent. The server's answer is in {place}.", 8000)
+
+    def change(self, commands: list[str], wanted: dict) -> None:
+        """Send commands and check that the race then has the wanted values."""
+        server_dir = self.server_dir
+        self.changing = True
+        self.result = ""
+        self.refresh()
+
+        def work() -> None:
+            try:
+                values = live.change(server_dir, commands, wanted, self.answered.emit)
+                self.changed.emit(wanted, values, "")
+            except control.ControlError as problem:
+                self.changed.emit(wanted, None, str(problem))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def show_answer(self, command: str, answer: str | None) -> None:
+        self.log.update_text()
+        if answer is not None:
+            self.log.show_answer(command, answer)
+        self.refresh()
+
+    def show_change(self, wanted: dict, values: dict | None, error: str) -> None:
+        self.changing = False
+        self.log.update_text()
+        if error:
+            self.refresh()
+            self.show_error("Not changed", error)
+            return
+        if values is None:
+            self.show_result("Sent. The answer is in the server's own window.")
+            return
+        track = values.get("track", "")
+        kept = {field: value for field, value in values.items() if value != wanted[field]}
+        if kept:
+            text = ", ".join(self.describe(kept, track))
+            self.refresh()
+            self.show_error("Not changed", f"The server did not take all of it. It has: {text}")
+            return
+        self.show_result("Done. " + ", ".join(self.describe(values, track)))
+
+    def show_result(self, text: str) -> None:
+        self.result, self.result_since = text.strip(), time.monotonic()
+        self.refresh()
+
+    def describe(self, values: dict, track: str) -> list[str]:
+        """The values of a race with their names, for showing."""
+        tracks = {t.id: f"{t.venue}: {t.layout}" for t in self.events.tracks}
+        names = {
+            "track": tracks,
+            "weather": self.events.weathers(track or self.race_track),
+            "damage": DAMAGE,
+        }
+        labels = {"track": "", "weather": "", "damage": "damage ", "cars": "max cars "}
+        return [
+            f"{labels.get(field, field + ' ')}{names.get(field, {}).get(value, value)}"
+            for field, value in values.items()
+        ]
+
+    def read_race(self) -> None:
+        """The dialog opens at once and is filled when the server has answered."""
+        server_dir = self.server_dir
+        dialog = self.race_dialog = RaceDialog(self)
+        dialog.accepted.connect(self.change_race)
+        dialog.open()
+
+        def work() -> None:
+            try:
+                self.race_read.emit(dialog, live.read_race(server_dir), "")
+            except control.ControlError as problem:
+                self.race_read.emit(dialog, None, str(problem))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def show_race(self, dialog: RaceDialog, race: live.Race | None, error: str) -> None:
+        if dialog is not self.race_dialog or not dialog.isVisible():  # closed meanwhile
+            return
+        if race is None:
+            dialog.reject()
+            self.show_error("Current race", error)
+            return
+        (title,) = self.describe({"track": race.track}, "")
+        dialog.show_race(race, title, self.events.weathers(race.track))
+
+    def change_race(self) -> None:
+        race = self.race_dialog.old
+        self.race_track = race.track
+        if wanted := live.changes(race, self.race_dialog.race()):
+            self.change(live.commands(wanted), wanted)
 
     def show_error(self, title: str, text: str) -> None:
         QMessageBox.critical(self, title, text)

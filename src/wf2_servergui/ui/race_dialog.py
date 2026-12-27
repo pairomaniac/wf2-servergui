@@ -19,30 +19,45 @@ from .event_editor import NUMBERS, fill, set_number
 class RaceDialog(QDialog):
     """Changes the race that the server is on. The event loop's file stays as it is."""
 
-    def __init__(self, parent: QWidget, race: Race, title: str, weathers: dict[str, str]) -> None:
+    def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
         self.setWindowTitle("Current race")
-        self.old = race
+        self.old: Race | None = None
         form = QFormLayout(self)
-        form.addRow(QLabel(title))
+        self.title = QLabel("Reading the current race…")
+        form.addRow(self.title)
         self.combos = {"weather": QComboBox(), "damage": QComboBox()}
-        fill(self.combos["weather"], weathers, race.weather)
-        fill(self.combos["damage"], DAMAGE, race.damage)
+        for combo in self.combos.values():
+            combo.setMinimumContentsLength(22)
         form.addRow("Weather", self.combos["weather"])
         form.addRow("Damage", self.combos["damage"])
         self.numbers = {}
         for field in ("laps", "cars", "bots"):
             box = self.numbers[field] = QSpinBox()
-            set_number(box, *EventLoop.LIMITS[field], getattr(race, field))
             form.addRow(NUMBERS[field][0], box)
         note = QLabel("For this race only. The next one in the event loop has its own rules.")
         note.setWordWrap(True)
         form.addRow(note)
         button = QDialogButtonBox.StandardButton
-        buttons = QDialogButtonBox(button.Ok | button.Cancel)
-        buttons.accepted.connect(self.accept)
-        buttons.rejected.connect(self.reject)
-        form.addRow(buttons)
+        self.buttons = QDialogButtonBox(button.Ok | button.Cancel)
+        self.buttons.accepted.connect(self.accept)
+        self.buttons.rejected.connect(self.reject)
+        form.addRow(self.buttons)
+        self.set_ready(False)
+
+    def set_ready(self, ready: bool) -> None:
+        for widget in (*self.combos.values(), *self.numbers.values()):
+            widget.setEnabled(ready)
+        self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(ready)
+
+    def show_race(self, race: Race, title: str, weathers: dict[str, str]) -> None:
+        self.old = race
+        self.title.setText(title)
+        fill(self.combos["weather"], weathers, race.weather)
+        fill(self.combos["damage"], DAMAGE, race.damage)
+        for field, box in self.numbers.items():
+            set_number(box, *EventLoop.LIMITS[field], getattr(race, field))
+        self.set_ready(True)
 
     def race(self) -> Race:
         chosen = {field: combo.currentData() for field, combo in self.combos.items()}

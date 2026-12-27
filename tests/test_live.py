@@ -16,24 +16,66 @@ RULES = """{
     "max number of participants": 24,
     "vehicle damage id": "normal"
 }"""
+ANSWERS = {"event": EVENT, "rules": RULES, "bots": "Current bot count: 6"}
 RACE = live.Race("track04_1", "track04_2", "normal", 3, 24, 6)
 
 
-def test_parse():
-    assert live.parse_race(EVENT, RULES, "Current bot count: 6") == RACE
-    chosen = EVENT.replace("default", "track04_3")
-    assert live.parse_race(chosen, RULES, "Current bot count: 6").weather == "track04_3"
-    with pytest.raises(ValueError, match="vehicle damage id"):
-        live.parse_race(EVENT, "", "Current bot count: 6")
+@pytest.fixture
+def console(monkeypatch):
+    """The answers by command, and what was typed."""
+    answers, typed = dict(ANSWERS), []
+
+    def send(folder, command):
+        typed.append(command)
+        return answers.get(command, "")
+
+    monkeypatch.setattr(control, "send", send)
+    return answers, typed
+
+
+def test_read_race(console, tmp_path):
+    answers, typed = console
+    assert live.read_race(tmp_path) == RACE
+    assert typed == ["event", "rules", "bots"]
+    answers["event"] = EVENT.replace("default", "track04_3")
+    assert live.read_race(tmp_path).weather == "track04_3"
+    answers["rules"] = ""
+    with pytest.raises(control.ControlError, match="not understood: no damage"):
+        live.read_race(tmp_path)
+
+
+def test_visible_console_cannot_be_read(console, tmp_path):
+    console[0]["event"] = None
+    with pytest.raises(control.ControlError, match="window is open"):
+        live.read_race(tmp_path)
 
 
 def test_only_changes_are_sent():
-    assert live.commands(RACE, RACE) == []
-    new = replace(RACE, weather="track04_4", cars=10, bots=0)
-    assert live.commands(RACE, new) == ["weather track04_4", "grid_size 10", "bots 0"]
+    assert live.changes(RACE, RACE) == {}
+    wanted = live.changes(RACE, replace(RACE, weather="track04_4", cars=10, bots=0))
+    assert wanted == {"weather": "track04_4", "cars": 10, "bots": 0}
+    assert live.commands(wanted) == ["weather track04_4", "grid_size 10", "bots 0"]
 
 
-def test_visible_console_cannot_be_read(monkeypatch, tmp_path):
-    monkeypatch.setattr(live, "send", lambda folder, command: None)
-    with pytest.raises(control.ControlError, match="window is open"):
-        live.read_race(tmp_path)
+def test_change_reads_back_only_what_was_changed(console, tmp_path):
+    answers, typed = console
+    seen = []
+    values = live.change(tmp_path, ["laps 9"], {"laps": 9}, lambda *one: seen.append(one))
+    assert values == {"laps": 3}  # what the server has, not what was asked for
+    assert typed == ["laps 9", "rules"]
+    assert seen == [("laps 9", "")]
+
+
+def test_change_that_is_refused(console, tmp_path):
+    answers, typed = console
+    answers["laps 9"] = "Command 'laps' can't be executed: Race started!"
+    with pytest.raises(control.ControlError, match="Race started"):
+        live.change(tmp_path, ["laps 9", "bots 3"], {"laps": 9, "bots": 3}, lambda *_: None)
+    assert typed == ["laps 9"]
+
+
+def test_change_with_a_visible_console(console, tmp_path):
+    answers, typed = console
+    answers["laps 9"] = None
+    assert live.change(tmp_path, ["laps 9"], {"laps": 9}, lambda *_: None) is None
+    assert typed == ["laps 9"]

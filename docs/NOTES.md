@@ -63,6 +63,9 @@ On Windows, compare the full path of each process. If only the file name is know
   `level` if one was chosen.
 - *Current race* reads the race with `event`, `rules` and `bots`, and sends a command for each changed value. It
   cannot do so when the server's console is visible, because the answers are only there.
+- After a change the values are read back and compared with what was asked for, because the server says nothing
+  about many commands that it ignores. The top bar shows the result for a few seconds.
+- The top bar names the current track and weather. They come from the log, so they need a log file.
 - A race type, bot cars or damage that the file leaves empty is shown as what the server uses. The file is not changed.
 - Bot sets of one car are behind *One car*. *Car classes* are ticked when allowed, and the last one stays ticked:
   the server ignores the flags when all four are set.

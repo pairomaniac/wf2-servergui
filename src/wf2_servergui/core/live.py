@@ -1,10 +1,11 @@
 """The race that the server is on, read and changed through its console."""
 
 import re
-from dataclasses import dataclass, fields
+from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from .control import ControlError, send
+from . import control
 
 
 @dataclass
@@ -17,6 +18,7 @@ class Race:
     bots: int
 
 
+# The command that changes a value. It takes the value.
 COMMANDS = {
     "weather": "weather",
     "damage": "damage",
@@ -24,48 +26,97 @@ COMMANDS = {
     "cars": "grid_size",
     "bots": "bots",
 }
+# The command that prints a value, and where it is in the answer.
+ANSWERS = {
+    "track": ("event", r'"eventId": "(.*)"'),
+    "weather": ("event", r'"weather ref": "(.*)"'),
+    "damage": ("rules", r'"vehicle damage id": "(.*)"'),
+    "laps": ("rules", r'"laps": (\d+)'),
+    "cars": ("rules", r'"max number of participants": (\d+)'),
+    "bots": ("bots", r"bot count: (\d+)"),
+}
+NUMBERS = ("laps", "cars", "bots")
+
+
+def read_values(server_dir: Path, fields: list[str]) -> dict[str, str | int] | None:
+    """The current race's values. Takes up to a second for each of the three commands.
+
+    None if the server's console is visible: then the answers are only there. Raises ControlError.
+    """
+    answers = {}
+    for command in dict.fromkeys(ANSWERS[field][0] for field in fields):
+        answers[command] = control.send(server_dir, command)
+        if answers[command] is None:
+            return None
+    try:
+        return {field: parse(field, answers[ANSWERS[field][0]]) for field in fields}
+    except ValueError as error:
+        raise control.ControlError(f"The server's answer was not understood: {error}") from error
 
 
 def read_race(server_dir: Path) -> Race:
-    """Takes a few seconds. Raises ControlError."""
-    answers = [send(server_dir, command) for command in ("event", "rules", "bots")]
-    if None in answers:
-        raise ControlError(
+    """Raises ControlError."""
+    values = read_values(server_dir, list(ANSWERS))
+    if values is None:
+        raise control.ControlError(
             "The server's console window is open, so its answers cannot be read here. "
             "Type the commands there."
         )
-    try:
-        return parse_race(*answers)
-    except ValueError as error:
-        raise ControlError(f"The server's answer was not understood: {error}") from error
+    return Race(**values)
 
 
-def parse_race(event: str, rules: str, bots: str) -> Race:
-    """From the answers to the commands of the same names. Raises ValueError."""
-
-    def find(pattern: str, text: str) -> str:
-        match = re.search(pattern, text)
-        if not match:
-            raise ValueError(f"no {pattern.split(':')[0]}")
+def parse(field: str, answer: str) -> str | int:
+    """Raises ValueError."""
+    match = re.search(ANSWERS[field][1], answer)
+    if not match:
+        raise ValueError(f"no {field}")
+    if field in NUMBERS:
+        return int(match[1])
+    if field != "weather":
         return match[1]
-
-    weather = PurePosixPath(find(r'"weather ref": "(.*)"', event)).stem
+    weather = PurePosixPath(match[1]).stem
     if weather in ("", "default"):  # then the server has picked one
-        weather = PurePosixPath(find(r'"resolved weather ref": "(.*)"', event)).stem
-    return Race(
-        track=find(r'"eventId": "(.*)"', event),
-        weather=weather,
-        damage=find(r'"vehicle damage id": "(.*)"', rules),
-        laps=int(find(r'"laps": (\d+)', rules)),
-        cars=int(find(r'"max number of participants": (\d+)', rules)),
-        bots=int(find(r"bot count: (\d+)", bots)),
-    )
+        match = re.search(r'"resolved weather ref": "(.*)"', answer)
+        weather = PurePosixPath(match[1]).stem if match else ""
+    return weather
 
 
-def commands(old: Race, new: Race) -> list[str]:
-    """What to type to get from one to the other. The track is not changed."""
-    return [
-        f"{COMMANDS[field.name]} {getattr(new, field.name)}"
-        for field in fields(Race)
-        if field.name in COMMANDS and getattr(new, field.name) != getattr(old, field.name)
-    ]
+def changes(old: Race, new: Race) -> dict[str, str | int]:
+    """The values that differ. The track is not among them."""
+    return {
+        field: getattr(new, field)
+        for field in COMMANDS
+        if getattr(new, field) != getattr(old, field)
+    }
+
+
+def commands(wanted: dict[str, str | int]) -> list[str]:
+    return [f"{COMMANDS[field]} {value}" for field, value in wanted.items()]
+
+
+def change(
+    server_dir: Path,
+    typed: list[str],
+    wanted: dict[str, str | int],
+    answered: Callable[[str, str | None], None],
+) -> dict[str, str | int] | None:
+    """Type the commands, then read back the values in `wanted`. None as in read_values().
+
+    `answered` gets each command and its answer. Raises ControlError.
+    """
+    for command in typed:
+        answer = control.send(server_dir, command)
+        answered(command, answer)
+        if answer is not None and (reason := refused(answer)):
+            raise control.ControlError(reason)
+        if answer is None:
+            wanted = {}
+    return read_values(server_dir, list(wanted)) if wanted or answer is not None else None
+
+
+def refused(answer: str) -> str:
+    """Why the server did not do it. Empty if it did, or gave no reason."""
+    if reason := control.cup_refused(answer):
+        return reason
+    match = re.search(r".*(?:can't be executed|not allowed).*", answer)
+    return match[0].strip() if match else ""
