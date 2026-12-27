@@ -7,6 +7,9 @@ from pathlib import Path
 
 HEADER = 20
 MAX_UNPACKED = 64 * 1024 * 1024
+AI_SETS = "data/property/career/ai_sets"
+WEATHER_LIST = re.compile(rb"data/property/weather/[\w-]+\.weli")
+WEATHER = re.compile(rb"data/property/weather/[\w-]+\.weat")
 
 
 def lz4_block(data):
@@ -102,6 +105,7 @@ class Track:
     country: str
     description: str
     venue_description: str
+    weathers: tuple[str, ...] = ()  # paths of the weathers it allows
 
 
 def read_tracks(install: Path) -> tuple[list[Track], list[str]]:
@@ -129,19 +133,31 @@ def read_tracks(install: Path) -> tuple[list[Track], list[str]]:
                     country=venue[1] or "",
                     description=layout[1] or "",
                     venue_description=venue[2] or "",
+                    weathers=_weathers(install, file),
                 )
             )
     return tracks, problems
 
 
-def weather_names(install: Path) -> dict[str, str]:
-    """Names by file name without extension. A weather whose name cannot be read is left out."""
+def ai_sets(install: Path) -> dict[str, str]:
+    """Names by the path that an event loop wants."""
     names = {}
-    for file in (install / "data/property/weather").glob("*.weat"):
-        name = _texts(file, ("WEATHER_NAME",), [])[0]
-        if name:
-            names[file.stem] = name
+    for file in sorted((install / AI_SETS).glob("*.aist")):
+        path = f"{AI_SETS}/{file.name}"
+        names[path] = _texts(file, ("VEHICLE_AI_SET_NAME",), [])[0] or file.stem
     return names
+
+
+def _weathers(install: Path, event: Path) -> tuple[str, ...]:
+    """The event file names a weather list, and the list names the weathers."""
+    try:
+        for name in WEATHER_LIST.findall(unpack(event)):
+            return tuple(
+                path.decode() for path in WEATHER.findall(unpack(install / name.decode()))
+            )
+    except (OSError, ValueError):
+        pass
+    return ()
 
 
 def _texts(path: Path, keys: tuple[str, ...], problems: list[str]) -> list[str | None]:

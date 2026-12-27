@@ -4,7 +4,7 @@ import time
 from pathlib import Path
 
 import pytest
-from PySide6.QtWidgets import QApplication, QMessageBox
+from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
 from wf2_servergui.core import control, platform, steam
 from wf2_servergui.core.settings import load_settings
@@ -156,17 +156,17 @@ def group(window, index):
 
 
 def cells(window, row):
-    return [window.events.table.item(row, column).text() for column in range(8)]
+    return [window.events.table.item(row, column).text() for column in range(7)]
 
 
 def test_event_loops(window, save_dir):
     track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
-    window.events.set_game_data(None, [track], {"rain": "Heavy Rain"})
+    window.events.set_game_data(None, [track], {})
     window.events.load(window.config, save_dir)
     default, other = group(window, 0)
     assert default.text(0) == "default_loop (in use)"
     assert cells(window, 0) == [
-        "1", "Crash Canyon", "Waypoint Race", "Default", "Heavy Rain", "", "", "–"
+        "1", "Crash Canyon", "Waypoint Race", "Default", "", "", "–"
     ]
     assert not window.events.use_button.isEnabled()
     window.events.tree.setCurrentItem(other)
@@ -363,7 +363,6 @@ def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
     processes.append((5, [SERVER]))
     window.poll()
     assert not events.jump_button.isHidden()
-    assert not events.jump_button.isEnabled()
     events.table.selectRow(0)
     events.jump_button.click()
     wait_until(lambda: commands == ["eventloop select 0"])
@@ -384,3 +383,141 @@ def test_play_now_needs_a_running_server(window, save_dir):
     window.events.tree.setCurrentItem(group(window, 2)[0].child(0))
     assert not window.events.play_button.isHidden()
     assert not window.events.play_button.isEnabled()
+
+
+RACES = [("track01_1", "bangerrace"), ("track02_1", "bangerrace"), ("track03_1", "deathmatch")]
+
+
+@pytest.fixture
+def editing(window, save_dir):
+    """A loop of three races, open in the editor."""
+    events = [
+        {
+            "level": [{"level id": track, "ai set path": "old.aist", "game mode id": mode}],
+            "rules": [{"laps": 3, "time limit": 5, "flags": "", "new key": 1}],
+            "bot count": 8,
+        }
+        for track, mode in RACES
+    ]
+    events[0] = {"bbmeta": "ecnf v0 n3", **events[0]}
+    (save_dir / "default_loop.becl").write_text(json.dumps({"events": events}), "utf-8")
+    names = ("Main Circuit", "Oval", "Derby Arena", "Waypoint Race")
+    found = [
+        Track(f"track0{n}_1", f"track0{n}", f"Venue {n}", name, "", "", "", (f"w{n}",))
+        for n, name in enumerate(names, 1)
+    ]
+    window.events.set_game_data(save_dir, found, {"good.aist": "Good Cars"})
+    window.events.load(window.config, save_dir)
+    window.refresh()
+    return window.events
+
+
+def saved_loop(save_dir):
+    return json.loads((save_dir / "default_loop.becl").read_text("utf-8"))["events"]
+
+
+def test_edit_race(window, editing, save_dir):
+    expected = saved_loop(save_dir)
+    editing.table.selectRow(1)
+    editor = editing.editor
+    assert editor.title() == "Race 2"
+    editor.numbers["laps"].setValue(9)
+    editor.flags["disable tuning"].setChecked(True)
+    editor.flags["disable upgrades"].setChecked(True)
+    editor.combos["ai_set"].setCurrentIndex(editor.combos["ai_set"].findData("good.aist"))
+    assert cells(window, 1)[4] == "9"
+    assert editing.table.currentRow() == 1
+    assert editing.loop_items["default_loop"].text(0) == "default_loop (in use) *"
+    window.save_button.click()
+    expected[1]["rules"][0].update({"laps": 9, "flags": "disable tuning | disable upgrades"})
+    expected[1]["level"][0]["ai set path"] = "good.aist"
+    assert saved_loop(save_dir) == expected
+    assert not window.dirty
+
+
+def test_change_track(editing):
+    editing.table.selectRow(0)
+    combo = editing.editor.track
+    combo.setCurrentIndex(combo.findData("track04_1"))
+    loop = editing.loop()
+    assert [loop.get(0, field) for field in ("track", "mode", "weather")] == [
+        "track04_1", "waypointrace", "w4"
+    ]
+    loop.set(1, "mode", "suiciderace")  # not the usual one, so it is kept
+    editing.table.selectRow(1)
+    combo.setCurrentIndex(combo.findData("track04_1"))
+    assert loop.get(1, "mode") == "suiciderace"
+
+
+def order(editing):
+    return [event.track for event in editing.loop().rows()]
+
+
+def test_reorder_duplicate_remove(window, editing, save_dir):
+    editing.table.selectRow(0)
+    assert not editing.edit_buttons["Move up"].isEnabled()
+    editing.edit_buttons["Move down"].click()
+    assert order(editing) == ["track02_1", "track01_1", "track03_1"]
+    assert editing.table.currentRow() == 1 and editing.editor.title() == "Race 2"
+    editing.edit_buttons["Duplicate"].click()
+    assert order(editing) == ["track02_1", "track01_1", "track01_1", "track03_1"]
+    editing.editor.numbers["laps"].setValue(7)
+    assert [event.laps for event in editing.loop().rows()] == ["3", "3", "7", "3"]
+    for _ in range(3):
+        editing.table.selectRow(editing.table.rowCount() - 1)
+        editing.edit_buttons["Remove"].click()
+    assert order(editing) == ["track02_1"]
+    window.save_button.click()
+    assert [list(event) for event in saved_loop(save_dir)] == [["level", "rules", "bot count"]]
+
+
+def test_remove_all_then_add(window, editing, save_dir):
+    for _ in range(3):
+        editing.edit_buttons["Remove"].click()
+    assert editing.editor.isHidden()
+    editing.tree.setCurrentItem(group(window, 2)[2].child(0))
+    assert editing.add_button.text() == "Add to default_loop"
+    editing.add_button.click()
+    window.save_button.click()
+    (event,) = saved_loop(save_dir)
+    assert event["level"][0]["level id"] == "track03_1"
+    assert event["level"][0]["game mode id"] == "deathmatch"
+    assert event["rules"][0]["laps"] == 3
+
+
+def test_rejected_ai_sets_can_be_cleared(editing):
+    assert "3 of 3" in editing.ai_note.text()
+    editing.ai_button.click()
+    assert {editing.loop().get(index, "ai_set") for index in range(3)} == {""}
+    assert editing.ai_note.isHidden()
+
+
+def test_copy_loop(window, editing, save_dir, monkeypatch):
+    errors = []
+    names = iter([("../x", True), ("OTHER", True), ("mine", True)])
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_: next(names))
+    monkeypatch.setattr(QMessageBox, "critical", lambda *args: errors.append(args[2]))
+    for _ in range(3):
+        editing.copy_button.click()
+    assert len(errors) == 2
+    assert editing.shown_loop == "mine"
+    assert (save_dir / "mine.becl").read_bytes() == (save_dir / "default_loop.becl").read_bytes()
+    assert not window.dirty
+
+
+def test_revert_and_lock(window, editing, processes):
+    editing.edit_buttons["Remove"].click()
+    assert window.dirty
+    window.revert_button.click()
+    assert len(editing.loop().events) == 3 and not window.dirty
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert not editing.editor.isEnabled()
+    assert not editing.edit_buttons["Remove"].isEnabled()
+
+
+def test_bad_number_blocks_saving(window, editing):
+    editing.loop().set(1, "laps", 501)
+    window.refresh()
+    assert "race 2: laps must be 1-500" in window.changes.text()
+    assert not window.save_button.isEnabled()

@@ -59,12 +59,24 @@ def test_venues_follow_the_game_order(install):
     assert found == ["Crash Canyon"] * 3 + ["track01", "track20"]
 
 
-def test_weather_names(install):
-    folder = install / "data/property/weather"
-    folder.mkdir()
-    (folder / "a.weat").write_bytes(packed(localised("WEATHER_NAME_1_2", "Bright Day")))
-    (folder / "b.weat").write_bytes(b"damaged")
-    assert tracks.weather_names(install) == {"a": "Bright Day"}
+def test_ai_sets(install):
+    folder = install / "data/property/career/ai_sets"
+    folder.mkdir(parents=True)
+    (folder / "a.aist").write_bytes(packed(localised("VEHICLE_AI_SET_NAME_1_2", "Muscle Cars")))
+    (folder / "b.aist").write_bytes(b"damaged")
+    path = "data/property/career/ai_sets"
+    assert tracks.ai_sets(install) == {f"{path}/a.aist": "Muscle Cars", f"{path}/b.aist": "b"}
+
+
+def test_allowed_weathers(install):
+    folder = install / "data/property"
+    (folder / "weather").mkdir()
+    paths = tuple(f"data/property/weather/{name}.weat" for name in ("a_1", "b_2"))
+    body = b"".join(b"taew" + struct.pack("<I", len(path)) + path.encode() for path in paths)
+    (folder / "weather/x.weli").write_bytes(packed(body))
+    event = localised("EVENT_TITLE_1_12", "Mud Oval") + b"data/property/weather/x.weli"
+    (folder / "event/track10/track10_1.evse").write_bytes(packed(event))
+    assert [track.weathers for track in tracks.read_tracks(install)[0]] == [paths, (), ()]
 
 
 def test_empty_folder_gives_no_names(tmp_path):

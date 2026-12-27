@@ -22,7 +22,7 @@ from wf2_servergui.core.files import SaveRefused
 from wf2_servergui.core.process import find_server
 from wf2_servergui.core.server_config import FILE_NAME, ServerConfig
 from wf2_servergui.core.settings import load_settings, save_settings
-from wf2_servergui.core.tracks import read_tracks, weather_names
+from wf2_servergui.core.tracks import ai_sets, read_tracks
 
 from .events_tab import EventsTab
 from .log_tab import LogTab
@@ -106,6 +106,7 @@ class MainWindow(QMainWindow):
         self.server.changed.connect(self.refresh)
         self.events.changed.connect(self.refresh)
         self.events.command.connect(self.send_command)
+        self.events.message.connect(lambda text: self.statusBar().showMessage(text, 8000))
         self.settings.changed.connect(self.refresh)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
@@ -118,7 +119,7 @@ class MainWindow(QMainWindow):
         self.save_dir = settings.find_save_dir()
         if self.server_dir:
             self.events.set_game_data(
-                self.server_dir, read_tracks(self.server_dir)[0], weather_names(self.server_dir)
+                self.server_dir, read_tracks(self.server_dir)[0], ai_sets(self.server_dir)
             )
         else:
             self.events.set_game_data(None, [], {})
@@ -127,6 +128,7 @@ class MainWindow(QMainWindow):
         self.mode.setCurrentIndex(1 if settings.mode == "online" else 0)
         self.mode.blockSignals(False)
         self.config = None
+        self.events.loops = {}
         self.config_error = ""
         if self.save_dir is None:
             self.config_error = (
@@ -181,7 +183,11 @@ class MainWindow(QMainWindow):
     @property
     def dirty(self) -> bool:
         config_changed = self.config is not None and self.config.changed
-        return config_changed or self.settings.edited() != self.settings.settings
+        return (
+            config_changed
+            or bool(self.events.changed_loops())
+            or self.settings.edited() != self.settings.settings
+        )
 
     def refresh(self) -> None:
         color = "#2e9e4f" if self.running else "#888888"
@@ -203,6 +209,7 @@ class MainWindow(QMainWindow):
         problems = self.settings.problems()
         if self.config is not None and self.config.changed:
             problems += self.config.problems()
+        problems += self.events.problems()
         text = "Unsaved changes" if dirty else "No unsaved changes"
         if dirty and problems:
             text = "Cannot save. " + "; ".join(problems)
@@ -227,6 +234,8 @@ class MainWindow(QMainWindow):
         try:
             if self.config is not None and self.config.changed:
                 self.config.save(self.is_running)
+            for loop in self.events.changed_loops():
+                loop.save(self.is_running)
             if self.settings.edited() != self.settings.settings:
                 save_settings(self.settings.edited())
         except (SaveRefused, OSError) as error:

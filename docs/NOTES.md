@@ -1,6 +1,6 @@
 # Notes
 
-This document says how the GUI is meant to work. Milestones 1 to 3 are done.
+This document says how the GUI is meant to work. Milestones 1 to 3 and 5 are done.
 [FORMATS.md](FORMATS.md) has the facts about the server that these choices rest on.
 
 ## Settings
@@ -48,6 +48,11 @@ On Windows, compare the full path of each process. If only the file name is know
 - The Events tab lists event loops, cups and single races (venues with their layouts) on the left and the
   selected entry on the right. The event loop in use is chosen there.
   While the server runs, *Play now* sends `level` and *Jump to this race* sends `eventloop select`. Venues follow the game's own order.
+- Weather is not shown or offered: the tested server build ignores it (FORMATS.md, *Event*). A race that is
+  added or gets another track still names a weather that the track allows.
+- The race type of an added track is a guess from the layout's name (*Derby*, *Suicide*, *Waypoint*).
+- Bot cars whose file the server does not have are pointed out, and can all be set to the default.
+- Adding, removing or moving races drops the `ecnf` tag, which holds the number of races.
 - Names come from the server's own files, so the game is not needed.
 - Fallback order: name, then track id. An unreadable file must never raise into the UI or block saving.
 - Always save the track id, never the display name.

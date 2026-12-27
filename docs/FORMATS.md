@@ -99,6 +99,15 @@ reset delay 0-20 s.
       "bot count": 8
     }
 
+- The weather in the file is ignored (U, build 385103). The same loop got different weathers on different
+  starts, always from the track's own list, and kept them until the server stopped. Adding
+  `weather intent path` or leaving out the tags did not change that. No weather intent files were found.
+- The `ecnf` tag is only on the first event, and its last number was the number of events (U). Loops with
+  a wrong number, the right number and no tag all loaded. `eventloop save` writes a loop without any tags.
+- `eventloop save` also writes `weather intent path`, `collecting order`, `team split (%)` and
+  `car restriction` for every event (U).
+- Each layout's `.evse` file names a `weather/*.weli` list, which holds the weathers it allows (U).
+- `ai_sets/*.aist` have a display name under `VEHICLE_AI_SET_NAME` (U).
 - Weather is per track. The number in `track01_2.weat` is the weather variant, not the layout (R).
 - AI sets (T): `career/ai-class-all.aist` and the class variants `-a` to `-d` (b and c inferred), or a full
   `data/property/career/ai_sets/...aist` path. The short form `career/ai_sets/...` is rejected.
@@ -216,8 +225,6 @@ Tested on a LAN server without players (U, build 385103, 2026-12-27):
 - An unknown track id or an index outside the loop changes nothing, and the log says nothing.
 - `eventloop select N` changes nothing after `eventloop disable`.
 - These commands did not change the event loop file.
-- Event 5 of the tested `default_loop.becl` names the weather `sandpit_cloudy_2_b`, but the server loaded
-  `sandpit_sunnyday_1`. The reason is not known.
 
 The exe has the text "Level change currently not allowed!". When that happens has not been seen.
 

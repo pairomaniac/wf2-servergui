@@ -88,30 +88,30 @@ def section(parent: dict, key: str, required: bool = True) -> dict:
     raise ValueError(f"{key}: not a list holding one object")
 
 
-def split_flags(text: str) -> tuple[list[str], str]:
+def split_flags(text: str, flags: tuple[str, ...] = FLAGS) -> tuple[list[str], str]:
     """Return (known flags, unknown rest). Also reads flags separated by spaces."""
     known = []
-    for flag in FLAGS:
+    for flag in flags:
         text, count = re.subn(rf"(?<![^\s|]){re.escape(flag)}(?![^\s|])", "|", text)
         if count:
             known.append(flag)
     return known, " ".join(re.split(r"[\s|]+", text)).strip()
 
 
-def set_flag(text: str, flag: str, on: bool) -> str:
+def set_flag(text: str, flag: str, on: bool, flags: tuple[str, ...] = FLAGS) -> str:
     """Add or remove one flag and leave the rest of the text alone.
 
     The server drops every flag when several are separated by spaces, so that is corrected.
     """
-    known, rest = split_flags(text)
+    known, rest = split_flags(text, flags)
     if on == (flag in known):
         return text
-    if spaces_between_flags(text):
+    if spaces_between_flags(text, flags):
         text = " | ".join([*known, rest] if rest else known)
     if on:
         return f"{text} | {flag}" if text.strip() else flag
     return re.sub(rf"[\s|]*(?<![^\s|]){re.escape(flag)}(?![^\s|])", "", text).lstrip(" |")
 
 
-def spaces_between_flags(text: str) -> bool:
-    return "|" not in text and len(split_flags(text)[0]) > 1
+def spaces_between_flags(text: str, flags: tuple[str, ...] = FLAGS) -> bool:
+    return "|" not in text and len(split_flags(text, flags)[0]) > 1
