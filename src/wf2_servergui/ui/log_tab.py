@@ -33,24 +33,28 @@ class LogTab(QWidget):
         self.text.setMaximumBlockCount(5000)
         self.text.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.line = QLineEdit()
-        self.line.setPlaceholderText("Console command, for example help")
-        self.line.returnPressed.connect(self.send)
+        self.line.setPlaceholderText("Console command, for example help, or a chat message")
+        self.line.returnPressed.connect(lambda: self.send())
         self.button = QPushButton("Send")
-        self.button.clicked.connect(self.send)
+        self.button.clicked.connect(lambda: self.send())
+        self.chat_button = QPushButton("Send as chat")
+        self.chat_button.setToolTip("Players see it in the game's chat")
+        self.chat_button.clicked.connect(lambda: self.send("message "))
         top = QHBoxLayout()
         top.addWidget(self.note, 1)
         top.addWidget(self.follow)
         bottom = QHBoxLayout()
         bottom.addWidget(self.line)
         bottom.addWidget(self.button)
+        bottom.addWidget(self.chat_button)
         layout = QVBoxLayout(self)
         layout.addLayout(top)
         layout.addWidget(self.text)
         layout.addLayout(bottom)
 
-    def send(self) -> None:
+    def send(self, prefix: str = "") -> None:
         if self.button.isEnabled() and self.line.text().strip():
-            self.command.emit(self.line.text())
+            self.command.emit(prefix + self.line.text())
             self.line.clear()
 
     def show_answer(self, command: str, answer: str) -> None:
@@ -64,6 +68,7 @@ class LogTab(QWidget):
     def set_can_send(self, can_send: bool) -> None:
         self.line.setEnabled(can_send)
         self.button.setEnabled(can_send)
+        self.chat_button.setEnabled(can_send)
 
     def set_file(self, path: Path | None) -> None:
         if path is None:

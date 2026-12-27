@@ -69,7 +69,8 @@ An **Online** server is in the game's server list. A **Local** one is not,
 but it can still be played over the internet.
 
 For players from outside your network, forward the game port (UDP, 30100
-by default) on your router.
+by default) on your router. If you use a tunnel such as playit.gg instead,
+enter its address as **Public address**.
 
 <p align="center">
   <img src="assets/readme/server.png" alt="The Server tab with name, password, port, lobby timers, flags and ban policy" width="80%" />
@@ -89,8 +90,11 @@ races.
 
 An event loop is the list of races the server goes through, over and over.
 For each race you set the track, race type, laps, time limit, number of
-cars and bots, bot cars, damage and car reset delay, and can rule out car
-resets, upgrades and tuning. **Use this event loop** picks the one to run.
+cars and bots, bot cars, damage and car reset delay. You can rule out car
+resets, upgrades, tuning and whole car classes, and allow only the on-board
+view. Bots can drive a mix of cars or all the same one. **Apply to all races**
+copies a setting to the rest of the loop. **Use this event loop** picks the
+one to run.
 
 To add a race, find the layout under **Single races** and press **Add to**.
 It takes its rules from the last race in the loop. **New** makes an
@@ -131,12 +135,14 @@ others.
 
 While the server runs you can:
 
-- **Play now** - switch to any track, shown with its map. The race type
-  changes if the track does not allow the current one.
+- **Play now** - switch to any track, shown with its map, and pick its
+  weather. The race type changes if the track does not allow the current one.
+- **Current race** - change the weather, damage, laps, cars and bots of the
+  race the server is on.
 - **Jump to this race** - go to a race in the event loop.
 - **Start this cup** and **End cup**. The event loop carries on after a cup.
-- Read the log and send any console command. The server's answers show up in
-  the log.
+- Read the log, chat with the players and send any console command. The
+  server's answers show up in the log.
 
 The server's console window stays hidden. If you start the server from Steam
 instead, the window is there and the answers show up only in it.
@@ -156,8 +162,8 @@ that before sending them to anyone.
 
 ## Known issues
 
-- **Weather cannot be chosen.** The server ignores the weather in an event
-  loop and picks one that the track allows.
+- **An event loop cannot set the weather.** The server ignores it there and
+  picks one that the track allows. While it runs, you can choose it.
 - **Not tried with a full lobby yet.**
 
 ## Reporting a bug

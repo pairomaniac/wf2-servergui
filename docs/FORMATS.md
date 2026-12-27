@@ -76,7 +76,7 @@ From the guide (G):
 - The server did not write this file at start in the runs where it had to make `default_loop.becl` (U).
 - Ban sections seen in a live file (U): `auto ban report limits`, `server ban durations`,
   `admin ban durations`, `default ban durations`. `net server config` also has `public address`: the
-  host:port players use through a tunnel, going by the help of the `public_address` command.
+  host:port players use through a tunnel (G). A local server also took one without a port, without an error (U).
 - `log file name` is a filename only, written to the save directory. Empty disables logging.
 - `event loop name` has no extension or path. A cup's `event loop` does include `.becl`.
 
@@ -146,7 +146,7 @@ A race as the server saves it with `eventloop save` (U, build 385103):
   `data/property/career/ai_sets/...aist` path. The short form `career/ai_sets/...` is rejected.
   U, build 385103: the classes are now `runtime/career/ai-class-all.aist` and `-a` to `-d`. The old names give
   "Invalid AI set path" in the log. For those and for an empty path the server uses
-  `runtime/career/ai-class-all.aist`. `data/property/career/ai_sets/singles/<car>.aist` work too.
+  `runtime/career/ai-class-all.aist`. `data/property/career/ai_sets/singles/<car>.aist` work too, and all bots drive that car.
 - 24 cars including bots is a hard cap (T). With 12 bots and room for 4 cars, 4 bots joined (U).
 - The bots drove cars of the chosen set (U: muscle, class A). `quickchallenge/qc_demolition_derby.aist` and
   `quickchallenge/qc_folk_racing.aist`, which the shipped cups use, are accepted though the folder does not exist.
@@ -155,6 +155,10 @@ A race as the server saves it with `eventloop save` (U, build 385103):
 - Rule flags that the server kept (U, build 385103): `disable car resets`, `disable tuning`, `disable upgrades`,
   `disable wrong way limiter`, `disable class a` to `d`, `disable special vehicles`, `disable off-board camera`.
   It dropped `disable off board camera` and `disable mechanical particle effects`.
+  No other lowercase phrase in the exe is kept as a race flag, and none beside the seven known ones as a server flag (U).
+- Bots followed the class flags. With all four classes ruled out they drove any car. `disable special vehicles` made
+  no difference to them. `disable off-board camera` forces the on-board view (G), not tried with a player (U).
+- `car restriction` on a race outside a cup made no difference to the bots, nor did `number of teams` (U).
 - Turning resets off is the flag, not a delay of 0 (R).
 
 ## Cup (`.ccnl`)
@@ -172,6 +176,8 @@ A race as the server saves it with `eventloop save` (U, build 385103):
   were 1000 equal ones. It may be a limit on the packed size; that is a guess.
 - `race settings`: `point distribution`, `flags`, `start order`, `points for best lap time`,
   `points for highest score`, `last race multiplier`. One object in a list.
+- The last number of `point distribution` also counts for all positions after it: `3;2;1` is `3;2;1;1;1`. At most
+  128 characters (G).
 - Start orders: `random`, `points`, `points reversed`, `last race`, `last race reversed`.
 - `event loop`: shipped cups use `data/property/settings/cup/<name>.becl`. Custom ones are relative to the
   save directory (`my.becl`, `sub/my.becl`). A `save/` prefix is rejected (T).
@@ -225,7 +231,8 @@ Never write into `data/`. Extra files there cause checksum mismatches and client
 
 `--server` (online, listed), `--local-server` (not listed, checks no join addresses) and
 `--save-dir=<absolute path>`, which must already exist (G). Also in the exe, untested (R): `--disable-online-server`,
-`--disable-eventloop`, `--server-address`, `--use-title-entity`.
+`--disable-eventloop`, `--server-address`, `--use-title-entity`, `--auto-connect`, `--join-tickets`,
+`--no-rate-limit`, `--no-logos`, `--show-logos`, `--initial-client-data=`.
 
 G calls `--local-server` LAN only. The author has played on one over the internet (U): the server only stays
 out of the server list.
@@ -280,7 +287,8 @@ a command was tried. What was seen of a command is said where its effect is desc
 | Current event | `event`, `rules`, `level` or `track`, `levels` or `tracks`, `weather`, `weathers`, `laps`, `grid_size`, `team_split`, `collectingOrder`, `damage` |
 | Bots | `add_bot` or `bot`, `bot_count` or `bots` |
 | Players | `players` or `plrs`, `users` or `clients`, `kick` (player id), `ban`, `censor`, `silence` (user id, duration), `pardon` or `unban`, `banlist`, `roles`, `role` |
-| Mods | `mod_enable`, `mod_disable` |
+| Mods | `mods`, `mod_enable`, `mod_disable` |
+| Other | `telemetry_player` (whose data goes into the main telemetry packet) |
 | `eventloop` | `enable`, `disable`, `load`, `reload`, `create`, `save`, `list`, `inspect`, `next`, `select`, `replace`, `insert`, `remove` |
 | `cup` | `start`, `abandon`, `reload` |
 
@@ -295,6 +303,10 @@ Tested on a local server without players (U, build 385103, 2026-12-27):
 - `eventloop next` after `level` went on from the loop's own position.
 - An unknown track id or an index outside the loop changes nothing, and the log says nothing.
 - `eventloop select N` changes nothing after `eventloop disable`.
+- `weather <id>` changes the weather at once, also when it is sent right after `level`. It lasts until the next
+  track is loaded. The id is the name of a `.weat` file from the layout's list, without the extension.
+- `laps`, `bots`, `grid_size` and `damage` with a value change the current race. `event`, `rules` and `bots` print it.
+- `message TEXT` reached the server's chat, also with quotes and ä.
 - These commands did not change the event loop file.
 
 The exe has the text "Level change currently not allowed!". When that happens has not been seen.

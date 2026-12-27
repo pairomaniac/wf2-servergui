@@ -5,6 +5,7 @@ from pathlib import Path
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QComboBox,
     QHBoxLayout,
     QHeaderView,
     QInputDialog,
@@ -37,7 +38,7 @@ from wf2_servergui.core.events import (
 from wf2_servergui.core.files import ListFile
 from wf2_servergui.core.server_config import ServerConfig
 from wf2_servergui.core.track_map import read_map
-from wf2_servergui.core.tracks import DERBIES, Track
+from wf2_servergui.core.tracks import DERBIES, Track, weathers
 
 from .cup_editor import CupEditor
 from .event_editor import MODES, EventEditor
@@ -52,7 +53,7 @@ class EventsTab(QWidget):
     """Event loops, cups and all tracks on the left, the selected one on the right."""
 
     changed = Signal()
-    command = Signal(str)  # for the server's console
+    command = Signal(str)  # for the server's console, one on each line
     message = Signal(str)  # for the status bar
 
     def __init__(self) -> None:
@@ -86,6 +87,8 @@ class EventsTab(QWidget):
         self.use_button.clicked.connect(self.use_loop)
         self.play_button = QPushButton("Play now")
         self.play_button.clicked.connect(self.play_track)
+        self.weather = QComboBox()
+        self.weather.setToolTip("Weather for Play now. It lasts until the next track.")
         self.jump_button = QPushButton("Jump to this race")
         self.jump_button.clicked.connect(self.jump)
         self.add_button = QPushButton()
@@ -168,6 +171,7 @@ class EventsTab(QWidget):
         top = QHBoxLayout()
         top.addWidget(self.title, 1)
         for button in (
+            self.weather,
             self.play_button,
             self.add_button,
             self.jump_button,
@@ -430,6 +434,14 @@ class EventsTab(QWidget):
         text = "\n\n".join(filter(None, (track.country, track.description, f"Id: {track.id}")))
         self.show_text(f"{track.venue}: {track.layout}", text)
         self.map.show_map(read_map(self.server_dir, track) if self.server_dir else None)
+        self.weather.clear()
+        self.weather.addItem("Any weather", "")
+        for weather, name in self.weathers(track.id).items():
+            self.weather.addItem(name, weather)
+
+    def weathers(self, track_id: str) -> dict[str, str]:
+        track = next((track for track in self.tracks if track.id == track_id), None)
+        return weathers(self.server_dir, track) if track and self.server_dir else {}
 
     def show_text(self, title: str, text: str) -> None:
         self.title.setText(title)
@@ -665,7 +677,9 @@ class EventsTab(QWidget):
         self.cups = None
 
     def play_track(self) -> None:
-        self.command.emit(f"level {self.shown_track.id}")
+        weather = self.weather.currentData()
+        command = f"level {self.shown_track.id}"
+        self.command.emit(f"{command}\nweather {weather}" if weather else command)
 
     def jump(self) -> None:
         self.command.emit(f"eventloop select {self.table.currentRow()}")  # counted from 0
@@ -682,6 +696,7 @@ class EventsTab(QWidget):
         loop = self.loop()
         self.play_button.setVisible(self.shown_track is not None)
         self.play_button.setEnabled(self.can_send)
+        self.weather.setVisible(self.shown_track is not None and self.can_send)
         self.play_button.setToolTip(
             "Changes the track. Laps and other rules stay as they are, and so does the race type "
             "if the track allows it."

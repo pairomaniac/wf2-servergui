@@ -6,6 +6,8 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
+    QMenu,
+    QPushButton,
     QSpinBox,
 )
 
@@ -36,6 +38,19 @@ FLAG_LABELS = {
     "disable wrong way limiter": "No wrong-way limiter",
     "disable upgrades": "No upgrades",
     "disable tuning": "No tuning",
+    "disable off-board camera": "On-board view only",
+    "disable class a": "No class A",
+    "disable class b": "No class B",
+    "disable class c": "No class C",
+    "disable class d": "No class D",
+}
+FLAG_ROWS = 5
+# Fields that can be copied to all races. The track and its race type are left out.
+COPIED = {
+    "ai_set": "Bot cars",
+    "damage": "Damage",
+    **{field: label for field, (label, _) in NUMBERS.items()},
+    "flags": "Restrictions",
 }
 
 
@@ -76,15 +91,32 @@ class EventEditor(QGroupBox):
         self.flags = {}
         for flag, label in FLAG_LABELS.items():
             check = QCheckBox(label)
-            check.setToolTip(f"Writes the flag: {flag}")
+            tip = f"Writes the flag: {flag}"
+            if "class" in flag:
+                tip += "\nWith all four classes ruled out, bots drive any car."
+            check.setToolTip(tip)
             check.toggled.connect(lambda on, flag=flag: self.write_flag(flag, on))
             self.flags[flag] = check
+
+        self.apply_button = QPushButton("Apply to all races")
+        menu = QMenu(self)
+        for label, copied in (
+            *((label, (field,)) for field, label in COPIED.items()),
+            ("All of these", tuple(COPIED)),
+        ):
+            if len(copied) > 1:
+                menu.addSeparator()
+            menu.addAction(label).triggered.connect(
+                lambda _=False, copied=copied: self.apply_to_all(copied)
+            )
+        self.apply_button.setMenu(menu)
 
         left, right = QFormLayout(), QFormLayout()
         left.addRow("Track", self.track)
         left.addRow("Race type", self.combos["mode"])
         left.addRow("Bot cars", self.combos["ai_set"])
         left.addRow("Damage", self.combos["damage"])
+        left.addRow("", self.apply_button)
         for field, (label, _) in NUMBERS.items():
             right.addRow(label, self.numbers[field])
         columns = QHBoxLayout()
@@ -92,8 +124,8 @@ class EventEditor(QGroupBox):
         columns.addLayout(right, 2)
         checks = QGridLayout()
         for position, check in enumerate(self.flags.values()):
-            checks.addWidget(check, position, 0)
-        checks.setRowStretch(len(self.flags), 1)
+            checks.addWidget(check, position % FLAG_ROWS, position // FLAG_ROWS)
+        checks.setRowStretch(FLAG_ROWS, 1)
         columns.addLayout(checks, 1)
         self.setLayout(columns)
 
@@ -132,6 +164,11 @@ class EventEditor(QGroupBox):
 
     def write_flag(self, flag: str, on: bool) -> None:
         self.write("flags", set_flag(self.loop.get(self.index, "flags"), flag, on, FLAGS))
+
+    def apply_to_all(self, copied: tuple[str, ...]) -> None:
+        for field in copied:
+            self.loop.apply_to_all(self.index, field)
+        self.changed.emit()
 
     def write_track(self) -> None:
         track = self.tracks.get(self.track.currentData())

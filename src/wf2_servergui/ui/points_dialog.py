@@ -8,9 +8,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from wf2_servergui.core.cups import POSITIONS
+
 from .event_editor import set_number
 
-POSITIONS = 24
 COLUMNS = 3
 MAX_POINTS = 999
 

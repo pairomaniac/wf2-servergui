@@ -58,6 +58,8 @@ class SecondsBox(QDoubleSpinBox):
     def textFromValue(self, value: float) -> str:
         return self.locale().toString(value, "g", 9)
 
+OPTIONAL = ("public address",)  # can be added to a file from before the server had it
+
 
 class ServerTab(QWidget):
     changed = Signal()
@@ -92,12 +94,15 @@ class ServerTab(QWidget):
         password_row.addWidget(self.password)
         password_row.addWidget(show)
         self.port = self.number("net", "game port", 1, 65535)
+        self.address = self.line("net", "public address")
+        self.address.setPlaceholderText("Only behind a tunnel, like name.at.ply.gg:12345")
         self.log_file = self.line("net", "log file name")
         self.log_file.setPlaceholderText("Empty = no log file")
         form.addRow("Name", self.name)
         form.addRow("Description", self.description)
         form.addRow("Password", password_row)
         form.addRow("Game port (UDP)", self.port)
+        form.addRow("Public address", self.address)
         form.addRow("Log file name", self.log_file)
 
         rotation = QGroupBox("Lobby")
@@ -235,7 +240,8 @@ class ServerTab(QWidget):
         """Locked fields can still be read and copied. A key missing from the file is disabled."""
         self.locked = locked
         for widget, section, key, kind, _ in self.fields:
-            present = type(self.values(section).get(key)) is kind
+            values = self.values(section)
+            present = type(values.get(key)) is kind or (key in OPTIONAL and key not in values)
             widget.setToolTip("" if present else "Missing from the file, or not the expected type")
             widget.setEnabled(present)
             widget.setReadOnly(locked)

@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from .files import ListFile, backup_path
+from .server_config import set_flag, split_flags
 from .tracks import ALL_CARS, BUILT_IN_AI_SETS, Track, unpack
 
 BINARY = b"\x07\0\0\0"  # first bytes of a shipped property file
@@ -80,6 +81,18 @@ class EventLoop(ListFile):
         index = self.append()
         self.set_track(index, track, None)
         return index
+
+    def apply_to_all(self, index: int, field: str) -> None:
+        """Give all races this one's value. Flags that are not known stay as they are."""
+        value = self.get(index, field)
+        for other in range(len(self.items)):
+            if field != "flags":
+                self.set(other, field, value)
+                continue
+            known, text = split_flags(value, FLAGS)[0], self.get(other, "flags")
+            for flag in FLAGS:
+                text = set_flag(text, flag, flag in known, FLAGS)
+            self.set(other, "flags", text)
 
     def outside_limits(self) -> list[str]:
         too_many = [f"at most {MAX_EVENTS} races"] if len(self.items) > MAX_EVENTS else []

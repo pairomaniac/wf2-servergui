@@ -7,13 +7,14 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
-from wf2_servergui.core import control, platform, steam
+from wf2_servergui.core import control, live, platform, steam
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import TrackMap
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, Track
 from wf2_servergui.ui import events_tab, theme
 from wf2_servergui.ui.main_window import MainWindow
 from wf2_servergui.ui.points_dialog import PointsDialog
+from wf2_servergui.ui.race_dialog import RaceDialog
 
 FIXTURE = Path(__file__).parent / "fixtures/server_config.scnf"
 SERVER = r"S:\common\Wreckfest 2 Dedicated Server\Wreckfest2.exe"
@@ -787,6 +788,15 @@ def test_points_by_position(window, cups, save_dir, monkeypatch):
     answers.append(lambda dialog: dialog.defaults.click())
     editor.points_button.click()
     assert editor.points.text().startswith("30, 27")
+    cups.cups.set(0, "points", "3;2;1")  # the last number goes on
+    editor.show_points()
+    assert editor.points.text() == "3, 2, 1, 1, 1 … (24 positions)"
+    answers.append(lambda dialog: None)
+    editor.points_button.click()
+    assert cups.cups.get(0, "points") == "3;2;1"
+    answers.append(lambda dialog: dialog.show_points([3, 2, 1]))
+    editor.points_button.click()
+    assert cups.cups.get(0, "points") == "3;2;1" + ";0" * 21
     cups.cups.set(0, "points", "3,2,1")
     window.refresh()
     assert "points must be" in window.changes.text()
@@ -1206,3 +1216,90 @@ def test_track_map(window, save_dir, monkeypatch):
     tab.tree.setCurrentItem(layouts.child(0))
     tab.tree.setCurrentItem(group(window, 0)[0])
     assert tab.map.isHidden()
+
+
+def test_apply_to_all_races(editing):
+    loop = editing.loop()
+    loop.set(2, "flags", "disable car resets | new flag")
+    editing.table.selectRow(1)
+    editing.editor.numbers["laps"].setValue(9)
+    editing.editor.flags["disable off-board camera"].setChecked(True)
+    actions = {action.text(): action for action in editing.editor.apply_button.menu().actions()}
+    tracks = [loop.get(index, "track") for index in range(3)]
+    actions["Laps"].trigger()
+    assert [loop.get(index, "laps") for index in range(3)] == [9, 9, 9]
+    assert loop.get(0, "flags") != "disable off-board camera"
+    actions["All of these"].trigger()
+    assert loop.get(0, "flags") == "disable off-board camera"
+    assert loop.get(2, "flags") == "new flag | disable off-board camera"
+    assert [loop.get(index, "track") for index in range(3)] == tracks
+
+
+def test_public_address(window, save_dir):
+    window.server.address.setText("name.example.com")
+    window.server.address.textEdited.emit("name.example.com")
+    assert "host:port" in window.changes.text()
+    assert not window.save_button.isEnabled()
+    window.server.address.setText("name.example.com:12345")
+    window.server.address.textEdited.emit("name.example.com:12345")
+    window.save_button.click()
+    assert stored(save_dir)["net server config"][0]["public address"] == "name.example.com:12345"
+
+
+def test_public_address_can_be_added(window, save_dir):
+    data = stored(save_dir)
+    del data["net server config"][0]["public address"]
+    (save_dir / FIXTURE.name).write_text(json.dumps(data), "utf-8")
+    window.reload()
+    assert window.server.address.isEnabled()
+    assert not window.dirty
+
+
+def test_play_now_with_weather(window, processes, save_dir, monkeypatch):
+    commands = []
+    monkeypatch.setattr(control, "send", lambda folder, text: commands.append(text))
+    monkeypatch.setattr(events_tab, "weathers", lambda folder, track: {"dry": "Bright Day"})
+    events = window.events
+    track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
+    events.set_game_data(save_dir, [track], {}, {})
+    events.load(window.config, save_dir)
+    (venue,) = group(window, 2)
+    events.tree.setCurrentItem(venue.child(0))
+    assert events.weather.isHidden()
+    processes.append((5, [SERVER]))
+    window.poll()
+    events.weather.setCurrentIndex(1)
+    events.play_button.click()
+    wait_until(lambda: commands == ["level track10_1", "weather dry"])
+
+
+def test_current_race(window, processes, monkeypatch):
+    commands, dialogs = [], []
+
+    def choose(dialog):
+        dialogs.append(dialog)
+        dialog.numbers["laps"].setValue(7)
+        return True
+
+    monkeypatch.setattr(control, "send", lambda folder, text: commands.append(text))
+    monkeypatch.setattr(RaceDialog, "exec", choose)
+    race = live.Race("track10_1", "dry", "", 3, 24, 6)
+    monkeypatch.setattr(live, "read_race", lambda folder: race)
+    assert window.race_button.isHidden()
+    processes.append((5, [SERVER]))
+    window.poll()
+    window.race_button.click()
+    wait_until(lambda: commands == ["laps 7"])
+    assert dialogs[0].race() == live.Race("track10_1", "dry", "", 7, 24, 6)
+    assert window.race_button.isEnabled()
+
+
+def test_chat(window, processes, monkeypatch):
+    commands = []
+    monkeypatch.setattr(control, "send", lambda folder, text: commands.append(text))
+    assert not window.log.chat_button.isEnabled()
+    processes.append((5, [SERVER]))
+    window.poll()
+    window.log.line.setText("hello there")
+    window.log.chat_button.click()
+    wait_until(lambda: commands == ["message hello there"])

@@ -68,6 +68,10 @@ class ServerConfig(JsonFile):
         if re.search(r"[\\/]", loop) or loop.lower().endswith(".becl"):
             found.append("event loop name: must have no folder or extension")
         text(self.game, "flags")
+        address = text(self.net, "public address")
+        port = re.fullmatch(r"\S+:(\d{1,5})", address)
+        if address and not (port and 1 <= int(port[1]) <= 65535):
+            outside.append("public address: must be host:port, like name.example.com:12345")
         number(self.net, "game port", 1, 65535)
         number(self.game, "countdown time", *COUNTDOWN)
         number(self.game, "voting time", *VOTING)

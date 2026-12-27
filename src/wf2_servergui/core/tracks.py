@@ -16,6 +16,7 @@ BUILT_IN_AI_SETS = {ALL_CARS: "All cars"} | {
 DERBIES = ("deathmatch", "demolitionderby", "lastmanstanding")
 # By the number at offset 8 of a layout's file. The server gives a race of another type the first.
 MODES = {1: ("bangerrace", "gauntlet"), 2: DERBIES}
+WEATHERS = "data/property/weather"
 MODE = re.compile(rb"data/property/gamemode/(\w+)\.gmde")
 
 
@@ -152,6 +153,28 @@ def ai_sets(install: Path) -> dict[str, str]:
     for file in sorted((install / AI_SETS).glob("*.aist")):
         path = f"{AI_SETS}/{file.name}"
         names[path] = _texts(file, ("VEHICLE_AI_SET_NAME",), [])[0] or file.stem
+    singles = {  # one car each
+        f"{AI_SETS}/singles/{file.name}": _texts(file, ("VEHICLE_AI_SET_NAME",), [])[0] or file.stem
+        for file in (install / AI_SETS / "singles").glob("*.aist")
+    }
+    return names | dict(sorted(singles.items(), key=lambda item: item[1].lower()))
+
+
+def weathers(install: Path, track: Track) -> dict[str, str]:
+    """Names by the id that the console command `weather` takes. Empty if they cannot be read."""
+    try:
+        event = unpack(install / "data/property/event" / track.venue_id / f"{track.id}.evse")
+        found = re.search(rb"data/property/weather/(\w+)\.weli", event)
+        if not found:
+            return {}
+        listed = unpack(install / WEATHERS / f"{found[1].decode()}.weli")
+    except (OSError, ValueError):
+        return {}
+    names = {}
+    for match in re.finditer(rb"data/property/weather/(\w+)\.weat", listed):
+        file = install / WEATHERS / f"{match[1].decode()}.weat"
+        if file.is_file():  # some lists name weathers of the track editor
+            names[file.stem] = _texts(file, ("WEATHER_NAME",), [])[0] or file.stem
     return names
 
 

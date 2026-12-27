@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from wf2_servergui.core import control
+from wf2_servergui.core import control, live
 from wf2_servergui.core.events import shipped_ai_sets
 from wf2_servergui.core.files import JsonFile, SaveRefused
 from wf2_servergui.core.logfile import summary
@@ -32,6 +32,7 @@ from wf2_servergui.core.tracks import ai_sets, car_names, names_missing, read_tr
 
 from .events_tab import EventsTab
 from .log_tab import LogTab
+from .race_dialog import RaceDialog
 from .roles_tab import RolesTab
 from .server_tab import ServerTab
 from .settings_tab import SettingsTab
@@ -46,6 +47,7 @@ LOGO_HEIGHT = 40
 
 class MainWindow(QMainWindow):
     sent = Signal(str, str, object)  # command, error or empty, answer or None
+    race_read = Signal(object, str)  # the current race or None, error or empty
 
     def __init__(self) -> None:
         super().__init__()
@@ -58,6 +60,8 @@ class MainWindow(QMainWindow):
         self.stopping_since: float | None = None
         self.start_errors: list[str] = []
         self.sent.connect(self.command_sent)
+        self.reading_race = False
+        self.race_read.connect(self.change_race)
 
         ratio = self.devicePixelRatioF()
         picture = QPixmap(str(LOGO)).scaledToHeight(
@@ -75,6 +79,9 @@ class MainWindow(QMainWindow):
         self.start_button = QPushButton("Start server")
         self.start_button.setObjectName("primary")
         self.start_button.clicked.connect(self.start_server)
+        self.race_button = QPushButton("Current race…")
+        self.race_button.setToolTip("Change the weather, laps, bots or damage while it runs")
+        self.race_button.clicked.connect(self.read_race)
         self.stop_button = QPushButton("Stop server")
         self.stop_button.clicked.connect(self.stop_server)
         self.kill_button = QPushButton("Force stop…")
@@ -87,7 +94,13 @@ class MainWindow(QMainWindow):
         top.addWidget(logo)
         top.addSpacing(10)
         top.addWidget(self.state, 1)
-        for widget in (self.mode, self.start_button, self.stop_button, self.kill_button):
+        for widget in (
+            self.mode,
+            self.start_button,
+            self.race_button,
+            self.stop_button,
+            self.kill_button,
+        ):
             top.addWidget(widget)
         self.notice = QLabel()
         self.notice.setWordWrap(True)
@@ -336,6 +349,8 @@ class MainWindow(QMainWindow):
         can_send = self.running and self.server_dir is not None
         self.log.set_can_send(can_send)
         self.events.set_can_send(can_send and self.stopping_since is None)
+        self.race_button.setVisible(can_send)
+        self.race_button.setEnabled(self.stopping_since is None and not self.reading_race)
         name = self.config.net.get("log file name") if self.config else None
         valid = self.save_dir and name and isinstance(name, str)
         self.log.set_file(self.save_dir / name if valid else None)
@@ -414,18 +429,46 @@ class MainWindow(QMainWindow):
             self.poll()
 
     def send_command(self, command: str) -> None:
-        """Runs in the background: starting the helper can take a moment."""
+        """One command on each line. Runs in the background: starting the helper takes a moment."""
         server_dir = self.server_dir
 
         def work() -> None:
-            answer, error = None, ""
-            try:
-                answer = control.send(server_dir, command)
-            except control.ControlError as problem:
-                error = str(problem)
-            self.sent.emit(command, error, answer)
+            for line in command.split("\n"):
+                try:
+                    self.sent.emit(line, "", control.send(server_dir, line))
+                except control.ControlError as problem:
+                    self.sent.emit(line, str(problem), None)
+                    return
 
         threading.Thread(target=work, daemon=True).start()
+
+    def read_race(self) -> None:
+        server_dir = self.server_dir
+        self.reading_race = True
+        self.statusBar().showMessage("Reading the current race…")
+        self.refresh()
+
+        def work() -> None:
+            try:
+                self.race_read.emit(live.read_race(server_dir), "")
+            except control.ControlError as problem:
+                self.race_read.emit(None, str(problem))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def change_race(self, race: live.Race | None, error: str) -> None:
+        self.reading_race = False
+        self.statusBar().clearMessage()
+        self.refresh()
+        if race is None:
+            self.show_error("Current race", error)
+            return
+        names = {track.id: f"{track.venue}: {track.layout}" for track in self.events.tracks}
+        dialog = RaceDialog(
+            self, race, names.get(race.track, race.track), self.events.weathers(race.track)
+        )
+        if dialog.exec() and (commands := live.commands(race, dialog.race())):
+            self.send_command("\n".join(commands))
 
     def command_sent(self, command: str, error: str, answer: str | None) -> None:
         if error:

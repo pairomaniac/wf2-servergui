@@ -180,3 +180,30 @@ def test_names_missing():
     assert tracks.names_missing(good, {"a/fwd.aist": "fwd"}, cars)
     assert tracks.names_missing(good, sets, {"car01": "car01"})
     assert tracks.names_missing([], sets, cars)
+
+
+def test_single_car_sets(install):
+    folder = install / "data/property/career/ai_sets/singles"
+    folder.mkdir(parents=True)
+    for car, name in (("car01", "Slayer"), ("car02", "Blade")):
+        (folder / f"{car}.aist").write_bytes(packed(localised("VEHICLE_AI_SET_NAME_1_2", name)))
+    path = "data/property/career/ai_sets/singles"
+    assert list(tracks.ai_sets(install).items())[-2:] == [
+        (f"{path}/car02.aist", "Blade"), (f"{path}/car01.aist", "Slayer")
+    ]
+
+
+def test_weathers(install):
+    folder = install / "data/property/weather"
+    folder.mkdir()
+    event = install / "data/property/event/track10/track10_1.evse"
+    event.write_bytes(packed(b"..data/property/weather/track10.weli.."))
+    listed = b"".join(
+        b"data/property/weather/" + name + b".weat" for name in (b"dry", b"wet", b"editor_x")
+    )
+    (folder / "track10.weli").write_bytes(packed(listed))
+    (folder / "dry.weat").write_bytes(packed(localised("WEATHER_NAME_1_2", "Bright Day")))
+    (folder / "wet.weat").write_bytes(b"damaged")
+    first, second, _ = tracks.read_tracks(install)[0]
+    assert tracks.weathers(install, first) == {"dry": "Bright Day", "wet": "wet"}
+    assert tracks.weathers(install, second) == {}

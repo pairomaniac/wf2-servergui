@@ -12,6 +12,7 @@ START_ORDERS = ("random", "points", "points reversed", "last race", "last race r
 FLAGS = ("no points for bots",)
 POINTS = "30;27;25;20;19;18;17;16;15;14;13;12;11;10;9;8;7;6;5;4;3;2;1;0"
 POINTS_FORMAT = r"\d+(;\d+)*"
+POSITIONS = 24
 ALL, ONLY, EXCEPT = "all", "only", "except"
 BANNED = "reverse rule"
 
@@ -62,14 +63,12 @@ class CupFile(ListFile):
         self.items[index]["car restriction"] = result
 
     def points(self, index: int) -> list[int]:
-        """Points from the first position on. Empty if the text in the file is not valid."""
+        """Points for each position. Empty if the text in the file is not valid."""
         text = self.get(index, "points")
         return parse_points(text) if re.fullmatch(POINTS_FORMAT, text) else []
 
     def set_points(self, index: int, points: list[int]) -> None:
-        """Zeros at the end do not count as a change."""
-        old = self.points(index)
-        if not old or trimmed(points) != trimmed(old):
+        if points != self.points(index):
             self.set(index, "points", ";".join(map(str, points)))
 
     @property
@@ -91,7 +90,9 @@ class CupFile(ListFile):
 
 
 def parse_points(text: str) -> list[int]:
-    return [int(number) for number in text.split(";")]
+    """The last number also counts for the positions after it."""
+    points = [int(number) for number in text.split(";")]
+    return points + points[-1:] * (POSITIONS - len(points))
 
 
 def trimmed(points: list[int]) -> list[int]:

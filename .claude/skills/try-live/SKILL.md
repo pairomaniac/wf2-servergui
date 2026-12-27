@@ -23,8 +23,8 @@ Copy the pattern of `smoke.py` to the scratchpad. `Lab(port, config, files)` tak
 
 - Give each lab its own port, 30391 or higher. Never 30100: the user's own server uses it. `tools/check_server.py`
   uses 30390 and wants every server stopped.
-- Separate labs can run at the same time. Once, with two running, a server did not start; it worked when repeated. Run
-  a failed start again alone before drawing conclusions.
+- Two labs can run at the same time, each through its own `run.sh`, which gives it a screen of its own. Do not use
+  `xvfb-run -a` for that: two can get the same screen, and the server of one dies when the other ends.
 - Click the real buttons, and read the result from the server's files, its log or a console answer. That the app
   shows a value does not prove that the server took it.
 - The server cuts or drops bad values without always saying so. To see what it accepts, compare the file before and

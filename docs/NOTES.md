@@ -58,8 +58,12 @@ On Windows, compare the full path of each process. If only the file name is know
 - While the server runs, *Play now* sends `level`, *Jump to this race* sends `eventloop select`, *Start this
   cup* sends `cup start` and *End cup* sends `cup abandon`.
   If the server refuses to start a cup, a message says why.
-- Weather is not shown or offered: the tested server build ignores it (FORMATS.md, *Event*). A race that is
-  added or gets another track has an empty one.
+- An event loop's weather is not shown or offered: the tested server build ignores it (FORMATS.md, *Event*). A race
+  that is added or gets another track has an empty one. While the server runs, *Play now* sends `weather` after
+  `level` if one was chosen.
+- *Current race* reads the race with `event`, `rules` and `bots`, and sends a command for each changed value. It
+  cannot do so when the server's console is visible, because the answers are only there.
+- *Apply to all races* copies one field, or all but the track and race type. Unknown flags stay in their race.
 - The race types on offer are the ones that the track's file allows (FORMATS.md, *Event*).
 - Bot cars that the server does not know are pointed out. *Update names* gives them today's names, or all cars.
 - An event loop that is in use, or that a cup uses, cannot be deleted: without its loop one cup stops them all.
