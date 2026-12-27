@@ -1565,6 +1565,15 @@ def test_players(window, processes, errors, monkeypatch):
     assert done == [(anna, "suspended", 30)]
     assert dialog.table.rowCount() == 1 and "1 player," in dialog.note.text()
     assert not dialog.kick_button.isEnabled()  # nobody is chosen now
+    typed = []
+    monkeypatch.setattr(control, "send", lambda _, text: typed.append(text) or "role set to vip")
+    monkeypatch.setattr(players, "read", lambda folder: [ben])
+    dialog.table.selectRow(0)
+    assert dialog.role.currentText() == "No role"
+    dialog.role.setCurrentText("VIP")
+    dialog.role_button.click()
+    wait_until(lambda: dialog.ready)
+    assert typed == [f"role {ben.steam_id},vip"]
     dialog.table.selectRow(0)
     dialog.kick_button.click()
     wait_until(lambda: dialog.ready)
@@ -1591,7 +1600,7 @@ def test_unban_while_running(window, processes, save_dir, errors, monkeypatch):
     roles.bans.selectRow(1)
     assert not roles.ban_remove.isEnabled()
     roles.bans.selectRow(0)
-    assert roles.ban_remove.isEnabled() and not roles.ban_add.isEnabled()
+    assert roles.ban_remove.isEnabled()
     roles.ban_remove.click()
     wait_until(lambda: errors)
     assert typed == [f"pardon {ID + 1}"] and "did not unban" in errors[0]
@@ -1599,3 +1608,33 @@ def test_unban_while_running(window, processes, save_dir, errors, monkeypatch):
     processes.clear()
     window.poll()
     assert roles.ban_remove.text() == "Remove"
+
+
+def test_roles_and_bans_while_running(window, processes, save_dir, errors, monkeypatch):
+    roles, typed = window.roles, []
+    roles.role_id.setText(str(ID))
+    roles.role_add.click()
+    window.save_button.click()
+    before = (save_dir / "server_privilege.sprv").read_bytes()
+
+    def send(folder, text):
+        typed.append(text)
+        return "x role set to y" if text.startswith("role") else "Ban ignored."
+
+    monkeypatch.setattr(control, "send", send)
+    processes.append((5, [SERVER]))
+    window.poll()
+    roles.role_id.setText(str(ID + 1))
+    roles.role.setCurrentText("Moderator")
+    roles.role_add.click()
+    wait_until(lambda: typed == [f"role {ID + 1},moderator"])
+    roles.roles.selectRow(0)
+    roles.role_remove.click()
+    wait_until(lambda: typed[1:] == [f"role {ID},default"])
+    roles.ban_id.setText(str(ID + 2))
+    roles.minutes.setValue(30)
+    roles.ban_add.click()
+    wait_until(lambda: errors)
+    assert typed[2:] == [f"ban {ID + 2},30"] and "stricter ban" in errors[0]
+    assert not window.dirty  # the server writes the file
+    assert (save_dir / "server_privilege.sprv").read_bytes() == before

@@ -119,3 +119,13 @@ def test_stricter_ban_stays(monkeypatch, tmp_path):
     monkeypatch.setattr(control, "send", lambda *_: text)
     with pytest.raises(control.ControlError, match="stricter ban"):
         players.ban(tmp_path, ANNA, "silenced", 5, ignore)
+
+
+def test_set_role(monkeypatch, tmp_path):
+    typed, answers = [], ["x role set to vip", None, "Invalid role x."]
+    monkeypatch.setattr(control, "send", lambda _, c: typed.append(c) or answers.pop(0))
+    players.set_role(tmp_path, ANNA.steam_id, "vip", ignore)
+    players.set_role(tmp_path, ANNA.steam_id, players.NO_ROLE, ignore)
+    with pytest.raises(control.ControlError, match="Invalid role"):
+        players.set_role(tmp_path, ANNA.steam_id, "x", ignore)
+    assert typed[:2] == ["role 76561200000000021,vip", "role 76561200000000021,default"]

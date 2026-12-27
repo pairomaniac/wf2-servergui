@@ -124,7 +124,8 @@ copy for you to edit.
 Both go by Steam ID, the 17-digit number. A player can be admin, moderator
 or VIP. A ban is for a set time or permanent: *suspended* cannot
 join, *censored* has their liveries hidden from others, and *silenced* also cannot
-chat. A ban also takes away the player's role. While the server runs, **Unban** ends a ban.
+chat. A ban also takes away the player's role. Both can also be changed while
+the server runs.
 
 ## Running the server
 
@@ -140,7 +141,8 @@ can:
   weather. The race type changes if the track does not allow the current one.
 - **Current race** - change the weather, damage, laps, cars and bots of the
   race the server is on.
-- **Players** - see who is on the server, and kick or ban them.
+- **Players** - see who is on the server, and kick or ban them or
+  give them a role.
 - **Jump to this race** - go to a race in the event loop.
 - **Start this cup** and **End cup**. The event loop carries on after a cup.
 - Read the log, chat with the players and send any console command. The
@@ -155,8 +157,8 @@ close the GUI, and is found again when you open it.
 ## Your files
 
 The server reads its files when it starts, and writes them when something is
-changed while it runs, such as a ban or its name. So they can only be edited
-while it is stopped. Every save first makes a `.bak` copy beside
+changed while it runs, such as a ban or its name. So the settings, events and
+cups can only be edited while it is stopped. Every save first makes a `.bak` copy beside
 the file. Settings the GUI does not know are left alone.
 
 When the log is over 10 MB, **Start server** renames it with the date and the

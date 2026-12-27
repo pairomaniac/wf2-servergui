@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from wf2_servergui.core.players import NO_ROLE
 from wf2_servergui.core.privileges import (
     BAN_TYPES,
     PERMANENT,
@@ -34,7 +35,10 @@ from wf2_servergui.core.server_config import BAN_DURATION
 
 class RolesTab(QWidget):
     changed = Signal()
-    unban = Signal(object)  # Steam ID, while the server runs
+    # While the server runs, with the Steam ID first:
+    live_role = Signal(object, str)
+    live_ban = Signal(object, str, object)  # the type, minutes or None
+    unban = Signal(object)
 
     def __init__(self) -> None:
         super().__init__()
@@ -133,18 +137,28 @@ class RolesTab(QWidget):
 
     def add_role(self) -> None:
         steam_id = self.steam_id(self.role_id)
-        if steam_id is not None:
-            self.file.set_role(steam_id, self.role.currentText().lower())
+        role = self.role.currentText().lower()
+        if steam_id is not None and self.can_send:
+            self.live_role.emit(steam_id, role)
+        elif steam_id is not None:
+            self.file.set_role(steam_id, role)
             self.edited(self.role_id)
 
     def add_ban(self) -> None:
         steam_id = self.steam_id(self.ban_id)
-        if steam_id is not None:
-            minutes = None if self.permanent.isChecked() else self.minutes.value()
-            self.file.set_ban(steam_id, self.ban_type.currentText().lower(), minutes)
+        kind = self.ban_type.currentText().lower()
+        minutes = None if self.permanent.isChecked() else self.minutes.value()
+        if steam_id is not None and self.can_send:
+            self.live_ban.emit(steam_id, kind, minutes)
+        elif steam_id is not None:
+            self.file.set_ban(steam_id, kind, minutes)
             self.edited(self.ban_id)
 
     def remove_role(self) -> None:
+        if self.can_send:
+            entry = self.file.roles[selected(self.roles)]
+            self.live_role.emit(entry.get("platform id"), NO_ROLE)
+            return
         self.file.remove_role(selected(self.roles))
         self.edited(self.role_id)
 
@@ -168,27 +182,28 @@ class RolesTab(QWidget):
             return None
 
     def set_can_send(self, can_send: bool) -> None:
-        """While the server runs a ban can only be ended. It stays in the list, with its count."""
+        """While the server runs, changes go through its console, and it writes the file.
+
+        A ban that it ends stays in the list, with its count.
+        """
         self.can_send = can_send
         self.ban_remove.setText("Unban" if can_send else "Remove")
         self.set_locked(self.locked)
 
     def set_locked(self, locked: bool) -> None:
         self.locked = locked
-        can_edit = self.file is not None and not locked
+        can_edit = self.file is not None and (self.can_send or not locked)
         for widget in (self.role_id, self.role, self.role_add):
             widget.setEnabled(can_edit)
         for widget in (self.ban_id, self.ban_type, self.permanent, self.ban_add):
             widget.setEnabled(can_edit)
         self.minutes.setEnabled(can_edit and not self.permanent.isChecked())
         self.role_remove.setEnabled(can_edit and selected(self.roles) >= 0)
-        row = selected(self.bans) if self.file else -1
-        can_end = (
-            self.can_send
-            and row >= 0
-            and minutes_left(self.file.bans[row].get("unban time point")) is not None
-        )
-        self.ban_remove.setEnabled(can_end or (can_edit and row >= 0))
+        row = selected(self.bans)
+        can_remove = can_edit and row >= 0
+        if can_remove and self.can_send:
+            can_remove = minutes_left(self.file.bans[row].get("unban time point")) is not None
+        self.ban_remove.setEnabled(can_remove)
 
 
 def id_line() -> QLineEdit:

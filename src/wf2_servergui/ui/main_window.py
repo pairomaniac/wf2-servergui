@@ -4,6 +4,7 @@ from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import replace
 from datetime import date
+from functools import partial
 from html import escape
 from pathlib import Path
 
@@ -55,7 +56,7 @@ class MainWindow(QMainWindow):
     answered = Signal(str, object)  # one command of a change, answer or None
     changed = Signal(dict, object, str)  # wanted values, the race's values or None, error or empty
     race_read = Signal(object, object, str)  # the dialog, the race or None, error or empty
-    unbanned = Signal(str)  # error or empty
+    roles_changed = Signal(str)  # error or empty
     players_read = Signal(object, object, str)  # the dialog, the players or None, error or empty
 
     def __init__(self) -> None:
@@ -138,8 +139,10 @@ class MainWindow(QMainWindow):
         self.server = ServerTab()
         self.events = EventsTab()
         self.roles = RolesTab()
-        self.roles.unban.connect(self.unban)
-        self.unbanned.connect(self.show_unbanned)
+        self.roles.live_role.connect(partial(self.change_roles, players.set_role))
+        self.roles.live_ban.connect(partial(self.change_roles, players.set_ban))
+        self.roles.unban.connect(partial(self.change_roles, players.unban))
+        self.roles_changed.connect(self.show_roles_changed)
         self.log = LogTab()
         self.log.command.connect(self.send_command)
         self.settings = SettingsTab()
@@ -327,7 +330,8 @@ class MainWindow(QMainWindow):
             notices.append(self.config_error)
         elif self.running:
             notices.append(
-                "The server is running. Stop it to edit: it reads these files only when it starts."
+                "The server is running. Stop it to edit its settings and events: it reads those "
+                "only when it starts."
             )
         for file in self.roles.files():
             notices += [f"The server will not start: {problem}." for problem in file.problems()]
@@ -614,6 +618,12 @@ class MainWindow(QMainWindow):
                 "Kicking…", lambda: players.kick(server_dir, player, answered)
             )
         )
+        dialog.set_role.connect(
+            lambda player, role: self.ask_players(
+                "Changing the role…",
+                lambda: players.change_role(server_dir, player, role, answered),
+            )
+        )
         dialog.ban.connect(
             lambda player, kind, minutes: self.ask_players(
                 "Banning…", lambda: players.ban(server_dir, player, kind, minutes, answered)
@@ -622,24 +632,25 @@ class MainWindow(QMainWindow):
         dialog.open()
         dialog.refresh.emit()
 
-    def unban(self, steam_id: int) -> None:
+    def change_roles(self, action: Callable, *values: object) -> None:
+        """Roles and bans while the server runs. It writes the file."""
         server_dir = self.server_dir
 
         def work() -> None:
             try:
-                players.unban(server_dir, steam_id, self.answered.emit)
-                self.unbanned.emit("")
+                action(server_dir, *values, self.answered.emit)
+                self.roles_changed.emit("")
             except control.ControlError as problem:
-                self.unbanned.emit(str(problem))
+                self.roles_changed.emit(str(problem))
 
         threading.Thread(target=work, daemon=True).start()
 
-    def show_unbanned(self, error: str) -> None:
-        self.poll()  # the server has changed the file
+    def show_roles_changed(self, error: str) -> None:
+        self.poll()  # reads the file again
         if error:
-            self.show_error("Not unbanned", error)
+            self.show_error("Not changed", error)
         else:
-            self.statusBar().showMessage("Unban sent. The list shows when the ban is over.", 8000)
+            self.statusBar().showMessage("Sent. The list shows the change.", 8000)
 
     def ask_players(self, text: str, action: Callable[[], list[players.Player]]) -> None:
         dialog = self.players_dialog

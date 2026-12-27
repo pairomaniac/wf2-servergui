@@ -1,5 +1,6 @@
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QComboBox,
     QDialog,
     QDialogButtonBox,
     QHBoxLayout,
@@ -10,7 +11,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from wf2_servergui.core.players import Player
+from wf2_servergui.core.players import NO_ROLE, Player
+from wf2_servergui.core.privileges import ROLES
 
 from .roles_tab import ban_fields, name, selected, show, table
 
@@ -20,25 +22,33 @@ class PlayersDialog(QDialog):
 
     refresh = Signal()
     kick = Signal(object)  # the player
+    set_role = Signal(object, str)  # the player, the role or NO_ROLE
     ban = Signal(object, str, object)  # the player, the type, minutes or None
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
         self.setWindowTitle("Players")
-        self.resize(640, 420)
+        self.resize(780, 420)
         self.players: list[Player] = []
         self.ready = False
         self.note = QLabel()
         self.refresh_button = QPushButton("Refresh")
         self.refresh_button.clicked.connect(self.refresh)
         self.table = table(["Name", "Role", "Steam ID"])
-        self.table.itemSelectionChanged.connect(self.show_state)
+        self.table.itemSelectionChanged.connect(self.pick)
         self.kick_button = QPushButton("Kick")
         self.kick_button.clicked.connect(lambda: self.kick.emit(self.player()))
+        self.role = QComboBox()
+        for value in (NO_ROLE, *ROLES):
+            self.role.addItem(role(value) or "No role", value)
+        self.role_button = QPushButton("Set role")
+        self.role_button.clicked.connect(
+            lambda: self.set_role.emit(self.player(), self.role.currentData())
+        )
         self.ban_type, self.minutes, self.permanent = ban_fields()
         self.ban_button = QPushButton("Ban…")
         self.ban_button.clicked.connect(self.ask_ban)
-        for button in (self.refresh_button, self.kick_button, self.ban_button):
+        for button in (self.refresh_button, self.kick_button, self.role_button, self.ban_button):
             button.setAutoDefault(False)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.rejected.connect(self.reject)
@@ -47,6 +57,9 @@ class PlayersDialog(QDialog):
         top.addWidget(self.refresh_button)
         row = QHBoxLayout()
         row.addWidget(self.kick_button)
+        row.addStretch()
+        row.addWidget(self.role)
+        row.addWidget(self.role_button)
         row.addStretch()
         for widget in (self.ban_type, self.minutes, self.permanent, self.ban_button):
             row.addWidget(widget)
@@ -80,10 +93,22 @@ class PlayersDialog(QDialog):
         row = selected(self.table)
         return self.players[row] if 0 <= row < len(self.players) else None
 
+    def pick(self) -> None:
+        if player := self.player():
+            self.role.setCurrentIndex(max(0, self.role.findData(player.role)))
+        self.show_state()
+
     def show_state(self) -> None:
         self.refresh_button.setEnabled(self.ready)
         can_act = self.ready and self.player() is not None
-        for widget in (self.kick_button, self.ban_type, self.permanent, self.ban_button):
+        for widget in (
+            self.kick_button,
+            self.role,
+            self.role_button,
+            self.ban_type,
+            self.permanent,
+            self.ban_button,
+        ):
             widget.setEnabled(can_act)
         self.minutes.setEnabled(can_act and not self.permanent.isChecked())
 
@@ -103,4 +128,4 @@ class PlayersDialog(QDialog):
 
 
 def role(value: str) -> str:
-    return "" if value == "default" else name(value)
+    return "" if value == NO_ROLE else name(value)

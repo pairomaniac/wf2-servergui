@@ -163,7 +163,10 @@ A race as the server saves it with `eventloop save` (U, build 385103):
 - With a player on the server (U, one player, 2026-12-28): in a race that allowed only `car25`, the player's Buggy
   was replaced by a Blade, and in the next race without the rule the Buggy was back. `level` kept the rule on
   another track. The game did not let the player pick another car.
-- `number of teams` made no difference to the bots (U).
+- `number of teams` and `team split (%)` are kept by the server and printed by `rules` and `team_split`, but no sign
+  of teams was found: `players` was the same with 1 and 2 teams (U, 2026-12-28). The exe has texts for team rules
+  inside a race type (R), and none of the seven race types on the tracks is a team one by name. Nine likely names,
+  such as `teamderby`, were rejected as "Invalid game mode id" (U). A player saw no teams in a banger race and a deathmatch set to 2 teams (U).
 - How car rules add up, seen with bots (U): a cup's car rule overrules the race's bot cars, and the race's own
   `car restriction` is dropped ("Event 0 car restrictions ignored"). Class flags on the race also overrule the bot
   cars. A cup's rule and class flags both apply. If no car is left, bots drive any car.
@@ -302,6 +305,9 @@ a command was tried. What was seen of a command is said where its effect is desc
 | `eventloop` | `enable`, `disable`, `load`, `reload`, `create`, `save`, `list`, `inspect`, `next`, `select`, `replace`, `insert`, `remove` |
 | `cup` | `start`, `abandon`, `reload` |
 
+Without mods, `mods` answers "No mods in" and the folder `mods` beside `Wreckfest2.exe`. `mod_enable` and `mod_disable`
+take a mod's id (U, build 385103). Not tried with a mod.
+
 `eventloop` also counts its index from 0 in its error texts.
 
 Tested on a local server without players (U, build 385103, 2026-12-27):
@@ -365,6 +371,8 @@ console commands with made-up IDs (T).
 - 18446744073709551615 (2^64 - 1) as the time means permanent.
 - Console: `ban <id>,<minutes>`, with a comma. A space instead of the comma gives a permanent ban.
   `silence`, `censor` and `role <id>,<role>` take the same form.
+- `role <id>,default` takes a role away and removes the entry. The file is written at once. A banned user can be
+  given a role, and stays banned (U).
 - `ban`, `silence` and `censor` all take away the user's role (U, 2026-12-28, made-up IDs).
 - A milder ban than the one the user has is refused: "Ban ignored. User already has a worse ban type. Pardon first."
   `ban` replaces a silence, and `pardon <id>` keeps the entry with its number of bans (U).

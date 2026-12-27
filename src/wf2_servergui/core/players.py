@@ -1,4 +1,4 @@
-"""The players on the server, read, kicked and banned through its console."""
+"""The players, their roles and bans, read and changed through the server's console."""
 
 import re
 import time
@@ -11,6 +11,7 @@ from . import control
 # Player id, name, Steam ID, role, status. Of several long numbers the last is the Steam ID: the
 # others are in the name.
 ROW = re.compile(r"\s*(\d+) +(.*) +(\d{5,}) +(\S+) *(.*)")
+NO_ROLE = "default"  # the server's word for it
 LOG_LINE = re.compile(r"[\d:]+\.\d+: ")
 BAN_COMMANDS = {"suspended": "ban", "silenced": "silence", "censored": "censor"}
 LEAVE_TRIES = 4
@@ -74,8 +75,16 @@ def kick(server_dir: Path, player: Player, answered: Answered) -> list[Player]:
 def ban(
     server_dir: Path, player: Player, kind: str, minutes: int | None, answered: Answered
 ) -> list[Player]:
-    """Without minutes it is permanent. Returns who is left. Raises ControlError."""
-    command = f"{BAN_COMMANDS[kind]} {player.steam_id}"
+    """As set_ban(). Returns who is left."""
+    set_ban(server_dir, player.steam_id, kind, minutes, answered)
+    return kick(server_dir, player, answered) if kind == "suspended" else read(server_dir)
+
+
+def set_ban(
+    server_dir: Path, steam_id: int, kind: str, minutes: int | None, answered: Answered
+) -> None:
+    """Without minutes it is permanent. Raises ControlError."""
+    command = f"{BAN_COMMANDS[kind]} {steam_id}"
     if minutes is not None:
         command += f",{minutes}"  # without the comma it would be permanent
     answer = control.send(server_dir, command)
@@ -84,7 +93,23 @@ def ban(
         raise control.ControlError(
             "The player already has a stricter ban. Unban them first, under Roles & Bans."
         )
-    return kick(server_dir, player, answered) if kind == "suspended" else read(server_dir)
+
+
+def set_role(server_dir: Path, steam_id: int, role: str, answered: Answered) -> None:
+    """NO_ROLE takes it away. Raises ControlError."""
+    command = f"role {steam_id},{role}"
+    answer = control.send(server_dir, command)
+    answered(command, answer)
+    if answer is not None and "role set to" not in answer:
+        raise control.ControlError(f"The role was not changed. {answer}".strip())
+
+
+def change_role(
+    server_dir: Path, player: Player, role: str, answered: Answered
+) -> list[Player]:
+    """As set_role(). Returns who is on the server."""
+    set_role(server_dir, player.steam_id, role, answered)
+    return read(server_dir)
 
 
 def unban(server_dir: Path, steam_id: int, answered: Answered) -> None:

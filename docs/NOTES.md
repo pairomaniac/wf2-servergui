@@ -79,6 +79,7 @@ On Windows, compare the full path of each process. If only the file name is know
 - *Allowed cars* of a race is the same rule as on a cup (`core/cars.py`). The app cannot tell when the list and the
   classes leave no car: no class was found in the files, and bots drove some cars in classes A, B and C. The
   dialog says what happens then.
+- There is no setting for teams: `number of teams` showed no effect (FORMATS.md, *Event*).
 - *Apply to all races* copies one field, or all but the track and race type. Unknown flags stay in their race.
 - The race types on offer are the ones that the track's file allows (FORMATS.md, *Event*).
 - Bot cars that the server does not know are pointed out. *Update names* gives them today's names, or all cars.
@@ -104,8 +105,8 @@ On Windows, compare the full path of each process. If only the file name is know
 - A new cup starts from defaults, not from the last cup. At most 9 cups.
 - A cup's cars are all, only the ticked ones, or all but the ticked ones. Other car rules are kept, and
   cannot be edited.
-- Roles and bans are edited only while the server is stopped, like the other files. While it runs, *Unban* sends
-  `pardon`, and the entry stays as an ended ban.
+- While the server is stopped, roles and bans are edited in the file. While it runs, the same buttons send `role`,
+  `ban` and `pardon`, and the server writes the file. *Unban* leaves the entry as an ended ban.
 - With a server build other than the tested one, values outside the limits and unknown roles give a
   warning and can be saved.
 - What the server rejected at its last start is shown as a notice until the next save (`core/logfile.py`). It
@@ -127,5 +128,4 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Open questions
 
-- Do roles and a cup's edited car rules act as expected with real players? A race's allowed cars did, with one
-  player (FORMATS.md, *Event*).
+- Do roles act as expected with real players? Kicks, bans and the allowed cars of a race and a cup did, with one player.
