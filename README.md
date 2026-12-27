@@ -91,8 +91,8 @@ races.
 An event loop is the list of races the server goes through, over and over.
 For each race you set the track, race type, laps, time limit, number of
 cars and bots, bot cars, damage and car reset delay. You can rule out car
-resets, upgrades and tuning, choose the car classes, and allow only the
-on-board view. Bots can drive a mix of cars or all the same one. **Apply to all races**
+resets, upgrades and tuning, choose the allowed cars and car classes, and
+allow only the on-board view. Bots can drive a mix of cars or all the same one. **Apply to all races**
 copies a setting to the rest of the loop. **Use this event loop** picks the
 one to run.
 

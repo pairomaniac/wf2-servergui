@@ -7,7 +7,8 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from .files import ListFile, backup_path
+from .cars import CarRules
+from .files import backup_path
 from .server_config import set_flag, split_flags
 from .tracks import ALL_CARS, BUILT_IN_AI_SETS, Track, unpack
 
@@ -42,7 +43,7 @@ class Event:
     bots: str
 
 
-class EventLoop(ListFile):
+class EventLoop(CarRules):
     """A custom event loop."""
 
     LIST = "events"
@@ -84,6 +85,12 @@ class EventLoop(ListFile):
 
     def apply_to_all(self, index: int, field: str) -> None:
         """Give all races this one's value. Flags that are not known stay as they are."""
+        if field == "cars_allowed":
+            rules = self.cars(index)
+            for other in range(len(self.items)):
+                if other != index and rules and self.cars(other) not in (rules, None):
+                    self.set_cars(other, *rules)
+            return
         value = self.get(index, field)
         for other in range(len(self.items)):
             if field != "flags":

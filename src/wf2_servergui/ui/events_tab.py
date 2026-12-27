@@ -234,6 +234,7 @@ class EventsTab(QWidget):
         self.ai_sets = ai_sets
         self.editor.set_game_data(tracks, ai_sets)
         self.cup_editor.car_names = cars
+        self.editor.car_names = cars
 
     def active_loop(self) -> str:
         name = self.config.game.get("event loop name") if self.config else None

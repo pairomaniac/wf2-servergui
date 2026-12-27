@@ -13,6 +13,7 @@ from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import TrackMap
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, SINGLES, Track
 from wf2_servergui.ui import events_tab, theme
+from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.main_window import MainWindow
 from wf2_servergui.ui.points_dialog import PointsDialog
 
@@ -857,15 +858,15 @@ def saved_cups(save_dir):
 def test_edit_cup(window, cups, save_dir):
     expected = saved_cups(save_dir)
     editor = cups.cup_editor
-    assert editor.rule.currentText() == "All but the ticked cars"
-    assert editor.ticked() == {"bus", "car01"}
+    assert editor.car_rules.rule.currentText() == "All but the ticked cars"
+    assert editor.car_rules.rules()[1] == {"bus", "car01"}
     assert not window.dirty
     editor.lines["name"].textEdited.emit("Uno")
     editor.numbers["multiplier"].setValue(2)
     editor.no_bots.setChecked(True)
     editor.order.setCurrentIndex(editor.order.findData("last race"))
-    editor.cars.item(1).setCheckState(Qt.CheckState.Unchecked)
-    editor.cars.item(2).setCheckState(Qt.CheckState.Checked)
+    editor.car_rules.cars.item(1).setCheckState(Qt.CheckState.Unchecked)
+    editor.car_rules.cars.item(2).setCheckState(Qt.CheckState.Checked)
     assert group(window, 1)[0].text(0) == "Uno"
     window.save_button.click()
     expected[0]["cup name"] = "Uno"
@@ -884,7 +885,7 @@ def test_unknown_car_rules_are_kept(window, cups):
     rules = cups.cups.items[0]["car restriction"]
     rules[0]["flags"] = "disallow class a"
     cups.show_cup(0)
-    assert not cups.cup_editor.rule.isEnabled()
+    assert not cups.cup_editor.car_rules.rule.isEnabled()
     cups.cup_editor.numbers["best_lap"].setValue(3)
     assert cups.cups.items[0]["car restriction"] is rules
 
@@ -1479,3 +1480,48 @@ def test_start_puts_a_large_log_aside(window, save_dir, processes, monkeypatch):
     window.start_button.click()
     assert not (save_dir / "server.log").exists()
     assert len(list(save_dir.glob("server-*.log"))) == 1
+
+
+def test_allowed_cars_of_a_race(window, editing, save_dir, monkeypatch):
+    def choose(rule, *names):
+        def run(dialog):
+            box = dialog.box
+            box.rule.setCurrentIndex(box.rule.findText(rule))
+            for row in range(box.cars.count()):
+                item = box.cars.item(row)
+                on = item.text() in names
+                item.setCheckState(Qt.CheckState.Checked if on else Qt.CheckState.Unchecked)
+            return True
+
+        monkeypatch.setattr(CarsDialog, "exec", run)
+        editing.editor.cars_button.click()
+
+    editing.editor.car_names = {"car25": "Blade", "car01": "RoadSlayer"}
+    editing.table.selectRow(1)
+    button, loop = editing.editor.cars_button, editing.loop()
+    assert button.text() == "All cars…"
+    choose("All cars")
+    choose("Only the ticked cars")  # none ticked is the same as all
+    assert not window.dirty
+    choose("Only the ticked cars", "RoadSlayer")
+    assert button.text() == "Only RoadSlayer…"
+    choose("All but the ticked cars", "RoadSlayer", "Blade")
+    assert button.text() == "All but 2 cars…"
+    actions = {action.text(): action for action in editing.editor.apply_button.menu().actions()}
+    actions["Allowed cars"].trigger()
+    assert loop.cars(0) == loop.cars(1) == loop.cars(2) == ("except", {"car01", "car25"})
+    choose("Only the ticked cars", "Blade")
+    window.save_button.click()
+    assert saved_loop(save_dir)[1]["car restriction"] == [
+        {"allowed car type": "car25", "flags": ""}
+    ]
+    assert len(saved_loop(save_dir)[0]["car restriction"]) == 2
+
+
+def test_unknown_car_rules_of_a_race_are_kept(editing):
+    rules = [{"allowed car type": "car01", "flags": "new flag"}]
+    editing.loop().items[1]["car restriction"] = rules
+    editing.table.selectRow(1)
+    assert editing.editor.cars_button.text() == "Own rules…"
+    editing.loop().apply_to_all(0, "cars_allowed")
+    assert editing.loop().items[1]["car restriction"] is rules

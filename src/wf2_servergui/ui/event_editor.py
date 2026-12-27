@@ -12,9 +12,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from wf2_servergui.core.cars import ALL
 from wf2_servergui.core.events import DAMAGE, FLAGS, EventLoop
 from wf2_servergui.core.server_config import set_flag, split_flags
 from wf2_servergui.core.tracks import ALL_CARS, SINGLES, Track
+
+from .car_rules import CarsDialog, summary
 
 MODES = {
     "bangerrace": "Banger Race",
@@ -45,6 +48,7 @@ ONE_CAR = "one car"  # an entry of the bot cars, not a value in the file
 # Fields that can be copied to all races. The track and its race type are left out.
 COPIED = {
     "ai_set": "Bot cars",
+    "cars_allowed": "Allowed cars",
     "damage": "Damage",
     **{field: label for field, (label, _) in NUMBERS.items()},
     "flags": "Restrictions and car classes",
@@ -65,6 +69,7 @@ class EventEditor(QGroupBox):
             "mode": MODES,
             "damage": DAMAGE,
         }
+        self.car_names: dict[str, str] = {}
         self.car_sets: dict[str, str] = {}
         self.single_cars: dict[str, str] = {}
 
@@ -109,6 +114,8 @@ class EventEditor(QGroupBox):
             check.toggled.connect(lambda on, flag=flag: self.write_flag(flag, not on))
             self.classes[flag] = check
 
+        self.cars_button = QPushButton()
+        self.cars_button.clicked.connect(self.edit_cars)
         # Shown by the Events tab, beside the other buttons for the selected race.
         self.apply_button = QPushButton("Apply to all races")
         menu = QMenu(self)
@@ -128,6 +135,7 @@ class EventEditor(QGroupBox):
         left.addRow("Race type", self.combos["mode"])
         left.addRow("Bot cars", side_by_side(self.car_set, self.car))
         left.addRow("Damage", self.combos["damage"])
+        left.addRow("Allowed cars", self.cars_button)
         left.addRow("Car classes", side_by_side(*self.classes.values()))
         for field, (label, _) in NUMBERS.items():
             right.addRow(label, self.numbers[field])
@@ -182,6 +190,19 @@ class EventEditor(QGroupBox):
             with QSignalBlocker(box):
                 set_number(box, low, high, value)
         self.show_flags()
+        self.cars_button.setText(summary(loop.cars(index), self.car_names) + "…")
+
+    def edit_cars(self) -> None:
+        limited = not all(check.isChecked() for check in self.classes.values())
+        dialog = CarsDialog(self, self.loop.cars(self.index), self.car_names, limited)
+        if not dialog.exec():
+            return
+        rule, cars = dialog.box.rules()
+        rules = (rule, cars) if rule != ALL and cars else (ALL, set())
+        if rules != self.loop.cars(self.index):
+            self.loop.set_cars(self.index, *rules)
+            self.cars_button.setText(summary(rules, self.car_names) + "…")
+            self.changed.emit()
 
     def show_flags(self) -> None:
         flags = split_flags(self.loop.get(self.index, "flags"), FLAGS)[0]

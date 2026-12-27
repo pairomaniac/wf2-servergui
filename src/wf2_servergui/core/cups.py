@@ -3,8 +3,9 @@
 import re
 from pathlib import Path
 
+from .cars import CarRules
 from .events import SHIPPED
-from .files import ListFile, backup_path, drop_count
+from .files import backup_path
 
 FILE_NAME = "server_cup_config.ccnl"
 MAX_CUPS = 9
@@ -13,11 +14,9 @@ FLAGS = ("no points for bots",)
 POINTS = "30;27;25;20;19;18;17;16;15;14;13;12;11;10;9;8;7;6;5;4;3;2;1;0"
 POINTS_FORMAT = r"\d+(;\d+)*"
 POSITIONS = 24
-ALL, ONLY, EXCEPT = "all", "only", "except"
-BANNED = "reverse rule"
 
 
-class CupFile(ListFile):
+class CupFile(CarRules):
     LIST = "cups"
     NOUN = "cup"
     FIELDS = {
@@ -35,32 +34,6 @@ class CupFile(ListFile):
 
     def __init__(self, save_dir: Path) -> None:
         super().__init__(save_dir / FILE_NAME, {"cups": []})
-
-    def cars(self, index: int) -> tuple[str, set[str]] | None:
-        """(ALL, ONLY or EXCEPT, car ids), or None for a rule this program does not know."""
-        entries = self.items[index].get("car restriction", [])
-        if not entries:
-            return ALL, set()
-        try:
-            rules = {entry["flags"].strip() for entry in entries}
-            ids = {entry["allowed car type"] for entry in entries}
-        except (TypeError, KeyError, AttributeError):
-            return None
-        if rules == {""}:
-            return ONLY, ids
-        return (EXCEPT, ids) if rules == {BANNED} else None
-
-    def set_cars(self, index: int, rule: str, cars: set[str]) -> None:
-        """Entries that stay are kept as they are."""
-        entries = self.items[index].get("car restriction", [])
-        kept = {e["allowed car type"]: e for e in entries} if self.cars(index) else {}
-        result = []
-        if rule != ALL:
-            for car in [*(c for c in kept if c in cars), *sorted(cars - kept.keys())]:
-                flags = BANNED if rule == EXCEPT else ""
-                result.append({**kept.get(car, {"allowed car type": car}), "flags": flags})
-        drop_count(result)
-        self.items[index]["car restriction"] = result
 
     def points(self, index: int) -> list[int]:
         """Points for each position. Empty if the text in the file is not valid."""
