@@ -1,3 +1,7 @@
+from datetime import date
+
+import pytest
+
 from wf2_servergui.core import logfile
 from wf2_servergui.core.logfile import LogReader, summary
 
@@ -58,3 +62,42 @@ def test_function_that_proton_lacks_is_explained(tmp_path):
     reader.read()
     assert len(reader.errors) == 1
     assert reader.errors[0].startswith(error) and "Proton lacks" in reader.errors[0]
+
+
+DAY = date(2027, 3, 14)
+
+
+@pytest.fixture
+def small(monkeypatch):
+    monkeypatch.setattr(logfile, "MAX_SIZE", 10)
+
+
+def test_small_or_missing_log_stays(tmp_path, small):
+    log = tmp_path / "server.log"
+    assert logfile.put_aside(log, DAY) is None
+    log.write_bytes(b"x" * 10)
+    assert logfile.put_aside(log, DAY) is None
+    assert log.exists()
+
+
+def test_large_log_is_renamed(tmp_path, small):
+    log = tmp_path / "server.log"
+    names = []
+    for text in (b"a" * 11, b"b" * 11):
+        log.write_bytes(text)
+        names.append(logfile.put_aside(log, DAY).name)
+        assert not log.exists()
+    assert names == ["server-2027-03-14.log", "server-2027-03-14_2.log"]
+    assert (tmp_path / names[0]).read_bytes() == b"a" * 11
+
+
+def test_only_the_oldest_logs_are_deleted(tmp_path, small):
+    old = [f"server-2027-01-0{n}.log" for n in range(1, 5)] + ["server-2027-01-04_10.log"]
+    other = ["server-notes.log", "other-2027-01-01.log", "server-2027-01-01.log.bak",
+             "server_config.scnf"]
+    for name in (*old, *other):
+        (tmp_path / name).write_text("x")
+    (tmp_path / "server.log").write_bytes(b"x" * 11)
+    logfile.put_aside(tmp_path / "server.log", DAY)
+    left = {path.name for path in tmp_path.iterdir()}
+    assert left == {*old[1:], *other, "server-2027-03-14.log"}

@@ -8,7 +8,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
-from wf2_servergui.core import control, live, platform, steam
+from wf2_servergui.core import control, live, logfile, platform, steam
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import TrackMap
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, SINGLES, Track
@@ -1435,3 +1435,47 @@ def test_result_of_a_change_is_shown(window, processes, errors, monkeypatch):
     window.poll()
     assert "Done" not in window.state.text()
     assert not errors
+
+
+def test_start_adds_a_log_file(window, save_dir, errors, monkeypatch):
+    monkeypatch.setattr(control, "start", lambda settings: FakeProcess())
+    expected = stored(save_dir)
+    expected["net server config"][0]["log file name"] = "server.log"
+    window.start_button.click()
+    assert stored(save_dir) == expected
+    assert len(list(save_dir.glob("*.bak"))) == 1
+    assert "Starting" in window.state.text() and not window.dirty and not errors
+
+
+def test_start_keeps_the_log_file(window, save_dir, monkeypatch):
+    monkeypatch.setattr(control, "start", lambda settings: FakeProcess())
+    window.server.log_file.setText("mine.log")
+    window.server.log_file.textEdited.emit("mine.log")
+    window.save_button.click()
+    window.start_button.click()
+    assert stored(save_dir)["net server config"][0]["log file name"] == "mine.log"
+
+
+def test_start_without_a_log_file_if_it_cannot_be_saved(window, save_dir, errors, monkeypatch):
+    started = []
+    monkeypatch.setattr(control, "start", lambda settings: started.append(1) or FakeProcess())
+    text = (save_dir / FIXTURE.name).read_text("utf-8").replace("Test Server", "Changed")
+    (save_dir / FIXTURE.name).write_text(text, "utf-8")
+    window.start_button.click()
+    assert started and not errors
+    assert stored(save_dir)["net server config"][0]["log file name"] == ""
+
+
+def test_start_puts_a_large_log_aside(window, save_dir, processes, monkeypatch):
+    monkeypatch.setattr(control, "start", lambda settings: FakeProcess())
+    monkeypatch.setattr(logfile, "MAX_SIZE", 10)
+    (save_dir / "server.log").write_bytes(b"x" * 11)
+    processes.append((5, [SERVER]))
+    window.add_log_file()  # refused while it runs
+    window.put_log_aside()
+    assert (save_dir / "server.log").exists()
+    processes.clear()
+    window.poll()
+    window.start_button.click()
+    assert not (save_dir / "server.log").exists()
+    assert len(list(save_dir.glob("server-*.log"))) == 1

@@ -1,8 +1,11 @@
 import re
 from collections import Counter
+from datetime import date
 from pathlib import Path
 
 FIRST_READ = 256 * 1024
+MAX_SIZE = 10 * 1024 * 1024  # a larger log is put aside at the next start
+KEPT = 5  # old logs
 
 
 STARTING = "--- Server log started ---"  # one log holds many starts
@@ -23,6 +26,35 @@ def summary(errors: list[str]) -> str:
     first, count = next(iter(kinds.items()))
     text = errors[0] if count == 1 else f"{first} ({count} races)"
     return text + (f", and {len(kinds) - 1} more in the Log tab" if len(kinds) > 1 else "")
+
+
+def put_aside(path: Path, today: date) -> Path | None:
+    """Rename a large log and delete the oldest of those renamed before. Returns the new path.
+
+    Only while the server is stopped: it keeps the file open. Raises OSError.
+    """
+    if not path.is_file() or path.stat().st_size <= MAX_SIZE:
+        return None
+    number = 1
+    while (new := _old_log(path, today, number)).exists():
+        number += 1
+    path.rename(new)
+    name = re.compile(
+        rf"{re.escape(path.stem)}-(\d{{4}}-\d\d-\d\d)(?:_(\d+))?{re.escape(path.suffix)}"
+    )
+    old = [
+        (match[1], int(match[2] or 1), file)
+        for file in path.parent.iterdir()
+        if (match := name.fullmatch(file.name)) and file.is_file()
+    ]
+    for *_, file in sorted(old)[:-KEPT]:
+        file.unlink()
+    return new
+
+
+def _old_log(path: Path, today: date, number: int) -> Path:
+    extra = f"_{number}" if number > 1 else ""
+    return path.with_name(f"{path.stem}-{today.isoformat()}{extra}{path.suffix}")
 
 
 class LogReader:

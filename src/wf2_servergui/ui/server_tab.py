@@ -23,6 +23,7 @@ from wf2_servergui.core.server_config import (
     BAN_KINDS,
     COUNTDOWN,
     DURATIONS,
+    LOG_FILE,
     MAX_LENGTH,
     REPORT_LIMIT,
     REPORT_LIMITS,
@@ -97,7 +98,7 @@ class ServerTab(QWidget):
         self.address = self.line("net", "public address")
         self.address.setPlaceholderText("Only behind a tunnel, like name.at.ply.gg:12345")
         self.log_file = self.line("net", "log file name")
-        self.log_file.setPlaceholderText("Empty = no log file")
+        self.log_file.setPlaceholderText(f"{LOG_FILE} is used if this is empty")
         form.addRow("Name", self.name)
         form.addRow("Description", self.description)
         form.addRow("Password", password_row)

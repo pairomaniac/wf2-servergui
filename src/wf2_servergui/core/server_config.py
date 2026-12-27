@@ -6,6 +6,7 @@ from pathlib import Path
 from .files import JsonFile
 
 FILE_NAME = "server_config.scnf"
+LOG_FILE = "server.log"  # when the file names none
 FLAGS = (
     "leader enabled",
     "idle kicker disabled",

@@ -74,7 +74,7 @@ class LogTab(QWidget):
         if path is None:
             self.reader = None
             self.text.clear()
-            self.note.setText("No log file. Give it a name in the Server tab.")
+            self.note.setText("No log file yet. Start the server from here to get one.")
         elif self.reader is None or self.reader.path != path:
             self.reader = LogReader(path)
             self.text.clear()

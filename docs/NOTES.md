@@ -65,7 +65,11 @@ On Windows, compare the full path of each process. If only the file name is know
   cannot do so when the server's console is visible, because the answers are only there.
 - After a change the values are read back and compared with what was asked for, because the server says nothing
   about many commands that it ignores. The top bar shows the result for a few seconds.
-- The top bar names the current track and weather. They come from the log, so they need a log file.
+- The top bar names the current track and weather. They come from the log.
+- *Start server* names the log file `server.log` if the config names none, as in the server's own default. The very
+  first start, when the server still has to make its config, has no log.
+- *Start server* also puts a log of more than 10 MB aside as `<name>-<date>.log` and keeps the newest five of those.
+  Not while the server runs: it has the file open (FORMATS.md, *Server console*).
 - A race type, bot cars or damage that the file leaves empty is shown as what the server uses. The file is not changed.
 - Bot sets of one car are behind *One car*. *Car classes* are ticked when allowed, and the last one stays ticked:
   the server ignores the flags when all four are set.

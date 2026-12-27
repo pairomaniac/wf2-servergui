@@ -2,6 +2,7 @@ import threading
 import time
 from contextlib import suppress
 from dataclasses import replace
+from datetime import date
 from html import escape
 from pathlib import Path
 
@@ -24,9 +25,9 @@ from PySide6.QtWidgets import (
 from wf2_servergui.core import control, live
 from wf2_servergui.core.events import DAMAGE, shipped_ai_sets
 from wf2_servergui.core.files import JsonFile, SaveRefused
-from wf2_servergui.core.logfile import summary
+from wf2_servergui.core.logfile import put_aside, summary
 from wf2_servergui.core.process import find_server
-from wf2_servergui.core.server_config import FILE_NAME, ServerConfig
+from wf2_servergui.core.server_config import FILE_NAME, LOG_FILE, ServerConfig
 from wf2_servergui.core.settings import load_settings, save_settings
 from wf2_servergui.core.steam import TESTED_BUILD, is_tested, server_build
 from wf2_servergui.core.tracks import ai_sets, car_names, names_missing, read_tracks
@@ -403,7 +404,28 @@ class MainWindow(QMainWindow):
         except OSError as error:
             self.show_error("Not saved", str(error))
 
+    def add_log_file(self) -> None:
+        """The server names none by default. Errors, the current track and weather come from it."""
+        if self.config is None or self.config.net.get("log file name") not in (None, ""):
+            return
+        self.config.net["log file name"] = LOG_FILE
+        try:
+            self.config.save(self.is_running)
+        except (SaveRefused, OSError) as error:  # the server can run without it
+            self.statusBar().showMessage(f"No log file: {error}", 8000)
+        self.reload()
+
+    def put_log_aside(self) -> None:
+        path = self.log.reader.path if self.log.reader else None
+        try:
+            if path and path.parent == self.save_dir and not self.is_running():
+                put_aside(path, date.today())
+        except OSError as error:  # the server can go on with the old one
+            self.statusBar().showMessage(f"The old log was not put aside: {error}", 8000)
+
     def start_server(self) -> None:
+        self.add_log_file()
+        self.put_log_aside()
         try:
             self.process = control.start(self.settings.settings)
         except control.ControlError as error:

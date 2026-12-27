@@ -324,6 +324,9 @@ Tested on 2026-12-27 with build 385103 and Proton-CachyOS 11.0-100, `--local-ser
 - A small Windows program run in the same prefix with `proton runinprefix` can type into that console:
   `AttachConsole`, open `CONIN$`, `WriteConsoleInputW`. A command took about 0.2 s.
 - `shutdown` sent this way ended the server in 1.1 s with exit code 0.
+- While the server runs, its log can be read and copied, but not renamed or emptied by a Windows program (U, under
+  Proton). Emptied from Linux, the server went on writing to it. Renamed from Linux, it went on in the renamed file.
+- Loading a track with 24 bots added about 2 KB to the log (U).
 - Events go to the log file when `log file name` is set. Replies to commands do not: they are only on
   the console's screen, which the same kind of program can read (`ReadConsoleOutputCharacterW`). New text
   does not clear what was under it, so the helper empties the screen first.

@@ -12,7 +12,7 @@ bans, start the server and change the track while people are on it.
 Windows 10 and 11, and Linux through Steam and Proton. Only the free
 dedicated server is needed, not the game.
 
-<img src="assets/readme/event-loop.png" alt="The Events tab: a 28-race event loop with the second race open for editing" width="100%" />
+<img src="assets/readme/event-loop.png" alt="The Events tab: a 44-race event loop with the second race open for editing" width="100%" />
 
 **Work in progress.** Every editor has been tried against a real server on
 Linux. Nothing has been tried with a full lobby yet.
@@ -133,8 +133,8 @@ others.
   <img src="assets/readme/log.png" alt="The server's log with a line for console commands" width="49.5%" />
 </p>
 
-While the server runs, the top bar shows the current track and weather, if
-the log file is on. You can:
+While the server runs, the top bar shows the current track and weather. You
+can:
 
 - **Play now** - switch to any track, shown with its map, and pick its
   weather. The race type changes if the track does not allow the current one.
@@ -157,6 +157,9 @@ The server reads its files when it starts, and writes them when something is
 changed while it runs, such as a ban or its name. So they can only be edited
 while it is stopped. Every save first makes a `.bak` copy beside
 the file. Settings the GUI does not know are left alone.
+
+When the log is over 10 MB, **Start server** renames it with the date and the
+server begins a new one. The five newest old logs are kept.
 
 The server keeps its password in plain text, and so do the backups. Mind
 that before sending them to anyone.
