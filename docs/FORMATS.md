@@ -370,5 +370,9 @@ console commands with made-up IDs (T).
   `ban` replaces a silence, and `pardon <id>` keeps the entry with its number of bans (U).
 - `ban` took any number as an ID, also `3`, so a player id in its place bans nobody (U).
 - `users` lists player id, name, Steam ID, role and status, without bots. `players` lists the bots too, with their cars,
-  but no Steam IDs. The format of a row was read from the exe (R): the list has not been seen with a player on it.
+  but no Steam IDs. The format of a row was read from the exe (R), and the app listed a real player with it (U).
 - `kick` takes the player id. With an unknown id it gave no answer (U).
+- With one real player (U, 2026-12-28): `kick` worked, and they could join again. `ban` also kicked them. `censor` and
+  `silence` left them on the server. A ban of 1 minute ended on time although the server was restarted meanwhile.
+- `pardon` answers "<id> unbanned" and writes the file at once, with the current time as the end of the ban. An id
+  without a ban gets no answer (U).

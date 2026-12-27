@@ -55,6 +55,7 @@ class MainWindow(QMainWindow):
     answered = Signal(str, object)  # one command of a change, answer or None
     changed = Signal(dict, object, str)  # wanted values, the race's values or None, error or empty
     race_read = Signal(object, object, str)  # the dialog, the race or None, error or empty
+    unbanned = Signal(str)  # error or empty
     players_read = Signal(object, object, str)  # the dialog, the players or None, error or empty
 
     def __init__(self) -> None:
@@ -137,6 +138,8 @@ class MainWindow(QMainWindow):
         self.server = ServerTab()
         self.events = EventsTab()
         self.roles = RolesTab()
+        self.roles.unban.connect(self.unban)
+        self.unbanned.connect(self.show_unbanned)
         self.log = LogTab()
         self.log.command.connect(self.send_command)
         self.settings = SettingsTab()
@@ -383,6 +386,7 @@ class MainWindow(QMainWindow):
         self.events.set_can_send(can_send and self.stopping_since is None, self.changing)
         self.race_button.setVisible(can_send)
         self.race_button.setEnabled(self.stopping_since is None and not self.changing)
+        self.roles.set_can_send(can_send and self.stopping_since is None)
         self.players_button.setVisible(can_send)
         self.players_button.setEnabled(self.stopping_since is None)
         name = self.config.net.get("log file name") if self.config else None
@@ -617,6 +621,25 @@ class MainWindow(QMainWindow):
         )
         dialog.open()
         dialog.refresh.emit()
+
+    def unban(self, steam_id: int) -> None:
+        server_dir = self.server_dir
+
+        def work() -> None:
+            try:
+                players.unban(server_dir, steam_id, self.answered.emit)
+                self.unbanned.emit("")
+            except control.ControlError as problem:
+                self.unbanned.emit(str(problem))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def show_unbanned(self, error: str) -> None:
+        self.poll()  # the server has changed the file
+        if error:
+            self.show_error("Not unbanned", error)
+        else:
+            self.statusBar().showMessage("Unban sent. The list shows when the ban is over.", 8000)
 
     def ask_players(self, text: str, action: Callable[[], list[players.Player]]) -> None:
         dialog = self.players_dialog

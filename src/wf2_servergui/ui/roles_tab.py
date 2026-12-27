@@ -34,11 +34,13 @@ from wf2_servergui.core.server_config import BAN_DURATION
 
 class RolesTab(QWidget):
     changed = Signal()
+    unban = Signal(object)  # Steam ID, while the server runs
 
     def __init__(self) -> None:
         super().__init__()
         self.file: PrivilegeFile | None = None
         self.locked = False
+        self.can_send = False
         self.error = QLabel()
         self.error.setWordWrap(True)
 
@@ -147,6 +149,9 @@ class RolesTab(QWidget):
         self.edited(self.role_id)
 
     def remove_ban(self) -> None:
+        if self.can_send:
+            self.unban.emit(self.file.bans[selected(self.bans)].get("banned id"))
+            return
         self.file.remove_ban(selected(self.bans))
         self.edited(self.ban_id)
 
@@ -162,6 +167,12 @@ class RolesTab(QWidget):
             QMessageBox.warning(self, "Steam ID", str(error))
             return None
 
+    def set_can_send(self, can_send: bool) -> None:
+        """While the server runs a ban can only be ended. It stays in the list, with its count."""
+        self.can_send = can_send
+        self.ban_remove.setText("Unban" if can_send else "Remove")
+        self.set_locked(self.locked)
+
     def set_locked(self, locked: bool) -> None:
         self.locked = locked
         can_edit = self.file is not None and not locked
@@ -171,7 +182,13 @@ class RolesTab(QWidget):
             widget.setEnabled(can_edit)
         self.minutes.setEnabled(can_edit and not self.permanent.isChecked())
         self.role_remove.setEnabled(can_edit and selected(self.roles) >= 0)
-        self.ban_remove.setEnabled(can_edit and selected(self.bans) >= 0)
+        row = selected(self.bans) if self.file else -1
+        can_end = (
+            self.can_send
+            and row >= 0
+            and minutes_left(self.file.bans[row].get("unban time point")) is not None
+        )
+        self.ban_remove.setEnabled(can_end or (can_edit and row >= 0))
 
 
 def id_line() -> QLineEdit:

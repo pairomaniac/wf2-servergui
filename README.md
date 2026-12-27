@@ -123,8 +123,8 @@ copy for you to edit.
 
 Both go by Steam ID, the 17-digit number. A player can be admin, moderator
 or VIP. A ban is for a set time or permanent: *suspended* cannot
-join, *silenced* cannot chat, and *censored* has their liveries hidden from
-others. A ban also takes away the player's role.
+join, *censored* has their liveries hidden from others, and *silenced* also cannot
+chat. A ban also takes away the player's role. While the server runs, **Unban** ends a ban.
 
 ## Running the server
 

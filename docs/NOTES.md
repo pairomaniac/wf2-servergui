@@ -104,7 +104,8 @@ On Windows, compare the full path of each process. If only the file name is know
 - A new cup starts from defaults, not from the last cup. At most 9 cups.
 - A cup's cars are all, only the ticked ones, or all but the ticked ones. Other car rules are kept, and
   cannot be edited.
-- Roles and bans are edited only while the server is stopped, like the other files.
+- Roles and bans are edited only while the server is stopped, like the other files. While it runs, *Unban* sends
+  `pardon`, and the entry stays as an ended ban.
 - With a server build other than the tested one, values outside the limits and unknown roles give a
   warning and can be saved.
 - What the server rejected at its last start is shown as a notice until the next save (`core/logfile.py`). It
@@ -126,6 +127,5 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Open questions
 
-- Do *Kick* and *Ban* work on a real player? They were tried only with made-up IDs and an empty server.
-- Do roles, bans and a cup's edited car rules act as expected with real players? A race's allowed cars did, with one
+- Do roles and a cup's edited car rules act as expected with real players? A race's allowed cars did, with one
   player (FORMATS.md, *Event*).

@@ -1573,3 +1573,29 @@ def test_players(window, processes, errors, monkeypatch):
     dialog.reject()
     window.show_players(dialog, [anna], "")
     assert dialog.table.rowCount() == 1
+
+
+def test_unban_while_running(window, processes, save_dir, errors, monkeypatch):
+    roles, typed = window.roles, []
+    for number, permanent in ((1, True), (2, False)):
+        roles.ban_id.setText(str(ID + number))
+        roles.permanent.setChecked(permanent)
+        roles.ban_add.click()
+    roles.file.bans[1]["unban time point"] = 1000  # over
+    window.save_button.click()
+    before = (save_dir / "server_privilege.sprv").read_bytes()
+    monkeypatch.setattr(control, "send", lambda _, text: typed.append(text) or "")
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert roles.ban_remove.text() == "Unban" and not roles.ban_remove.isEnabled()
+    roles.bans.selectRow(1)
+    assert not roles.ban_remove.isEnabled()
+    roles.bans.selectRow(0)
+    assert roles.ban_remove.isEnabled() and not roles.ban_add.isEnabled()
+    roles.ban_remove.click()
+    wait_until(lambda: errors)
+    assert typed == [f"pardon {ID + 1}"] and "did not unban" in errors[0]
+    assert (save_dir / "server_privilege.sprv").read_bytes() == before  # the server writes it
+    processes.clear()
+    window.poll()
+    assert roles.ban_remove.text() == "Remove"

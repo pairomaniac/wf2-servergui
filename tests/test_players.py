@@ -104,6 +104,16 @@ def test_ban(server, tmp_path, kind, minutes, command):
     assert left == ([BEN] if kind == "suspended" else [ANNA, BEN])
 
 
+def test_unban(monkeypatch, tmp_path):
+    typed, answers = [], ["12:00:01.123: 76561200000000021 unbanned", None, ""]
+    monkeypatch.setattr(control, "send", lambda _, c: typed.append(c) or answers.pop(0))
+    players.unban(tmp_path, ANNA.steam_id, ignore)
+    players.unban(tmp_path, ANNA.steam_id, ignore)  # the answer is in the server's window
+    with pytest.raises(control.ControlError, match="did not unban"):
+        players.unban(tmp_path, ANNA.steam_id, ignore)
+    assert typed == ["pardon 76561200000000021"] * 3
+
+
 def test_stricter_ban_stays(monkeypatch, tmp_path):
     text = "Ban ignored. User already has a worse ban type. Pardon first."
     monkeypatch.setattr(control, "send", lambda *_: text)

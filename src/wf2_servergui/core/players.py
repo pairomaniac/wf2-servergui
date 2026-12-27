@@ -82,10 +82,18 @@ def ban(
     answered(command, answer)
     if "Ban ignored" in (answer or ""):
         raise control.ControlError(
-            "The player already has a stricter ban. To replace it, first send this in the Log tab: "
-            f"pardon {player.steam_id}"
+            "The player already has a stricter ban. Unban them first, under Roles & Bans."
         )
     return kick(server_dir, player, answered) if kind == "suspended" else read(server_dir)
+
+
+def unban(server_dir: Path, steam_id: int, answered: Answered) -> None:
+    """Raises ControlError."""
+    command = f"pardon {steam_id}"
+    answer = control.send(server_dir, command)
+    answered(command, answer)
+    if answer is not None and "unbanned" not in answer:
+        raise control.ControlError(f"The server did not unban {steam_id}. {answer}".strip())
 
 
 def is_on(player: Player, players: list[Player]) -> bool:
