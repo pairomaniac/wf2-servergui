@@ -11,6 +11,7 @@ from .tracks import ALL_CARS, BUILT_IN_AI_SETS, Track, unpack
 BINARY = b"\x07\0\0\0"  # first bytes of a shipped property file
 MAX_EVENTS = 1024
 DEFAULT_LOOP = "default_loop"  # the server makes it again when it is missing
+DAMAGE = {"normal": "Normal", "realistic": "Realistic", "wrecker": "Wrecker"}
 FLAGS = (
     "disable car resets",
     "disable wrong way limiter",
@@ -77,9 +78,9 @@ class EventLoop(ListFile):
         self.set_track(index, track, None)
         return index
 
-    def problems(self) -> list[str]:
+    def outside_limits(self) -> list[str]:
         too_many = [f"at most {MAX_EVENTS} races"] if len(self.items) > MAX_EVENTS else []
-        return too_many + super().problems()
+        return too_many + super().outside_limits()
 
     def rows(self) -> list[Event]:
         fields = ("track", "mode", "laps", "minutes", "bots")

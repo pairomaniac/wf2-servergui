@@ -89,7 +89,7 @@ def test_revert(window):
 
 
 def test_problem_blocks_saving(window):
-    window.server.description.setPlainText("x" * 513)
+    window.server.description.setPlainText("x" * 512)
     assert not window.save_button.isEnabled()
     assert "description" in window.changes.text()
 
@@ -366,6 +366,89 @@ def test_console_answers(window, processes, save_dir, monkeypatch):
     assert window.log.text.toPlainText() == (
         "> roles\n - vip\n - admin\n> password •••••\nPassword is set."
     )
+
+
+START = "20:13:09.874: --- Server log started ---\n"
+
+
+def log_errors(save_dir, count):
+    lines = [f"20:13:09.874: Server Error: Problem {n}\n" for n in range(1, count + 1)]
+    with (save_dir / "a.log").open("a", encoding="utf-8") as file:
+        file.write(START + "".join(lines) + "20:13:09.875: Server Started\n")
+
+
+@pytest.fixture
+def logging(window, save_dir):
+    data = stored(save_dir)
+    data["net server config"][0]["log file name"] = "a.log"
+    (save_dir / FIXTURE.name).write_text(json.dumps(data), "utf-8")
+    log_errors(save_dir, 2)
+    window.reload()
+    return window
+
+
+def test_errors_from_the_log(logging, processes, save_dir):
+    window = logging
+    window.poll()
+    assert "Problem" not in window.notice.text()  # of a start that this window did not see
+    log_errors(save_dir, 5)
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert "Problem 3\nand 2 more" in window.notice.text()
+    processes.clear()
+    window.poll()
+    assert "Problem 3" in window.notice.text()
+    window.server.port.setValue(30200)
+    window.save_button.click()
+    assert "Problem" not in window.notice.text()
+
+
+def test_failed_start_shows_the_errors(logging, save_dir, monkeypatch):
+    class Process:
+        def poll(self):
+            log_errors(save_dir, 1)
+            return 3
+
+    errors = []
+    monkeypatch.setattr(logging, "show_error", lambda title, text: errors.append(text))
+    monkeypatch.setattr(control, "start", lambda settings: Process())
+    logging.start_server()
+    logging.poll()
+    assert errors and "code 3" in errors[0]
+
+
+def set_build(library, build):
+    manifest = library / f"steamapps/appmanifest_{steam.SERVER_APP}.acf"
+    manifest.write_text(manifest.read_text("utf-8") + f'\n"buildid"\t\t"{build}"\n', "utf-8")
+
+
+def test_untested_build_warns(window, library, save_dir):
+    set_build(library, "5")
+    window.reload()
+    assert "GUI was tested" not in window.notice.text()
+    window.server.countdown.setValue(900)
+    assert window.server.countdown.value() == 900
+    assert "this is 5" in window.notice.text() and "countdown time" in window.notice.text()
+    window.save_button.click()
+    assert stored(save_dir)["game server config"][0]["countdown time"] == 900000
+    window.server.name.setText("")
+    window.server.write("net", "log file name", "a/b")
+    assert not window.save_button.isEnabled()  # wrong for any build
+
+
+def test_untested_build_may_have_other_roles(window, library, save_dir):
+    entry = {"platform id": ID, "role": "boss"}
+    path = save_dir / "server_privilege.sprv"
+    path.write_text(json.dumps({"roles": [entry], "bans": []}), "utf-8")
+    window.reload()
+    assert "will not start: role boss" in window.notice.text()
+    set_build(library, "5")
+    window.reload()
+    assert "will not start" not in window.notice.text() and "role boss" in window.notice.text()
+    window.roles.ban_id.setText(str(ID))
+    window.roles.ban_add.click()
+    window.save_button.click()
+    assert json.loads(path.read_text("utf-8"))["roles"][0]["role"] == "boss"
 
 
 def test_extra_parameters(window):

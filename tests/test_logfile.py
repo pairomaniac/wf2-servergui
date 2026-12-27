@@ -14,6 +14,27 @@ def test_reads_only_new_whole_lines(tmp_path):
     assert reader.read() == ("new\n", True)
 
 
+def test_errors_of_the_last_start(tmp_path):
+    path = tmp_path / "a.log"
+    reader = LogReader(path)
+    time = "27-12-2026 20:13:09.874: "
+    old = f"{time}--- Server log started ---\n{time}Server Error: Old\n{time}Server Started\n"
+    path.write_text(old, "utf-8")
+    reader.read()
+    assert reader.errors == ["Old"]
+    path.write_text(
+        old
+        + f"{time}--- Server log started ---\n"
+        + f"{time}Server Error: Validation Error: Invalid game mode id 'x' for event 2: track\n"
+        + f"{time}Server Error: Event loop 'save/default_loop.becl' doesn't exist!\n"
+        + f"{time}Server Error: Twice\n{time}Server Error: Twice\n"
+        + f"{time}Server Started\n{time}Server Error: Invalid cup index\n",
+        "utf-8",
+    )
+    reader.read()
+    assert reader.errors == ["Invalid game mode id 'x' for race 3: track", "Twice"]
+
+
 def test_long_log_starts_at_a_line(tmp_path, monkeypatch):
     monkeypatch.setattr(logfile, "FIRST_READ", 6)
     path = tmp_path / "a.log"

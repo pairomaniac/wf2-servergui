@@ -89,9 +89,10 @@ class RolesTab(QWidget):
             )
         )
 
-    def load(self, save_dir: Path) -> None:
+    def load(self, save_dir: Path, strict: bool) -> None:
         try:
             self.file = PrivilegeFile(save_dir)
+            self.file.strict = strict
             self.error.hide()
         except (OSError, ValueError) as error:
             self.file = None

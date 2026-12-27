@@ -91,9 +91,9 @@ def test_failed_write_leaves_the_file(path, monkeypatch):
 @pytest.mark.parametrize(
     "part, key, good, bad",
     [
-        ("net", "name", "x" * 48, "x" * 49),
-        ("net", "description", "x" * 512, "x" * 513),
-        ("net", "password", "x" * 32, "x" * 33),
+        ("net", "name", "x" * 47, "ä" * 24),
+        ("net", "description", "x" * 511, "x" * 512),
+        ("net", "password", "x" * 31, "x" * 32),
         ("net", "log file name", "log.txt", "logs/log.txt"),
         ("net", "game port", 65535, 0),
         ("game", "event loop name", "loop", "loop.becl"),

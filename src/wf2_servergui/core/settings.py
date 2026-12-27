@@ -14,16 +14,12 @@ RESERVED = ("--server", "--local-server", "--save-dir")
 class Settings:
     server_dir: str = ""
     save_dir: str = ""
-    game_dir: str = ""
     proton_dir: str = ""  # Linux only
     extra_arguments: str = ""
     mode: str = "local"  # or "online"
 
     def find_server(self) -> Path | None:
         return Path(self.server_dir) if self.server_dir else steam.find_install(steam.SERVER_APP)
-
-    def find_game(self) -> Path | None:
-        return Path(self.game_dir) if self.game_dir else steam.find_install(steam.GAME_APP)
 
     def find_save_dir(self) -> Path | None:
         if self.save_dir:

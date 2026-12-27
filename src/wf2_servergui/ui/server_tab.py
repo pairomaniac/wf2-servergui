@@ -17,12 +17,14 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from wf2_servergui.core.files import UNTESTED_LIMIT
 from wf2_servergui.core.server_config import (
     BAN_DURATION,
     BAN_KINDS,
     COUNTDOWN,
     DURATIONS,
     MAX_LENGTH,
+    REPORT_LIMIT,
     REPORT_LIMITS,
     VOTING,
     ServerConfig,
@@ -121,7 +123,7 @@ class ServerTab(QWidget):
         grid = QGridLayout(bans)
         for column, kind in enumerate(BAN_KINDS, 1):
             grid.addWidget(QLabel(kind.capitalize()), 0, column)
-            limit = self.number(REPORT_LIMITS, f"{kind} report limit", 0, 1000)
+            limit = self.number(REPORT_LIMITS, f"{kind} report limit", *REPORT_LIMIT)
             limit.setSpecialValueText("Off")
             grid.addWidget(limit, 1, column)
             for row, section in enumerate(DURATIONS, 2):
@@ -148,7 +150,8 @@ class ServerTab(QWidget):
         def show(value: str) -> None:
             # A longer value from the file is shown whole, so that it can be corrected.
             length = len(value.encode("utf-16-le")) // 2
-            edit.setMaxLength(max(MAX_LENGTH.get(key, 255), length))
+            limit = MAX_LENGTH.get(key, 255) if self.config.strict else 32767
+            edit.setMaxLength(max(limit, length))
             edit.setText(value)
             edit.setCursorPosition(0)
 
@@ -160,7 +163,10 @@ class ServerTab(QWidget):
         box = QSpinBox()
 
         def show(value: int) -> None:
-            box.setRange(min(low, value), max(high, value))
+            top = high
+            if not self.config.strict and key != "game port":
+                top = max(high, UNTESTED_LIMIT)
+            box.setRange(min(low, value), max(top, value))
             box.setValue(value)
 
         box.valueChanged.connect(lambda value: self.write(section, key, value))
@@ -171,7 +177,8 @@ class ServerTab(QWidget):
         box = SecondsBox()
 
         def show(value: int) -> None:
-            box.setRange(min(limits[0], value) / 1000, max(limits[1], value) / 1000)
+            top = limits[1] if self.config.strict else UNTESTED_LIMIT * 1000
+            box.setRange(min(limits[0], value) / 1000, max(top, value) / 1000)
             box.setValue(value / 1000)
 
         box.valueChanged.connect(lambda value: self.write("game", key, round(value * 1000)))

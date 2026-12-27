@@ -60,9 +60,16 @@ class CupFile(ListFile):
         drop_count(result)
         self.items[index]["car restriction"] = result
 
-    def problems(self) -> list[str]:
-        found = [f"at most {MAX_CUPS} cups"] if len(self.items) > MAX_CUPS else []
-        found += super().problems()
+    @property
+    def full(self) -> bool:
+        return self.strict and len(self.items) >= MAX_CUPS
+
+    def outside_limits(self) -> list[str]:
+        too_many = [f"at most {MAX_CUPS} cups"] if len(self.items) > MAX_CUPS else []
+        return too_many + super().outside_limits()
+
+    def errors(self) -> list[str]:
+        found = []
         for index in range(len(self.items)):
             if not self.get(index, "loop"):
                 found.append(f"cup {index + 1}: no event loop")

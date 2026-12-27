@@ -42,6 +42,13 @@ def test_send_reports_failure(tmp_path, monkeypatch, code, text):
         control.send(tmp_path, "status")
 
 
+def test_helper_has_no_window():
+    """Wine opens one for a console program (3). A program without one has 2."""
+    data = control.HELPER.read_bytes()
+    header = int.from_bytes(data[0x3C:0x40], "little")
+    assert int.from_bytes(data[header + 0x5C : header + 0x5E], "little") == 2
+
+
 def test_answer(tmp_path, monkeypatch):
     text = '\r\n\r\n>print_config\r\n{\r\n  "password": "a\\"b",\r\n  "x": 1\r\n}\r\n>\r\n'
     monkeypatch.setattr(platform, "run_helper", lambda *_: (0, text))

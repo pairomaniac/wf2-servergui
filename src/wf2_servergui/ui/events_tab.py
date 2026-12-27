@@ -225,6 +225,7 @@ class EventsTab(QWidget):
         self.cup_group.setData(0, SHOW, self.show_cups)
         try:
             self.cups = CupFile(save_dir)
+            self.cups.strict = config.strict
             self.cups_error = ""
         except (OSError, ValueError) as error:
             self.cups = None
@@ -350,6 +351,7 @@ class EventsTab(QWidget):
         """Raises OSError or ValueError."""
         if name not in self.loops:
             self.loops[name] = EventLoop(loop_path(self.save_dir, name))
+            self.loops[name].strict = self.config.strict
         return self.loops[name]
 
     def loop(self) -> EventLoop | None:
@@ -515,6 +517,7 @@ class EventsTab(QWidget):
         try:
             reset_cups(self.save_dir)
             self.cups = CupFile(self.save_dir)
+            self.cups.strict = self.config.strict
         except (OSError, ValueError) as error:
             QMessageBox.critical(self, "Not reset", str(error))
             return
@@ -610,11 +613,11 @@ class EventsTab(QWidget):
         if position >= 0 and not self.locked:
             self.edit_buttons["Move up"].setEnabled(position > 0)
             self.edit_buttons["Move down"].setEnabled(position < length - 1)
-            self.edit_buttons["Duplicate"].setEnabled(cup < 0 or cups < MAX_CUPS)
+            self.edit_buttons["Duplicate"].setEnabled(cup < 0 or not self.cups.full)
         self.cup_editor.setVisible(cup >= 0)
         self.cup_editor.set_locked(self.locked)
         self.new_cup_button.setVisible(self.cups_shown and self.cups is not None)
-        self.new_cup_button.setEnabled(not self.locked and cups < MAX_CUPS)
+        self.new_cup_button.setEnabled(not self.locked and not (self.cups and self.cups.full))
         cups_running = self.can_send and not (self.cups and self.cups.changed)
         self.start_cup_button.setVisible(cup >= 0 and cups_running)
         self.end_cup_button.setVisible(self.cups_shown and self.can_send)

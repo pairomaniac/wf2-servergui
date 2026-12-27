@@ -24,6 +24,7 @@ from wf2_servergui.core.files import JsonFile, SaveRefused
 from wf2_servergui.core.process import find_server
 from wf2_servergui.core.server_config import FILE_NAME, ServerConfig
 from wf2_servergui.core.settings import load_settings, save_settings
+from wf2_servergui.core.steam import TESTED_BUILD, is_tested, server_build
 from wf2_servergui.core.tracks import ai_sets, car_names, names_missing, read_tracks
 
 from .events_tab import EventsTab
@@ -35,6 +36,7 @@ from .settings_tab import SettingsTab
 POLL_MS = 1000
 START_SECONDS = 90  # a new Proton prefix takes a while
 STOP_SECONDS = 15
+MAX_ERRORS = 3
 MODES = ("local", "online")
 LOGO = Path(__file__).parent / "logo.png"
 LOGO_HEIGHT = 40
@@ -52,6 +54,7 @@ class MainWindow(QMainWindow):
         self.process = None  # what start() returned, until it ends
         self.starting_since: float | None = None
         self.stopping_since: float | None = None
+        self.start_errors: list[str] = []
         self.sent.connect(self.command_sent)
 
         ratio = self.devicePixelRatioF()
@@ -159,6 +162,7 @@ class MainWindow(QMainWindow):
         else:
             self.names_missing = False
             self.events.set_game_data(None, [], {}, {})
+        self.build = server_build(self.server_dir) if self.server_dir else ""
         self.settings.load(settings)
         self.mode.blockSignals(True)
         self.mode.setCurrentIndex(1 if settings.mode == "online" else 0)
@@ -175,9 +179,10 @@ class MainWindow(QMainWindow):
         else:
             try:
                 self.config = ServerConfig(self.save_dir)
+                self.config.strict = is_tested(self.build)
                 self.server.load(self.config)
                 self.events.load(self.config, self.save_dir)
-                self.roles.load(self.save_dir)
+                self.roles.load(self.save_dir, is_tested(self.build))
             except (OSError, ValueError) as error:
                 self.config = None
                 self.config_error = f"{self.save_dir / FILE_NAME} cannot be read: {error}"
@@ -210,8 +215,10 @@ class MainWindow(QMainWindow):
     def poll(self) -> None:
         was_running = self.running
         self.check_server()
-        self.check_start()
         self.log.update_text()
+        self.check_start()
+        if self.running:
+            self.start_errors = self.log.errors()
         # The server writes its files on shutdown. Unsaved changes stay until reverted.
         if was_running and not self.running and not self.dirty:
             self.reload()
@@ -240,6 +247,23 @@ class MainWindow(QMainWindow):
             )
         for file in self.roles.files():
             notices += [f"The server will not start: {problem}." for problem in file.problems()]
+        if self.start_errors:
+            errors = self.start_errors[:MAX_ERRORS]
+            more = len(self.start_errors) - len(errors)
+            if more:
+                errors.append(f"and {more} more, in the Log tab")
+            notices.append("The server reported at its last start:\n" + "\n".join(errors))
+        warnings = [
+            f"{file.path.name}: {warning}"
+            for file in {id(f): f for f in (*self.changed_files(), *self.roles.files())}.values()
+            for warning in file.warnings()
+        ]
+        if warnings:
+            notices.append(
+                f"The GUI was tested with server build {TESTED_BUILD}, and this is "
+                f"{self.build}. These can be saved, but the server may not accept them:\n"
+                + "\n".join(warnings)
+            )
         if self.names_missing:
             notices.append(
                 "Some track or car names could not be read from the server's files, so ids are "
@@ -288,6 +312,7 @@ class MainWindow(QMainWindow):
         except (SaveRefused, OSError) as error:
             self.show_error("Not saved", str(error))
             return False
+        self.start_errors = []  # from the files as they were
         self.reload()
         return True
 
@@ -307,6 +332,8 @@ class MainWindow(QMainWindow):
             self.show_error("Not started", str(error))
         else:
             self.starting_since = time.monotonic()
+            self.start_errors = []
+            self.log.forget_errors()
         self.poll()
 
     def check_start(self) -> None:
@@ -321,7 +348,8 @@ class MainWindow(QMainWindow):
             self.starting_since = None
             self.state_text = "Stopped"
             reason = f"It ended with code {code}." if ended else "It has not appeared."
-            self.show_error("Not started", f"The server did not start. {reason}")
+            text = "\n".join([f"The server did not start. {reason}", *self.log.errors()])
+            self.show_error("Not started", text)
 
     def stop_server(self) -> None:
         self.stopping_since = time.monotonic()

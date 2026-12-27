@@ -50,6 +50,11 @@ def server_build(server_dir: Path) -> str:
     return match.group(1) if match else ""
 
 
+def is_tested(build: str) -> bool:
+    """A build that is not known counts as the tested one."""
+    return build in ("", TESTED_BUILD)
+
+
 def default_save_dir(server_dir: Path) -> Path | None:
     """The server's own save folder. None if it does not exist, e.g. before the first start."""
     base = platform.local_appdata(server_dir, SERVER_APP)

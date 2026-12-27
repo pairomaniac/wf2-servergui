@@ -155,6 +155,12 @@ that before sending them to anyone.
 - **"Races name bot cars that the server does not know".** An event loop from
   an older version of the server has old names in it. **Update names** fixes
   them.
+- **"The server reported at its last start".** The server did not accept
+  something in the files, and the notice says what. It needs a log file name
+  in the **Server** tab.
+- **"The GUI was tested with server build".** The server has been updated
+  since. You can save values that the old one did not accept, at your own
+  risk.
 - **The server does not start after 0.1 gave someone the Leader role.** The
   server has no such role. Give them another one, or remove it.
 

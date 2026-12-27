@@ -5,9 +5,8 @@ This document says how the GUI is meant to work. Milestones 1 to 6 are done.
 
 ## Settings
 
-The user can set the server folder, save folder, game folder (optional), Proton (Linux only)
-and extra launch parameters. The Settings tab leaves out the game folder until
-milestone 7 uses it.
+The user can set the server folder, save folder, Proton (Linux only)
+and extra launch parameters.
 
 - Detect defaults through Steam: `libraryfolders.vdf`, then `appmanifest_<appid>.acf` for the
   folder name. Windows: Steam path from the registry. Linux: native, Flatpak and Snap Steam
@@ -68,7 +67,8 @@ On Windows, compare the full path of each process. If only the file name is know
 - Fallback order: name, then track id. An unreadable file must never raise into the UI or block saving.
 - Always save the track id, never the display name.
 - If any name falls back to an id, or a list is empty, a notice says so. The Settings tab shows Steam's build id
-  of the server and the last tested one, `TESTED_BUILD` in `core/steam.py`. Raise it after testing a new build.
+  of the server and the last tested one, `TESTED_BUILD` in `core/steam.py`. Raise it after
+  `tools/check_server.py` finds no differences.
 - Previews: use a placeholder. The probe found no usable image (FORMATS.md, *Track previews*).
 
 ## Cups, roles and bans
@@ -77,7 +77,11 @@ On Windows, compare the full path of each process. If only the file name is know
 - A cup's cars are all, only the ticked ones, or all but the ticked ones. Other car rules are kept, and
   cannot be edited.
 - Roles and bans are edited only while the server is stopped, like the other files.
-- A role that the server does not know blocks saving, and a notice says so: the server would not start.
+- With a server build other than the tested one, values outside the limits and unknown roles give a
+  warning and can be saved.
+- What the server rejected at its last start is shown as a notice until the next save (`core/logfile.py`). It
+  needs a log file name.
+- With the tested build, a role that the server does not know blocks saving, and a notice says so: the server would not start.
 - The first role and the first ban always get a `bbmeta` tag: the server hangs without it (FORMATS.md).
 
 ## Console control
@@ -95,7 +99,7 @@ On Windows, compare the full path of each process. If only the file name is know
 ## Milestones
 
 1. Core: settings and detection on both systems; load/save `server_config.scnf` losslessly; detect running server.
-2. UI following `tools/ui_mockup.py`: server form, Settings tab, track names, running/stopped and
+2. UI: server form, Settings tab, track names, running/stopped and
    local/online status, save blocked while running.
 3. Spike: send `shutdown` from Python on Linux and on Windows. Then start, stop and log view.
 4. Roles and bans editor.

@@ -2,6 +2,7 @@
 
 import re
 import subprocess
+import threading
 from pathlib import Path
 
 from . import platform, steam
@@ -9,6 +10,7 @@ from .process import EXECUTABLE, find_server
 from .settings import Settings, parse_extra_arguments
 
 HELPER = Path(__file__).parent / "console" / "console.exe"
+one_at_a_time = threading.Lock()  # commands sent together would mix their answers
 MODE_ARGUMENTS = {"local": "--local-server", "online": "--server"}
 
 
@@ -60,9 +62,10 @@ def send(server_dir: Path, command: str) -> str | None:
     if not command or not command.isprintable():
         raise ControlError("The command is empty or has characters that cannot be typed.")
     try:
-        code, output = platform.run_helper(
-            HELPER, [server_dir.name, command], server_dir, steam.SERVER_APP
-        )
+        with one_at_a_time:
+            code, output = platform.run_helper(
+                HELPER, [server_dir.name, command], server_dir, steam.SERVER_APP
+            )
     except (OSError, subprocess.SubprocessError) as error:
         raise ControlError(f"The command was not sent: {error}") from error
     if code == 3:

@@ -1,4 +1,4 @@
-"""server_config.scnf: sections, limits and flags. Limits are from the official guide."""
+"""server_config.scnf: sections, limits and flags."""
 
 import re
 from pathlib import Path
@@ -15,10 +15,11 @@ FLAGS = (
     "disable auto-admin",
     "cup auto rotate",
 )
-MAX_LENGTH = {"name": 48, "description": 512, "password": 32}
+MAX_LENGTH = {"name": 47, "description": 511, "password": 31}  # bytes in UTF-8
 COUNTDOWN = (30000, 500000)  # ms
 VOTING = (10000, 30000)  # ms
 BAN_DURATION = (1, 525600)  # min
+REPORT_LIMIT = (0, 999)
 BAN_KINDS = ("censor", "silence", "suspend")
 REPORT_LIMITS = "auto ban report limits"
 DURATIONS = ("server ban durations", "admin ban durations", "default ban durations")
@@ -33,17 +34,23 @@ class ServerConfig(JsonFile):
             key: section(self.game, key, required=False) for key in (REPORT_LIMITS, *DURATIONS)
         }
 
-    def problems(self) -> list[str]:
-        """Values the server does not accept. Missing keys are left to the server."""
-        found = []
+    def errors(self) -> list[str]:
+        return self._check()[0]
 
-        def number(values: dict, key: str, low: int, high: int | None = None) -> None:
+    def outside_limits(self) -> list[str]:
+        return self._check()[1]
+
+    def _check(self) -> tuple[list[str], list[str]]:
+        """(errors, values outside the limits). Missing keys are left to the server."""
+        found, outside = [], []
+
+        def number(values: dict, key: str, low: int, high: int) -> None:
             value = values.get(key, low)
             if type(value) is not int:
                 found.append(f"{key}: must be a whole number")
-            elif value < low or (high is not None and value > high):
-                limits = f"{low}-{high}" if high is not None else f"{low} or more"
-                found.append(f"{key}: must be {limits}")
+            elif not low <= value <= high:
+                fixed = key == "game port" or value < 0
+                (found if fixed else outside).append(f"{key}: must be {low}-{high}")
 
         def text(values: dict, key: str) -> str:
             value = values.get(key, "")
@@ -53,8 +60,8 @@ class ServerConfig(JsonFile):
             return ""
 
         for key, limit in MAX_LENGTH.items():
-            if len(text(self.net, key)) > limit:
-                found.append(f"{key}: at most {limit} characters")
+            if len(text(self.net, key).encode("utf-8", "replace")) > limit:
+                outside.append(f"{key}: at most {limit} characters, and ä counts as two")
         if re.search(r"[\\/]", text(self.net, "log file name")):
             found.append("log file name: must be a file name without a folder")
         loop = text(self.game, "event loop name")
@@ -65,10 +72,10 @@ class ServerConfig(JsonFile):
         number(self.game, "countdown time", *COUNTDOWN)
         number(self.game, "voting time", *VOTING)
         for kind in BAN_KINDS:
-            number(self.bans[REPORT_LIMITS], f"{kind} report limit", 0)
+            number(self.bans[REPORT_LIMITS], f"{kind} report limit", *REPORT_LIMIT)
             for key in DURATIONS:
                 number(self.bans[key], f"{kind} duration", *BAN_DURATION)
-        return found
+        return found, outside
 
 
 def section(parent: dict, key: str, required: bool = True) -> dict:

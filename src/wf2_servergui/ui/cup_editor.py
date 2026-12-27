@@ -98,7 +98,7 @@ class CupEditor(QGroupBox):
         fill(self.order, orders, cups.get(index, "start_order"))
         for field, box in self.numbers.items():
             value = cups.get(index, field)
-            low, high = cups.LIMITS[field]
+            low, high = cups.limits(field)
             with QSignalBlocker(box):
                 box.setRange(min(low, value), max(high, value))
                 box.setValue(value)

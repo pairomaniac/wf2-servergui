@@ -66,8 +66,10 @@ From the guide (G):
 - Flags: `leader enabled`, `idle kicker disabled`, `race end timer disabled`, `event loop disabled`,
   `hide default user liveries`, `disable auto-admin`, `cup auto rotate`. `flags` holds multi-word
   tokens; write ` | ` between them, see the table above.
-- Limits: name 48 characters, description 512, password 32, countdown 30000-500000 ms,
-  voting 10000-30000 ms, ban durations 1-525600 min, report limits 0 = off, port default 30100/UDP.
+- Limits (U, build 385103: the server cuts what is outside them, and writes the file when it starts): name 47 bytes in
+  UTF-8, description 511, password 31 (G says 48, 512 and 32 characters), countdown 30000-500000 ms, voting
+  10000-30000 ms, ban durations 1-525600 min, report limits 0-999, 0 = off. The port's default is 30100/UDP (G).
+- The server did not write this file at start in the runs where it had to make `default_loop.becl` (U).
 - Ban sections seen in a live file (U): `auto ban report limits`, `server ban durations`,
   `admin ban durations`, `default ban durations`. `net server config` also has `public address`: the
   host:port players use through a tunnel, going by the help of the `public_address` command.
@@ -76,8 +78,9 @@ From the guide (G):
 
 ## Event (`.becl`)
 
-Limits (G, except laps): 1024 events per loop, laps 1-250 (U, build 385103: G says 500, the server cuts it), time limit 1-1440 min, participants 1-24, bots 0-24,
-reset delay 0-20 s.
+Limits (G, except laps): 1024 events per loop, laps 1-250 (U, build 385103: G says 500, the server cuts it),
+time limit 1-1440 min, participants 1-24, bots 0-24, reset delay 0-20 s. The server keeps a higher number of
+bots in the file (U).
 
     {
       "level": [{
@@ -120,7 +123,7 @@ reset delay 0-20 s.
   | Suicide (6) | `suiciderace` |
   | Waypoint (3) | `waypointrace` |
 
-  `lastmanstanding` was tried on 2 of the derby layouts. In the unpacked `.evse` file the uint32 at offset 8
+  In the unpacked `.evse` file the uint32 at offset 8
   is 1 for racing and 2 for derby. Suicide and waypoint layouts name their type as
   `data/property/gamemode/<type>.gmde`.
 - An empty loop loads, and the event loop is then disabled. If `default_loop.becl` or `server_cup_config.ccnl`
@@ -144,7 +147,10 @@ reset delay 0-20 s.
 - `cup start N` and `cup abandon` work on a cup made by this project (T). `car restriction` entries with no
   flag allow only those cars; with `reverse rule` they ban them (U, from the shipped cups).
 - At most 9 cups (G). With 10, or with an unknown start order, the server reads none of them (U).
-- If one cup names an event loop that does not exist, no cup can be started (U).
+- If one cup names an event loop that does not exist, no cup can be started (U). The same goes for an empty
+  event loop ("has no valid events!") and one with too many different races ("has too many events!"). 66
+  different layouts and race types were accepted and 69 were not, 150 races that differ in laps were, and so
+  were 1000 equal ones. It may be a limit on the packed size; that is a guess.
 - `race settings`: `point distribution`, `flags`, `start order`, `points for best lap time`,
   `points for highest score`, `last race multiplier`. One object in a list.
 - Start orders: `random`, `points`, `points reversed`, `last race`, `last race reversed`.
@@ -222,6 +228,13 @@ No RCON or network control. Commands are typed into the server's console.
 Name, password, port and ban settings in the file are read only at startup.
 
 ### Commands in the server's own help
+
+The server writes what it rejects as `Server Error: …`, between `--- Server log started ---` and
+`Server Started` for its files. It counts races from 0 there. Each start adds to the same log (U). An unknown
+role is the exception: the server ends with code 3 and logs nothing.
+
+`roles` lists each role as ` - name`, also `invalid` and `default`, and then the users with their Steam IDs.
+`damage` lists `id: name` (U).
 
 Read from the help texts in the installed `Wreckfest2.exe` on 2026-12-27 (U). Of these, `print_config`,
 `idle_kick`, `cup_auto_rotate`, `status`, `damage` and `eventloop list` have been sent by this project.

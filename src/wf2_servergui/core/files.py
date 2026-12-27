@@ -11,6 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 BOM = b"\xef\xbb\xbf"
+UNTESTED_LIMIT = 99999  # how far a number can go when the server's build is not the tested one
 
 
 class SaveRefused(Exception):
@@ -41,6 +42,8 @@ def write_atomic(path: Path, raw: bytes) -> None:
 class JsonFile:
     """Edit `data` in place, then save. Unknown keys and key order stay as they were."""
 
+    strict = True  # False: values outside the tested build's limits can be saved
+
     def __init__(self, path: Path, default: dict | None = None) -> None:
         """Raises OSError, or ValueError if the file is not a JSON object in UTF-8.
 
@@ -63,6 +66,18 @@ class JsonFile:
 
     def problems(self) -> list[str]:
         """Reasons why the data may not be saved."""
+        return self.errors() + (self.outside_limits() if self.strict else [])
+
+    def warnings(self) -> list[str]:
+        """What the tested build does not accept, when this may be another build."""
+        return [] if self.strict else self.outside_limits()
+
+    def errors(self) -> list[str]:
+        """What no build can be expected to accept."""
+        return []
+
+    def outside_limits(self) -> list[str]:
+        """What the tested build does not accept. Another build might."""
         return []
 
     def _encode(self) -> bytes:
@@ -178,7 +193,11 @@ class ListFile(JsonFile):
         self.items.insert(target, self.items.pop(index))
         drop_count(self.items)
 
-    def problems(self) -> list[str]:
+    def limits(self, field: str) -> tuple[int, int]:
+        low, high = self.LIMITS[field]
+        return low, high if self.strict else UNTESTED_LIMIT
+
+    def outside_limits(self) -> list[str]:
         found = []
         for index in range(len(self.items)):
             for field, (low, high) in self.LIMITS.items():

@@ -14,7 +14,6 @@ def local_appdata(library):
 def test_finds_install_in_second_library(library):
     server = library / "steamapps/common/Wreckfest 2 Dedicated Server"
     assert Settings().find_server() == server
-    assert Settings().find_game() is None
 
 
 @pytest.mark.parametrize(

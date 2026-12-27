@@ -75,6 +75,14 @@ class LogTab(QWidget):
             self.text.clear()
             self.update_text()
 
+    def errors(self) -> list[str]:
+        """What the server rejected at its last start, as far as the log has been read."""
+        return self.reader.errors if self.reader else []
+
+    def forget_errors(self) -> None:
+        if self.reader:
+            self.reader.errors = []
+
     def update_text(self) -> None:
         if self.reader is None:
             return

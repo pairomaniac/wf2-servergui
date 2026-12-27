@@ -27,7 +27,7 @@ class PrivilegeFile(JsonFile):
             raise ValueError(f"{key}: not a list of objects")
         return value
 
-    def problems(self) -> list[str]:
+    def outside_limits(self) -> list[str]:
         """The server does not start with a role that it does not know."""
         return [
             f"role {entry.get('role')} of {entry.get('platform id')} is not known to the server"

@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
 )
 
-from wf2_servergui.core.events import FLAGS, EventLoop
+from wf2_servergui.core.events import DAMAGE, FLAGS, EventLoop
 from wf2_servergui.core.server_config import set_flag, split_flags
 from wf2_servergui.core.tracks import Track
 
@@ -23,7 +23,6 @@ MODES = {
     "suiciderace": "Suicide race",
     "waypointrace": "Waypoint race",
 }
-DAMAGE = {"": "Default", "normal": "Normal", "realistic": "Realistic", "wrecker": "Wrecker"}
 NUMBERS = {
     "laps": ("Laps", ""),
     "minutes": ("Time limit", " min"),
@@ -49,7 +48,11 @@ class EventEditor(QGroupBox):
         self.loop: EventLoop | None = None
         self.index = -1
         self.tracks: dict[str, Track] = {}
-        self.choices: dict[str, dict[str, str]] = {"mode": MODES, "damage": DAMAGE, "ai_set": {}}
+        self.choices: dict[str, dict[str, str]] = {
+            "mode": MODES,
+            "damage": {"": "Default", **DAMAGE},
+            "ai_set": {},
+        }
 
         self.track = QComboBox()
         self.track.currentIndexChanged.connect(self.write_track)
@@ -114,7 +117,7 @@ class EventEditor(QGroupBox):
             fill(combo, self.choices[field], loop.get(index, field))
         for field, box in self.numbers.items():
             value = loop.get(index, field)
-            low, high = loop.LIMITS[field]
+            low, high = loop.limits(field)
             with QSignalBlocker(box):
                 box.setRange(min(low, value), max(high, value))
                 box.setValue(value)

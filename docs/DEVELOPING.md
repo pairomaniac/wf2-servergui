@@ -16,17 +16,24 @@ On Windows use `py -m venv .venv` and `.venv\Scripts\` instead of `.venv/bin/`.
     .venv/bin/wf2-servergui                     # run the GUI
     .venv/bin/ruff check .                      # lint
     .venv/bin/pytest                            # tests
-    .venv/bin/python tools/ui_mockup.py         # the agreed layout, dummy data
     .venv/bin/python tools/probe_gamedata.py    # track names from the installed game data
 
+    .venv/bin/python tools/check_server.py      # compare the server with the code, after a server update
+
 CI runs lint and tests on Ubuntu and Windows. They never start a Wreckfest 2 server.
+
+`check_server.py` starts four throwaway servers, one after the other, on UDP port 30390. It takes about 25
+seconds, lists what differs and ends with code 1 if anything does. It has been run on Linux only. It cannot
+find new race types, flags or start orders, except race types that the server's own event loops use.
 
 ## The console helper
 
 `src/wf2_servergui/core/console/console.exe` is built from `console.c` beside it and committed. After a
 change to the source, rebuild it in that folder with MinGW:
 
-    i686-w64-mingw32-gcc -municode -Os -s -Wall -Wextra -Wl,--no-insert-timestamp -o console.exe console.c
+    i686-w64-mingw32-gcc -municode -mwindows -Os -s -Wall -Wextra -Wl,--no-insert-timestamp -o console.exe console.c
+
+Without `-mwindows`, Wine opens a console window for the helper itself, which stays while the server runs.
 
 The Windows CI job tests it on a real console, with a copy of `cmd.exe` in place of the server.
 
