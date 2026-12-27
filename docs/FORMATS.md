@@ -53,9 +53,12 @@ From the guide (G):
 
 Nested sections are lists holding one object (`"net server config": [ {...} ]`).
 
-`bbmeta` is a type and version tag on each object. It is optional: wf2s starts servers from files
-without it. Never invent or change one; versions differ by build (roles: wf2s has `ssrl v0 n1`,
-ours is `ssrl v0 n2`).
+`bbmeta` is a type and version tag on each object. In a list only the first entry has one, and it ends in
+the number of entries (U), though one live file had `ssrl v0 n2` with a single role. wf2s starts servers
+from files without tags, and this project loaded event loops and cups without them (T).
+
+`server_privilege.sprv` is the exception (T, build 385103): the server hangs right after it opens its log if
+the first role or the first ban has no tag. Both `ssrl v0 n<count>` and `sban v0 n<count>` load.
 
 ## Server config (`.scnf`)
 
@@ -122,6 +125,8 @@ reset delay 0-20 s.
 
 ## Cup (`.ccnl`)
 
+- `cup start N` and `cup abandon` work on a cup made by this project (T). `car restriction` entries with no
+  flag allow only those cars; with `reverse rule` they ban them (U, from the shipped cups).
 - At most 9 cups (G).
 - `race settings`: `point distribution`, `flags`, `start order`, `points for best lap time`,
   `points for highest score`, `last race multiplier`. One object in a list.
@@ -245,3 +250,17 @@ Tested on 2026-12-27 with build 385103 and Proton-CachyOS 11.0-100, `--local-ser
 - `print_config` was seen to print the config as JSON. Treat its output as holding the password.
 
 Not tested: a server that Steam started, other Proton versions, the real server on Windows.
+
+## Roles and bans
+
+`server_privilege.sprv` holds `roles` and `bans`. The formats below were written by the server itself after
+console commands with made-up IDs (T).
+
+- Role: `platform id` (Steam ID as a number), `role`. The names `moderator`, `leader`, `vip` and `admin` are
+  in the server's program (U); `admin`, `moderator` and `vip` have been loaded or set (T).
+- Ban: `banned id`, `last moderator id` (0 for the server), `unban time point` (milliseconds since 1970),
+  `times banned`, `ban type` (`suspended`, `silenced` or `censored`).
+- 18446744073709551615 (2^64 - 1) as the time means permanent.
+- Console: `ban <id>,<minutes>`, with a comma. A space instead of the comma gives a permanent ban.
+  `silence`, `censor` and `role <id>,<role>` take the same form.
+- `cup abandon` at the end of a cup loads the event loop again.

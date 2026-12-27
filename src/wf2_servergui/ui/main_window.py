@@ -18,14 +18,15 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core import control
-from wf2_servergui.core.files import SaveRefused
+from wf2_servergui.core.files import JsonFile, SaveRefused
 from wf2_servergui.core.process import find_server
 from wf2_servergui.core.server_config import FILE_NAME, ServerConfig
 from wf2_servergui.core.settings import load_settings, save_settings
-from wf2_servergui.core.tracks import ai_sets, read_tracks
+from wf2_servergui.core.tracks import ai_sets, car_names, read_tracks
 
 from .events_tab import EventsTab
 from .log_tab import LogTab
+from .roles_tab import RolesTab
 from .server_tab import ServerTab
 from .settings_tab import SettingsTab
 
@@ -70,6 +71,7 @@ class MainWindow(QMainWindow):
 
         self.server = ServerTab()
         self.events = EventsTab()
+        self.roles = RolesTab()
         self.log = LogTab()
         self.log.command.connect(self.send_command)
         self.settings = SettingsTab()
@@ -80,6 +82,7 @@ class MainWindow(QMainWindow):
         self.tabs = QTabWidget()
         self.tabs.addTab(self.server_page, "Server")
         self.tabs.addTab(self.events, "Events")
+        self.tabs.addTab(self.roles, "Roles && Bans")
         self.tabs.addTab(self.log, "Log")
         self.tabs.addTab(self.settings, "Settings")
 
@@ -105,6 +108,7 @@ class MainWindow(QMainWindow):
         self.reload()
         self.server.changed.connect(self.refresh)
         self.events.changed.connect(self.refresh)
+        self.roles.changed.connect(self.refresh)
         self.events.command.connect(self.send_command)
         self.events.message.connect(lambda text: self.statusBar().showMessage(text, 8000))
         self.settings.changed.connect(self.refresh)
@@ -119,16 +123,20 @@ class MainWindow(QMainWindow):
         self.save_dir = settings.find_save_dir()
         if self.server_dir:
             self.events.set_game_data(
-                self.server_dir, read_tracks(self.server_dir)[0], ai_sets(self.server_dir)
+                self.server_dir,
+                read_tracks(self.server_dir)[0],
+                ai_sets(self.server_dir),
+                car_names(self.server_dir),
             )
         else:
-            self.events.set_game_data(None, [], {})
+            self.events.set_game_data(None, [], {}, {})
         self.settings.load(settings)
         self.mode.blockSignals(True)
         self.mode.setCurrentIndex(1 if settings.mode == "online" else 0)
         self.mode.blockSignals(False)
         self.config = None
-        self.events.loops = {}
+        self.events.clear()
+        self.roles.file = None
         self.config_error = ""
         if self.save_dir is None:
             self.config_error = (
@@ -140,6 +148,7 @@ class MainWindow(QMainWindow):
                 self.config = ServerConfig(self.save_dir)
                 self.server.load(self.config)
                 self.events.load(self.config, self.save_dir)
+                self.roles.load(self.save_dir)
             except (OSError, ValueError) as error:
                 self.config = None
                 self.config_error = f"{self.save_dir / FILE_NAME} cannot be read: {error}"
@@ -182,12 +191,13 @@ class MainWindow(QMainWindow):
 
     @property
     def dirty(self) -> bool:
-        config_changed = self.config is not None and self.config.changed
-        return (
-            config_changed
-            or bool(self.events.changed_loops())
-            or self.settings.edited() != self.settings.settings
-        )
+        return bool(self.changed_files()) or self.settings.edited() != self.settings.settings
+
+    def changed_files(self) -> list[JsonFile]:
+        config = [self.config] if self.config else []
+        return [
+            file for file in (*config, *self.events.files(), *self.roles.files()) if file.changed
+        ]
 
     def refresh(self) -> None:
         color = "#2e9e4f" if self.running else "#888888"
@@ -198,18 +208,18 @@ class MainWindow(QMainWindow):
                       "shutdown.")
         self.notice.setText(notice)
         self.notice.setVisible(bool(notice))
-        for page in (self.server_page, self.events):
+        for page in (self.server_page, self.events, self.roles):
             self.tabs.setTabEnabled(self.tabs.indexOf(page), self.config is not None)
         busy = self.running or self.starting_since is not None
         self.server.set_locked(busy)
         self.events.set_locked(busy)
+        self.roles.set_locked(busy)
         self.settings.set_locked(busy)
 
         dirty = self.dirty
         problems = self.settings.problems()
-        if self.config is not None and self.config.changed:
-            problems += self.config.problems()
-        problems += self.events.problems()
+        for file in self.changed_files():
+            problems += [f"{file.path.name}: {problem}" for problem in file.problems()]
         text = "Unsaved changes" if dirty else "No unsaved changes"
         if dirty and problems:
             text = "Cannot save. " + "; ".join(problems)
@@ -232,10 +242,8 @@ class MainWindow(QMainWindow):
 
     def save(self) -> bool:
         try:
-            if self.config is not None and self.config.changed:
-                self.config.save(self.is_running)
-            for loop in self.events.changed_loops():
-                loop.save(self.is_running)
+            for file in self.changed_files():
+                file.save(self.is_running)
             if self.settings.edited() != self.settings.settings:
                 save_settings(self.settings.edited())
         except (SaveRefused, OSError) as error:

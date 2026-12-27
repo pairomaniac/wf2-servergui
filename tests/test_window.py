@@ -4,6 +4,7 @@ import time
 from pathlib import Path
 
 import pytest
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
 from wf2_servergui.core import control, platform, steam
@@ -161,7 +162,7 @@ def cells(window, row):
 
 def test_event_loops(window, save_dir):
     track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
-    window.events.set_game_data(None, [track], {})
+    window.events.set_game_data(None, [track], {}, {})
     window.events.load(window.config, save_dir)
     default, other = group(window, 0)
     assert default.text(0) == "default_loop (in use)"
@@ -181,11 +182,12 @@ def test_cups_and_single_races(window, save_dir):
     cup = {"cup name": "Test Cup", "cup description": "Text", "event loop": "default_loop.becl"}
     (save_dir / "server_cup_config.ccnl").write_text(json.dumps({"cups": [cup]}), "utf-8")
     tracks = [Track(f"track10_{n}", "track10", "Crash Canyon", f"L{n}", "", "", "") for n in "12"]
-    window.events.set_game_data(None, tracks, {})
+    window.events.set_game_data(None, tracks, {}, {})
     window.events.load(window.config, save_dir)
     (item,) = group(window, 1)
     window.events.tree.setCurrentItem(item)
     assert window.events.title.text() == "Test Cup"
+    assert window.events.cup_editor.lines["description"].text() == "Text"
     assert cells(window, 0)[2] == "L1"
     assert window.events.use_button.isHidden()
     (venue,) = group(window, 2)
@@ -357,7 +359,7 @@ def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
     monkeypatch.setattr(control, "send", lambda folder, text: commands.append(text))
     events = window.events
     track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
-    events.set_game_data(None, [track], {})
+    events.set_game_data(None, [track], {}, {})
     events.load(window.config, save_dir)
     assert events.jump_button.isHidden()
     processes.append((5, [SERVER]))
@@ -378,7 +380,7 @@ def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
 
 def test_play_now_needs_a_running_server(window, save_dir):
     track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
-    window.events.set_game_data(None, [track], {})
+    window.events.set_game_data(None, [track], {}, {})
     window.events.load(window.config, save_dir)
     window.events.tree.setCurrentItem(group(window, 2)[0].child(0))
     assert not window.events.play_button.isHidden()
@@ -406,7 +408,7 @@ def editing(window, save_dir):
         Track(f"track0{n}_1", f"track0{n}", f"Venue {n}", name, "", "", "", (f"w{n}",))
         for n, name in enumerate(names, 1)
     ]
-    window.events.set_game_data(save_dir, found, {"good.aist": "Good Cars"})
+    window.events.set_game_data(save_dir, found, {"good.aist": "Good Cars"}, {})
     window.events.load(window.config, save_dir)
     window.refresh()
     return window.events
@@ -509,7 +511,7 @@ def test_revert_and_lock(window, editing, processes):
     editing.edit_buttons["Remove"].click()
     assert window.dirty
     window.revert_button.click()
-    assert len(editing.loop().events) == 3 and not window.dirty
+    assert len(editing.loop().items) == 3 and not window.dirty
     processes.append((5, [SERVER]))
     window.poll()
     assert not editing.editor.isEnabled()
@@ -521,3 +523,187 @@ def test_bad_number_blocks_saving(window, editing):
     window.refresh()
     assert "race 2: laps must be 1-500" in window.changes.text()
     assert not window.save_button.isEnabled()
+
+
+@pytest.fixture
+def cups(window, save_dir):
+    """Two cups, the first one open."""
+    data = {
+        "cups": [
+            {
+                "bbmeta": "ccnf v2 n2",
+                "race settings": [
+                    {"flags": "", "start order": "random", "last race multiplier": 1}
+                ],
+                "event loop": "default_loop.becl",
+                "cup name": "One",
+                "icon": "",
+                "car restriction": [
+                    {"bbmeta": "ccre v0 n2", "allowed car type": "bus", "flags": "reverse rule"},
+                    {"allowed car type": "car01", "flags": "reverse rule"},
+                ],
+            },
+            {"event loop": "other.becl", "cup name": "Two", "car restriction": []},
+        ]
+    }
+    (save_dir / "server_cup_config.ccnl").write_text(json.dumps(data), "utf-8")
+    window.events.set_game_data(None, [], {}, {"bus": "Bus", "car01": "Slayer", "car02": "Hornet"})
+    window.events.load(window.config, save_dir)
+    window.events.tree.setCurrentItem(group(window, 1)[0])
+    return window.events
+
+
+def saved_cups(save_dir):
+    return json.loads((save_dir / "server_cup_config.ccnl").read_text("utf-8"))["cups"]
+
+
+def test_edit_cup(window, cups, save_dir):
+    expected = saved_cups(save_dir)
+    editor = cups.cup_editor
+    assert editor.rule.currentText() == "All but the ticked cars"
+    assert editor.ticked() == {"bus", "car01"}
+    assert not window.dirty
+    editor.lines["name"].textEdited.emit("Uno")
+    editor.numbers["multiplier"].setValue(2)
+    editor.no_bots.setChecked(True)
+    editor.order.setCurrentIndex(editor.order.findData("last race"))
+    editor.cars.item(1).setCheckState(Qt.CheckState.Unchecked)
+    editor.cars.item(2).setCheckState(Qt.CheckState.Checked)
+    assert group(window, 1)[0].text(0) == "Uno"
+    window.save_button.click()
+    expected[0]["cup name"] = "Uno"
+    expected[0]["race settings"][0].update(
+        {"last race multiplier": 2, "flags": "no points for bots", "start order": "last race"}
+    )
+    expected[0]["car restriction"] = [
+        {"allowed car type": "bus", "flags": "reverse rule"},
+        {"allowed car type": "car02", "flags": "reverse rule"},
+    ]
+    assert saved_cups(save_dir) == expected
+    assert window.events.shown_cup == 0
+
+
+def test_unknown_car_rules_are_kept(window, cups):
+    rules = cups.cups.items[0]["car restriction"]
+    rules[0]["flags"] = "disallow class a"
+    cups.show_cup(0)
+    assert not cups.cup_editor.rule.isEnabled()
+    cups.cup_editor.numbers["best_lap"].setValue(3)
+    assert cups.cups.items[0]["car restriction"] is rules
+
+
+def test_reorder_add_remove_cups(window, cups, save_dir):
+    names = lambda: [item.text(0) for item in group(window, 1)]  # noqa: E731
+    assert not cups.edit_buttons["Move up"].isEnabled()
+    cups.edit_buttons["Move down"].click()
+    assert names() == ["Two", "One"] and cups.shown_cup == 1
+    cups.new_cup_button.click()
+    assert names() == ["Two", "One", "New cup"] and cups.shown_cup == 2
+    for _ in range(3):
+        cups.edit_buttons["Remove"].click()
+    assert names() == [] and cups.cup_editor.isHidden()
+    cups.new_cup_button.click()
+    assert cups.cups.cars(0) == ("all", set())
+    assert "no event loop" in window.changes.text()
+    loop = cups.cup_editor.loop
+    loop.setCurrentIndex(loop.findData("default_loop.becl"))
+    window.save_button.click()
+    (cup,) = saved_cups(save_dir)
+    assert cup["cup name"] == "New cup" and "bbmeta" not in cup
+
+
+def test_at_most_nine_cups(window, cups):
+    for _ in range(7):
+        cups.new_cup_button.click()
+    assert len(group(window, 1)) == 9
+    assert not cups.new_cup_button.isEnabled()
+    assert not cups.edit_buttons["Duplicate"].isEnabled()
+
+
+def test_start_and_end_cup(window, cups, processes, monkeypatch):
+    commands = []
+    monkeypatch.setattr(control, "send", lambda folder, text: commands.append(text))
+    assert cups.start_cup_button.isHidden()
+    processes.append((5, [SERVER]))
+    window.poll()
+    cups.tree.setCurrentItem(group(window, 1)[1])
+    assert not cups.cup_editor.isEnabled()
+    cups.start_cup_button.click()
+    wait_until(lambda: commands == ["cup start 2"])
+    cups.end_cup_button.click()
+    wait_until(lambda: commands[1:] == ["cup abandon"])
+
+
+ID = 76561190000000001 + 10**10  # beyond 2^53, not a real account
+
+
+def privileges(save_dir):
+    return json.loads((save_dir / "server_privilege.sprv").read_text("utf-8"))
+
+
+def test_roles_and_bans(window, save_dir):
+    roles = window.roles
+    roles.role_id.setText(f" {ID} ")
+    roles.role_add.click()
+    roles.ban_id.setText(str(ID + 2))
+    roles.permanent.setChecked(True)
+    roles.ban_add.click()
+    roles.permanent.setChecked(False)
+    roles.ban_id.setText(str(ID + 3))
+    roles.minutes.setValue(60)
+    roles.ban_type.setCurrentText("Censored")
+    roles.ban_add.click()
+    window.save_button.click()
+    data = privileges(save_dir)
+    assert data["bbmeta"] == "sprv v0 n1"
+    assert data["roles"] == [{"bbmeta": "ssrl v0 n1", "platform id": ID, "role": "admin"}]
+    first, second = data["bans"]
+    assert first == {
+        "bbmeta": "sban v0 n2",
+        "banned id": ID + 2,
+        "last moderator id": 0,
+        "unban time point": 18446744073709551615,
+        "times banned": 1,
+        "ban type": "suspended",
+    }
+    assert second["ban type"] == "censored"
+    assert abs(second["unban time point"] / 1000 - time.time() - 3600) < 60
+    assert roles.roles.item(0, 0).text() == str(ID)
+    assert roles.bans.item(0, 2).text() == "Permanent"
+
+    roles.roles.selectRow(0)
+    roles.role.setCurrentText("Moderator")
+    roles.role_add.click()
+    roles.bans.selectRow(0)
+    roles.ban_remove.click()
+    window.save_button.click()
+    data = privileges(save_dir)
+    assert data["roles"] == [{"bbmeta": "ssrl v0 n1", "platform id": ID, "role": "moderator"}]
+    assert data["bans"] == [{"bbmeta": "sban v0 n1", **second}]
+
+
+def test_tag_version_is_kept(window, save_dir):
+    data = {"roles": [{"bbmeta": "ssrl v3 n1", "platform id": ID, "role": "vip"}], "bans": []}
+    (save_dir / "server_privilege.sprv").write_text(json.dumps(data), "utf-8")
+    window.reload()
+    window.roles.role_id.setText(str(ID + 1))
+    window.roles.role_add.click()
+    window.save_button.click()
+    assert [entry.get("bbmeta") for entry in privileges(save_dir)["roles"]] == ["ssrl v3 n2", None]
+
+
+def test_bad_steam_id(window, monkeypatch):
+    shown = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: shown.append(args[2]))
+    for text in ("", "abc", "123", "76561190000000001"):
+        window.roles.role_id.setText(text)
+        window.roles.role_add.click()
+    assert len(shown) == 4 and not window.dirty
+
+
+def test_damaged_roles_file(window, save_dir):
+    (save_dir / "server_privilege.sprv").write_text("{", "utf-8")
+    window.reload()
+    assert "cannot be read" in window.roles.error.text()
+    assert not window.roles.role_add.isEnabled()
+    assert window.server.name.text() == "Test Server"

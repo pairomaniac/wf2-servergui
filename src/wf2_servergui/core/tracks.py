@@ -1,4 +1,4 @@
-"""Track names from the installed game data. Read only."""
+"""Names from the installed game data. Read only."""
 
 import re
 import struct
@@ -146,6 +146,16 @@ def ai_sets(install: Path) -> dict[str, str]:
         path = f"{AI_SETS}/{file.name}"
         names[path] = _texts(file, ("VEHICLE_AI_SET_NAME",), [])[0] or file.stem
     return names
+
+
+def car_names(install: Path) -> dict[str, str]:
+    """Names by car id, sorted by name."""
+    names = {}
+    for folder in (install / "data/vehicle").glob("*"):
+        if folder.is_dir() and folder.name != "shared":
+            file = folder / "career/default.cavs"
+            names[folder.name] = _texts(file, ("VEHICLE_NAME",), [])[0] or folder.name
+    return dict(sorted(names.items(), key=lambda item: item[1].lower()))
 
 
 def _weathers(install: Path, event: Path) -> tuple[str, ...]:

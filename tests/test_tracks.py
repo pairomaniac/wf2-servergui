@@ -68,6 +68,14 @@ def test_ai_sets(install):
     assert tracks.ai_sets(install) == {f"{path}/a.aist": "Muscle Cars", f"{path}/b.aist": "b"}
 
 
+def test_car_names(install):
+    for car in ("car01", "bus", "shared"):
+        (install / "data/vehicle" / car / "career").mkdir(parents=True)
+    file = install / "data/vehicle/car01/career/default.cavs"
+    file.write_bytes(packed(localised("VEHICLE_NAME_1_2", "Slayer")))
+    assert list(tracks.car_names(install).items()) == [("bus", "bus"), ("car01", "Slayer")]
+
+
 def test_allowed_weathers(install):
     folder = install / "data/property"
     (folder / "weather").mkdir()

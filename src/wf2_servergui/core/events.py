@@ -1,16 +1,13 @@
-"""Event loops (.becl) and cups."""
+"""Event loops (.becl)."""
 
-import copy
 import re
 import struct
-from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
 
-from .files import JsonFile, SaveRefused
+from .files import ListFile
 from .tracks import Track, unpack
 
-CUP_FILE = "server_cup_config.ccnl"
 BINARY = b"\x07\0\0\0"  # first bytes of a shipped property file
 MAX_EVENTS = 1024
 FLAGS = (
@@ -25,27 +22,6 @@ FLAGS = (
     "disable class c",
     "disable class d",
 )
-# name: (section, key, default)
-FIELDS = {
-    "track": ("level", "level id", ""),
-    "mode": ("level", "game mode id", ""),
-    "weather": ("level", "weather path", ""),
-    "ai_set": ("level", "ai set path", ""),
-    "laps": ("rules", "laps", 3),
-    "minutes": ("rules", "time limit", 5),
-    "cars": ("rules", "max number of participants", 24),
-    "reset_delay": ("rules", "car reset delay (seconds)", 2),
-    "flags": ("rules", "flags", ""),
-    "damage": ("rules", "vehicle damage id", ""),
-    "bots": ("", "bot count", 0),
-}
-LIMITS = {
-    "laps": (1, 500),
-    "minutes": (1, 1440),
-    "cars": (1, 24),
-    "bots": (0, 24),
-    "reset_delay": (0, 20),
-}
 
 
 @dataclass
@@ -59,35 +35,31 @@ class Event:
     bots: str
 
 
-@dataclass
-class Cup:
-    name: str
-    description: str
-    loop: str
+class EventLoop(ListFile):
+    """A custom event loop."""
 
-
-class EventLoop(JsonFile):
-    """A custom event loop. Races are counted from 0."""
-
-    def __init__(self, path: Path) -> None:
-        super().__init__(path)
-        self.events = self.data.get("events")
-        if not isinstance(self.events, list) or not all(isinstance(e, dict) for e in self.events):
-            raise ValueError("no list of events")
-
-    def get(self, index: int, field: str) -> str | int:
-        """The default stands in for a value that is missing or has the wrong type."""
-        section, key, default = FIELDS[field]
-        value = _section(self.events[index], section).get(key)
-        return value if type(value) is type(default) else default
-
-    def set(self, index: int, field: str, value: str | int) -> None:
-        section, key, _ = FIELDS[field]
-        event = self.events[index]
-        values = _section(event, section)
-        if section and values is not _raw_section(event, section):
-            event[section] = [values]
-        values[key] = value
+    LIST = "events"
+    NOUN = "race"
+    FIELDS = {
+        "track": ("level", "level id", ""),
+        "mode": ("level", "game mode id", ""),
+        "weather": ("level", "weather path", ""),
+        "ai_set": ("level", "ai set path", ""),
+        "laps": ("rules", "laps", 3),
+        "minutes": ("rules", "time limit", 5),
+        "cars": ("rules", "max number of participants", 24),
+        "reset_delay": ("rules", "car reset delay (seconds)", 2),
+        "flags": ("rules", "flags", ""),
+        "damage": ("rules", "vehicle damage id", ""),
+        "bots": ("", "bot count", 0),
+    }
+    LIMITS = {
+        "laps": (1, 500),
+        "minutes": (1, 1440),
+        "cars": (1, 24),
+        "bots": (0, 24),
+        "reset_delay": (0, 20),
+    }
 
     def set_track(self, index: int, track: Track, old: Track | None) -> None:
         """Also changes the race type, unless it was not the usual one for the old track."""
@@ -99,52 +71,20 @@ class EventLoop(JsonFile):
 
     def add(self, track: Track) -> int:
         """Add a race with the last one's rules. Returns its index."""
-        self.events.append(copy.deepcopy(self.events[-1]) if self.events else {})
-        index = len(self.events) - 1
-        if index == 0:
-            for field, (_, _, default) in FIELDS.items():
-                self.set(index, field, default)
+        index = self.append()
         self.set_track(index, track, None)
-        self._drop_count()
         return index
 
-    def duplicate(self, index: int) -> int:
-        self.events.insert(index + 1, copy.deepcopy(self.events[index]))
-        self._drop_count()
-        return index + 1
-
-    def remove(self, index: int) -> None:
-        del self.events[index]
-        self._drop_count()
-
-    def move(self, index: int, target: int) -> None:
-        self.events.insert(target, self.events.pop(index))
-        self._drop_count()
-
-    def _drop_count(self) -> None:
-        """The first event's tag ends in the number of events. The server saves files without it."""
-        for event in self.events:
-            event.pop("bbmeta", None)
-
     def problems(self) -> list[str]:
-        found = []
-        if len(self.events) > MAX_EVENTS:
-            found.append(f"at most {MAX_EVENTS} races")
-        for index in range(len(self.events)):
-            for field, (low, high) in LIMITS.items():
-                if not low <= self.get(index, field) <= high:
-                    key = FIELDS[field][1]
-                    found.append(f"race {index + 1}: {key} must be {low}-{high}")
-        return found
-
-    def save(self, is_running: Callable[[], bool]) -> Path:
-        problems = self.problems()
-        if problems:
-            raise SaveRefused("\n".join(problems))
-        return super().save(is_running)
+        too_many = [f"at most {MAX_EVENTS} races"] if len(self.items) > MAX_EVENTS else []
+        return too_many + super().problems()
 
     def rows(self) -> list[Event]:
-        return [_event(event) for event in self.events]
+        fields = ("track", "mode", "laps", "minutes", "bots")
+        return [
+            Event(*(self.text(index, field) for field in fields))
+            for index in range(len(self.items))
+        ]
 
 
 def usual_mode(track: Track) -> str:
@@ -179,56 +119,11 @@ def copy_loop(save_dir: Path, source: str, name: str) -> None:
         file.write(data)
 
 
-def read_cups(save_dir: Path) -> list[Cup]:
-    """Raises OSError or ValueError."""
-    cups = JsonFile(save_dir / CUP_FILE).data.get("cups")
-    if not isinstance(cups, list):
-        raise ValueError("no list of cups")
-    return [
-        Cup(
-            name=str(cup.get("cup name", "")),
-            description=str(cup.get("cup description", "")),
-            loop=str(cup.get("event loop", "")),
-        )
-        for cup in cups
-        if isinstance(cup, dict)
-    ]
-
-
-def cup_loop_path(cup: Cup, save_dir: Path, server_dir: Path | None) -> Path:
-    """Shipped loops are under the server's data/, custom ones in the save folder."""
-    if cup.loop.startswith("data/") and server_dir:
-        return server_dir / cup.loop
-    return save_dir / cup.loop
-
-
 def read_events(path: Path) -> list[Event]:
     """Read a JSON event loop or a shipped binary one. Raises OSError or ValueError."""
     with path.open("rb") as file:
         binary = file.read(4) == BINARY
     return _binary_events(unpack(path)) if binary else EventLoop(path).rows()
-
-
-def _raw_section(event: dict, section: str) -> dict | None:
-    value = event.get(section)
-    if isinstance(value, list) and value and isinstance(value[0], dict):
-        return value[0]
-    return None
-
-
-def _section(event: dict, section: str) -> dict:
-    if not section:
-        return event
-    found = _raw_section(event, section)
-    return {} if found is None else found
-
-
-def _event(event: dict) -> Event:
-    def text(field: str) -> str:
-        section, key, _ = FIELDS[field]
-        return str(_section(event, section).get(key, ""))
-
-    return Event(text("track"), text("mode"), text("laps"), text("minutes"), text("bots"))
 
 
 def _binary_events(data: bytes) -> list[Event]:

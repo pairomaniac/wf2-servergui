@@ -3,7 +3,7 @@
 GUI for configuring and running a Wreckfest 2 dedicated server, for Windows and Linux (Steam/Proton).
 
 **Early development.** It edits the server's main settings (`server_config.scnf`) and the
-event loops, and shows the cups and tracks. It starts and stops the server, sends console commands and shows the
+event loops, cups, roles and bans, and shows the tracks. It starts and stops the server, sends console commands and shows the
 log. Settings can be saved only while the server is stopped; every save makes a backup beside the
 file. Backups contain the server password.
 

@@ -1,0 +1,83 @@
+"""server_privilege.sprv: roles and bans, by Steam ID."""
+
+import re
+import time
+from pathlib import Path
+
+from .files import JsonFile
+
+FILE_NAME = "server_privilege.sprv"
+ROLES = ("admin", "moderator", "leader", "vip")
+BAN_TYPES = ("suspended", "silenced", "censored")
+PERMANENT = 2**64 - 1
+FIRST_STEAM_ID = 76561197960265728
+
+
+class PrivilegeFile(JsonFile):
+    def __init__(self, save_dir: Path) -> None:
+        super().__init__(
+            save_dir / FILE_NAME, {"bbmeta": "sprv v0 n1", "roles": [], "bans": []}
+        )
+        self.roles = self._list("roles")
+        self.bans = self._list("bans")
+
+    def _list(self, key: str) -> list[dict]:
+        value = self.data.setdefault(key, [])
+        if not isinstance(value, list) or not all(isinstance(item, dict) for item in value):
+            raise ValueError(f"{key}: not a list of objects")
+        return value
+
+    def set_role(self, steam_id: int, role: str) -> None:
+        """Add a user, or change the role of one that is there."""
+        for entry in self.roles:
+            if entry.get("platform id") == steam_id:
+                entry["role"] = role
+                return
+        self.roles.append({"platform id": steam_id, "role": role})
+        tag(self.roles, "ssrl")
+
+    def remove_role(self, index: int) -> None:
+        del self.roles[index]
+        tag(self.roles, "ssrl")
+
+    def set_ban(self, steam_id: int, kind: str, minutes: int | None) -> None:
+        """Ban a user, or change the ban. Without minutes it is permanent."""
+        until = PERMANENT if minutes is None else int((time.time() + minutes * 60) * 1000)
+        for entry in self.bans:
+            if entry.get("banned id") == steam_id:
+                entry.update({"unban time point": until, "ban type": kind})
+                return
+        self.bans.append(
+            {
+                "banned id": steam_id,
+                "last moderator id": 0,
+                "unban time point": until,
+                "times banned": 1,
+                "ban type": kind,
+            }
+        )
+        tag(self.bans, "sban")
+
+    def remove_ban(self, index: int) -> None:
+        del self.bans[index]
+        tag(self.bans, "sban")
+
+
+def tag(entries: list[dict], kind: str) -> None:
+    """Only the first entry has a tag, which ends in the number of entries.
+
+    The server hangs at start if it is missing. The version in an existing tag is kept.
+    """
+    old = [str(entry.pop("bbmeta")) for entry in entries if "bbmeta" in entry]
+    version = re.match(rf"{kind} v\d+", old[0]) if old else None
+    if entries:
+        name = version.group() if version else f"{kind} v0"
+        entries[0] = {"bbmeta": f"{name} n{len(entries)}", **entries[0]}
+
+
+def parse_steam_id(text: str) -> int:
+    """Raises ValueError with a text for the user."""
+    text = text.strip()
+    if text.isascii() and text.isdecimal() and len(text) == 17 and int(text) > FIRST_STEAM_ID:
+        return int(text)
+    raise ValueError("A Steam ID has 17 digits and begins with 7656119.")

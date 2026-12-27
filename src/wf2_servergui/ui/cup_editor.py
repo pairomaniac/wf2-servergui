@@ -1,0 +1,152 @@
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtWidgets import (
+    QCheckBox,
+    QComboBox,
+    QFormLayout,
+    QGroupBox,
+    QHBoxLayout,
+    QLabel,
+    QLineEdit,
+    QListWidget,
+    QListWidgetItem,
+    QSpinBox,
+    QVBoxLayout,
+)
+
+from wf2_servergui.core.cups import ALL, EXCEPT, FLAGS, ONLY, START_ORDERS, CupFile
+from wf2_servergui.core.server_config import set_flag, split_flags
+
+from .event_editor import fill
+
+CAR_RULES = {ALL: "All cars", ONLY: "Only the ticked cars", EXCEPT: "All but the ticked cars"}
+NUMBERS = {
+    "best_lap": "Best lap bonus",
+    "high_score": "Highest score bonus",
+    "multiplier": "Last race multiplier",
+}
+
+
+class CupEditor(QGroupBox):
+    """The fields of one cup."""
+
+    changed = Signal()
+
+    def __init__(self) -> None:
+        super().__init__("Cup settings")
+        self.cups: CupFile | None = None
+        self.index = -1
+        self.car_names: dict[str, str] = {}
+        self.locked = False
+
+        self.lines = {field: QLineEdit() for field in ("name", "description", "points")}
+        for field, line in self.lines.items():
+            line.textEdited.connect(lambda text, field=field: self.write(field, text))
+        self.lines["points"].setToolTip("Points for each finishing position, separated by ;")
+        self.loop = QComboBox()
+        self.loop.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.order = QComboBox()
+        for field, combo in (("loop", self.loop), ("start_order", self.order)):
+            combo.currentIndexChanged.connect(
+                lambda _, field=field, combo=combo: self.write(field, combo.currentData())
+            )
+        self.numbers = {field: QSpinBox() for field in NUMBERS}
+        for field, box in self.numbers.items():
+            box.valueChanged.connect(lambda value, field=field: self.write(field, value))
+        self.no_bots = QCheckBox("No points for bots")
+        self.no_bots.toggled.connect(
+            lambda on: self.write(
+                "flags", set_flag(self.cups.get(self.index, "flags"), FLAGS[0], on, FLAGS)
+            )
+        )
+        self.rule = QComboBox()
+        for rule, label in CAR_RULES.items():
+            self.rule.addItem(label, rule)
+        self.rule.currentIndexChanged.connect(self.write_cars)
+        self.cars = QListWidget()
+        self.cars.setMinimumHeight(60)
+        self.cars.itemChanged.connect(self.write_cars)
+        self.car_note = QLabel()
+        self.car_note.setWordWrap(True)
+
+        form = QFormLayout()
+        form.addRow("Name", self.lines["name"])
+        form.addRow("Description", self.lines["description"])
+        form.addRow("Races", self.loop)
+        form.addRow("Start order", self.order)
+        form.addRow("Points by position", self.lines["points"])
+        for field, label in NUMBERS.items():
+            form.addRow(label, self.numbers[field])
+        form.addRow("", self.no_bots)
+        right = QVBoxLayout()
+        right.addWidget(self.rule)
+        right.addWidget(self.cars, 1)
+        right.addWidget(self.car_note)
+        layout = QHBoxLayout(self)
+        layout.addLayout(form, 3)
+        layout.addLayout(right, 2)
+
+    def load(self, cups: CupFile, index: int, loops: dict[str, str]) -> None:
+        self.cups = cups
+        self.index = index
+        for field, line in self.lines.items():
+            line.setText(cups.get(index, field))
+            line.setCursorPosition(0)
+        fill(self.loop, loops, cups.get(index, "loop"))
+        orders = {order: order.capitalize() for order in START_ORDERS}
+        fill(self.order, orders, cups.get(index, "start_order"))
+        for field, box in self.numbers.items():
+            value = cups.get(index, field)
+            low, high = cups.LIMITS[field]
+            with QSignalBlocker(box):
+                box.setRange(min(low, value), max(high, value))
+                box.setValue(value)
+        with QSignalBlocker(self.no_bots):
+            flags = split_flags(cups.get(index, "flags"), FLAGS)[0]
+            self.no_bots.setChecked(FLAGS[0] in flags)
+        rule, chosen = cups.cars(index) or (ALL, set())
+        with QSignalBlocker(self.rule):
+            self.rule.setCurrentIndex(self.rule.findData(rule))
+        with QSignalBlocker(self.cars):
+            self.cars.clear()
+            unknown = {car: car for car in sorted(chosen - self.car_names.keys())}
+            for car, name in {**self.car_names, **unknown}.items():
+                item = QListWidgetItem(name, self.cars)
+                item.setToolTip(car)
+                item.setData(Qt.ItemDataRole.UserRole, car)
+                item.setCheckState(
+                    Qt.CheckState.Checked if car in chosen else Qt.CheckState.Unchecked
+                )
+        self.show_car_state()
+
+    def set_locked(self, locked: bool) -> None:
+        self.locked = locked
+        self.setEnabled(not locked)
+
+    def show_car_state(self) -> None:
+        known = self.cups.cars(self.index) is not None
+        note = "" if known else "This cup has car rules that cannot be edited here. They are kept."
+        if known and self.rule.currentData() != ALL and not self.ticked():
+            note = "Tick at least one car. Without any, all cars are allowed."
+        self.car_note.setText(note)
+        self.car_note.setVisible(bool(note))
+        self.rule.setEnabled(known)
+        self.cars.setEnabled(known and self.rule.currentData() != ALL)
+
+    def ticked(self) -> set[str]:
+        items = (self.cars.item(row) for row in range(self.cars.count()))
+        return {
+            item.data(Qt.ItemDataRole.UserRole)
+            for item in items
+            if item.checkState() == Qt.CheckState.Checked
+        }
+
+    def write(self, field: str, value: str | int) -> None:
+        self.cups.set(self.index, field, value)
+        self.changed.emit()
+
+    def write_cars(self) -> None:
+        self.cups.set_cars(self.index, self.rule.currentData(), self.ticked())
+        self.show_car_state()
+        self.changed.emit()

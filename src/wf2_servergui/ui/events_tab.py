@@ -20,19 +20,20 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from wf2_servergui.core.cups import MAX_CUPS, CupFile, cup_loop_path, cup_loops
 from wf2_servergui.core.events import (
     Event,
     EventLoop,
     copy_loop,
-    cup_loop_path,
     event_loops,
     loop_path,
-    read_cups,
     read_events,
 )
+from wf2_servergui.core.files import ListFile
 from wf2_servergui.core.server_config import ServerConfig
 from wf2_servergui.core.tracks import Track
 
+from .cup_editor import CupEditor
 from .event_editor import MODES, EventEditor
 
 HEADERS = ["#", "Track", "Layout", "Race", "Laps", "Time", "Bots"]
@@ -58,6 +59,9 @@ class EventsTab(QWidget):
         self.can_send = False
         self.shown_loop: str | None = None
         self.shown_track: Track | None = None
+        self.cups: CupFile | None = None
+        self.shown_cup = -1
+        self.cups_shown = False  # the Cups heading or one of the cups
 
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
@@ -89,6 +93,17 @@ class EventsTab(QWidget):
             button = QPushButton(label)
             button.clicked.connect(action)
             self.edit_buttons[label] = button
+        self.cup_editor = CupEditor()
+        self.cup_editor.changed.connect(self.cup_edited)
+        self.start_cup_button = QPushButton("Start this cup")
+        self.start_cup_button.clicked.connect(
+            lambda: self.command.emit(f"cup start {self.shown_cup + 1}")  # counted from 1
+        )
+        self.end_cup_button = QPushButton("End cup")
+        self.end_cup_button.setToolTip("Ends the cup that is being played, whichever it is")
+        self.end_cup_button.clicked.connect(lambda: self.command.emit("cup abandon"))
+        self.new_cup_button = QPushButton("New cup")
+        self.new_cup_button.clicked.connect(self.new_cup)
         self.ai_note = QLabel()
         self.ai_note.setWordWrap(True)
         self.ai_button = QPushButton("Use default")
@@ -124,6 +139,9 @@ class EventsTab(QWidget):
             self.jump_button,
             self.copy_button,
             self.use_button,
+            self.new_cup_button,
+            self.start_cup_button,
+            self.end_cup_button,
         ):
             top.addWidget(button)
         right = QWidget()
@@ -142,6 +160,7 @@ class EventsTab(QWidget):
         edit_row.addStretch()
         layout.addLayout(edit_row)
         layout.addWidget(self.editor)
+        layout.addWidget(self.cup_editor)
         layout.addStretch()
         split = QSplitter()
         split.addWidget(self.tree)
@@ -152,12 +171,17 @@ class EventsTab(QWidget):
         QVBoxLayout(self).addWidget(split)
 
     def set_game_data(
-        self, server_dir: Path | None, tracks: list[Track], ai_sets: dict[str, str]
+        self,
+        server_dir: Path | None,
+        tracks: list[Track],
+        ai_sets: dict[str, str],
+        cars: dict[str, str],
     ) -> None:
         self.server_dir = server_dir
         self.tracks = tracks
         self.ai_sets = ai_sets
         self.editor.set_game_data(tracks, ai_sets)
+        self.cup_editor.car_names = cars
 
     def active_loop(self) -> str:
         name = self.config.game.get("event loop name") if self.config else None
@@ -166,7 +190,7 @@ class EventsTab(QWidget):
     def load(self, config: ServerConfig, save_dir: Path) -> None:
         self.config = config
         self.save_dir = save_dir
-        shown = self.shown_loop
+        shown, shown_cup = self.shown_loop, self.shown_cup
         self.tree.clear()
         self.loops = {}
         self.target = self.active_loop()
@@ -179,17 +203,15 @@ class EventsTab(QWidget):
         }
         self.mark_loops()
 
-        cups = self.group("Cups")
+        self.cup_group = self.group("Cups")
+        self.cup_group.setData(0, SHOW, self.show_cups)
         try:
-            for cup in read_cups(save_dir):
-                path = cup_loop_path(cup, save_dir, self.server_dir)
-                show = lambda cup=cup, path=path: self.show_events(  # noqa: E731
-                    cup.name, cup.description, path
-                )
-                self.entry(cups, cup.name or "(no name)", show)
+            self.cups = CupFile(save_dir)
+            self.cups_error = ""
         except (OSError, ValueError) as error:
-            text = f"The cups cannot be read: {error}"
-            self.entry(cups, "Cannot be read", lambda: self.show_text("Cups", text))
+            self.cups = None
+            self.cups_error = f"The cups cannot be read: {error}"
+        self.fill_cups()
 
         races = self.group("Single races")
         for _, layouts in groupby(self.tracks, key=lambda track: track.venue_id):
@@ -201,7 +223,10 @@ class EventsTab(QWidget):
             )
             for track in layouts:
                 self.entry(venue, track.layout, lambda track=track: self.show_track(track))
-        self.tree.setCurrentItem(self.loop_items.get(shown) or self.loop_items.get(active) or loops)
+        cup = self.cup_group.child(shown_cup) if shown_cup >= 0 else None
+        self.tree.setCurrentItem(
+            cup or self.loop_items.get(shown) or self.loop_items.get(active) or loops
+        )
 
     def group(self, title: str) -> QTreeWidgetItem:
         item = QTreeWidgetItem(self.tree, [title])
@@ -226,9 +251,59 @@ class EventsTab(QWidget):
     def show_item(self, item: QTreeWidgetItem | None) -> None:
         self.shown_loop = None
         self.shown_track = None
+        self.shown_cup = -1
+        self.cups_shown = False
         if item is not None:
             item.data(0, SHOW)()
         self.update_buttons()
+
+    def fill_cups(self) -> None:
+        with QSignalBlocker(self.tree):
+            self.cup_group.takeChildren()
+            for index in range(len(self.cups.items) if self.cups else 0):
+                self.entry(self.cup_group, "", lambda index=index: self.show_cup(index))
+        self.mark_cups()
+
+    def mark_cups(self) -> None:
+        for index in range(self.cup_group.childCount()):
+            text = self.cups.get(index, "name") or "(no name)"
+            self.cup_group.child(index).setText(0, text)
+        self.cup_group.setText(0, "Cups *" if self.cups and self.cups.changed else "Cups")
+
+    def show_cups(self) -> None:
+        self.cups_shown = True
+        count = len(self.cups.items) if self.cups else 0
+        self.show_text("Cups", self.cups_error or f"{count} of at most {MAX_CUPS} cups.")
+
+    def show_cup(self, index: int) -> None:
+        self.cups_shown = True
+        self.shown_cup = index
+        self.cup_editor.load(self.cups, index, cup_loops(self.save_dir, self.server_dir))
+        self.show_cup_races()
+
+    def show_cup_races(self) -> None:
+        name = self.cups.get(self.shown_cup, "name")
+        loop = self.cups.get(self.shown_cup, "loop")
+        if loop:
+            self.show_events(name, "", cup_loop_path(loop, self.save_dir, self.server_dir))
+        else:
+            self.show_text(name, "Choose the races below.")
+
+    def cup_edited(self) -> None:
+        self.show_cup_races()
+        self.mark_cups()
+        self.update_buttons()
+        self.changed.emit()
+
+    def new_cup(self) -> None:
+        self.cups_restructured(self.cups.append_default())
+
+    def cups_restructured(self, index: int) -> None:
+        self.fill_cups()
+        item = self.cup_group.child(min(index, len(self.cups.items) - 1)) or self.cup_group
+        self.tree.setCurrentItem(item)
+        self.show_item(item)
+        self.changed.emit()
 
     def show_loop(self, name: str) -> None:
         self.shown_loop = name
@@ -318,19 +393,32 @@ class EventsTab(QWidget):
 
     def select_race(self) -> None:
         loop, row = self.loop(), self.table.currentRow()
-        selected = loop is not None and 0 <= row < len(loop.events)
+        selected = loop is not None and 0 <= row < len(loop.items)
         self.editor.load(loop if selected else None, row)
         self.update_buttons()
 
     def move(self, step: int) -> None:
+        if self.shown_cup >= 0:
+            index = self.shown_cup
+            self.cups.move(index, index + step)
+            self.cups_restructured(index + step)
+            return
         row = self.table.currentRow()
         self.loop().move(row, row + step)
         self.restructured(row + step)
 
     def duplicate(self) -> None:
+        if self.shown_cup >= 0:
+            self.cups_restructured(self.cups.duplicate(self.shown_cup))
+            return
         self.restructured(self.loop().duplicate(self.table.currentRow()))
 
     def remove(self) -> None:
+        if self.shown_cup >= 0:
+            index = self.shown_cup
+            self.cups.remove(index)
+            self.cups_restructured(index)
+            return
         row = self.table.currentRow()
         self.loop().remove(row)
         self.restructured(row)
@@ -366,7 +454,7 @@ class EventsTab(QWidget):
             return []
         return [
             index
-            for index in range(len(loop.events))
+            for index in range(len(loop.items))
             if (path := loop.get(index, "ai_set"))
             and path not in self.ai_sets
             and not (self.server_dir / path).is_file()
@@ -378,15 +466,13 @@ class EventsTab(QWidget):
         self.edited()
         self.select_race()
 
-    def changed_loops(self) -> list[EventLoop]:
-        return [loop for loop in self.loops.values() if loop.changed]
+    def files(self) -> list[ListFile]:
+        return [*self.loops.values(), *([self.cups] if self.cups else [])]
 
-    def problems(self) -> list[str]:
-        return [
-            f"{loop.path.stem}, {problem}"
-            for loop in self.changed_loops()
-            for problem in loop.problems()
-        ]
+    def clear(self) -> None:
+        """Forget the opened files and their unsaved changes."""
+        self.loops = {}
+        self.cups = None
 
     def play_track(self) -> None:
         self.command.emit(f"level {self.shown_track.id}")
@@ -423,16 +509,29 @@ class EventsTab(QWidget):
         self.jump_button.setEnabled(running_loop and bool(self.table.selectedItems()))
         self.jump_button.setToolTip("Select a race in the list first")
         row = self.table.currentRow() if loop and self.table.selectedItems() else -1
-        count = len(loop.events) if loop else 0
+        count = len(loop.items) if loop else 0
         can_edit = loop is not None and not self.locked
-        for label, button in self.edit_buttons.items():
-            button.setVisible(loop is not None)
-            button.setEnabled(can_edit and row >= 0)
-        if can_edit and row >= 0:
-            self.edit_buttons["Move up"].setEnabled(row > 0)
-            self.edit_buttons["Move down"].setEnabled(row < count - 1)
         self.editor.setVisible(row >= 0)
         self.editor.setEnabled(can_edit)
+
+        # The buttons below the table are for the selected race, or for the shown cup.
+        cup = self.shown_cup
+        cups = len(self.cups.items) if self.cups else 0
+        position, length = (cup, cups) if cup >= 0 else (row, count)
+        for button in self.edit_buttons.values():
+            button.setVisible(loop is not None or cup >= 0)
+            button.setEnabled(position >= 0 and not self.locked)
+        if position >= 0 and not self.locked:
+            self.edit_buttons["Move up"].setEnabled(position > 0)
+            self.edit_buttons["Move down"].setEnabled(position < length - 1)
+            self.edit_buttons["Duplicate"].setEnabled(cup < 0 or cups < MAX_CUPS)
+        self.cup_editor.setVisible(cup >= 0)
+        self.cup_editor.set_locked(self.locked)
+        self.new_cup_button.setVisible(self.cups_shown and self.cups is not None)
+        self.new_cup_button.setEnabled(not self.locked and cups < MAX_CUPS)
+        cups_running = self.can_send and not (self.cups and self.cups.changed)
+        self.start_cup_button.setVisible(cup >= 0 and cups_running)
+        self.end_cup_button.setVisible(self.cups_shown and self.can_send)
         self.add_button.setVisible(self.shown_track is not None and bool(self.target))
         self.add_button.setText(f"Add to {self.target}")
         self.add_button.setEnabled(not self.locked)

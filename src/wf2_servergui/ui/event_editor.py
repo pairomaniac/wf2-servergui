@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
 )
 
-from wf2_servergui.core.events import FLAGS, LIMITS, EventLoop
+from wf2_servergui.core.events import FLAGS, EventLoop
 from wf2_servergui.core.server_config import set_flag, split_flags
 from wf2_servergui.core.tracks import Track
 
@@ -106,7 +106,7 @@ class EventEditor(QGroupBox):
             fill(combo, self.choices[field], loop.get(index, field))
         for field, box in self.numbers.items():
             value = loop.get(index, field)
-            low, high = LIMITS[field]
+            low, high = loop.LIMITS[field]
             with QSignalBlocker(box):
                 box.setRange(min(low, value), max(high, value))
                 box.setValue(value)

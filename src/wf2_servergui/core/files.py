@@ -36,11 +36,18 @@ def write_atomic(path: Path, raw: bytes) -> None:
 class JsonFile:
     """Edit `data` in place, then save. Unknown keys and key order stay as they were."""
 
-    def __init__(self, path: Path) -> None:
-        """Raises OSError, or ValueError if the file is not a JSON object in UTF-8."""
+    def __init__(self, path: Path, default: dict | None = None) -> None:
+        """Raises OSError, or ValueError if the file is not a JSON object in UTF-8.
+
+        With a default the file may be missing. Saving then creates it.
+        """
         self.path = path.resolve()
-        self._raw = self.path.read_bytes()
-        self.data = json.loads(self._raw.decode("utf-8-sig"))
+        if default is not None and not self.path.exists():
+            self._raw = b""
+            self.data = copy.deepcopy(default)
+        else:
+            self._raw = self.path.read_bytes()
+            self.data = json.loads(self._raw.decode("utf-8-sig"))
         if not isinstance(self.data, dict):
             raise ValueError("not a JSON object")
         self._loaded = copy.deepcopy(self.data)
@@ -49,8 +56,14 @@ class JsonFile:
     def changed(self) -> bool:
         return self.data != self._loaded
 
+    def problems(self) -> list[str]:
+        """Reasons why the data may not be saved."""
+        return []
+
     def _encode(self) -> bytes:
         """Follow the loaded file's indent, line endings, BOM and final newline."""
+        if not self._raw:
+            return (json.dumps(self.data, ensure_ascii=False, indent=4) + "\n").encode("utf-8")
         body = self._raw.removeprefix(BOM)
         indent = re.match(rb"\s*\{\r?\n([ \t]+)", body)
         text = json.dumps(
@@ -65,20 +78,116 @@ class JsonFile:
             text = text.replace("\n", "\r\n")
         return (BOM if self._raw.startswith(BOM) else b"") + text.encode("utf-8")
 
-    def save(self, is_running: Callable[[], bool]) -> Path:
+    def save(self, is_running: Callable[[], bool]) -> Path | None:
         """Back up the old file, write the new one and return the backup's path.
 
-        Raises SaveRefused if the server runs or the file has changed since it was loaded.
+        Raises SaveRefused if there are problems, the server runs or the file has changed since it
+        was loaded.
         """
+        problems = self.problems()
+        if problems:
+            raise SaveRefused("\n".join(problems))
         raw = self._encode()
         if is_running():
             raise SaveRefused("The server is running and would overwrite the file on shutdown.")
-        if not self.path.exists() or self.path.read_bytes() != self._raw:
-            raise SaveRefused("The file has changed on disk since it was loaded.")
-        stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-        backup = self.path.with_name(f"{self.path.name}.{stamp}.bak")
-        shutil.copy2(self.path, backup)
+        exists = self.path.exists()
+        if exists != bool(self._raw) or (exists and self.path.read_bytes() != self._raw):
+            raise SaveRefused(f"{self.path.name} has changed on disk since it was loaded.")
+        backup = None
+        if exists:
+            stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
+            backup = self.path.with_name(f"{self.path.name}.{stamp}.bak")
+            shutil.copy2(self.path, backup)
         write_atomic(self.path, raw)
         self._raw = raw
         self._loaded = copy.deepcopy(self.data)
         return backup
+
+
+class ListFile(JsonFile):
+    """A file that is mainly a list of objects. Items are counted from 0."""
+
+    LIST = ""  # the list's key
+    NOUN = ""  # what an item is called in problems
+    # name: (section or empty, key, default). A section is a list holding one object.
+    FIELDS: dict[str, tuple[str, str, str | int]] = {}
+    LIMITS: dict[str, tuple[int, int]] = {}
+
+    def __init__(self, path: Path, default: dict | None = None) -> None:
+        super().__init__(path, default)
+        self.items = self.data.get(self.LIST)
+        if not isinstance(self.items, list) or not all(isinstance(i, dict) for i in self.items):
+            raise ValueError(f"no list of {self.LIST}")
+
+    def get(self, index: int, field: str) -> str | int:
+        """The default stands in for a value that is missing or has the wrong type."""
+        section, key, default = self.FIELDS[field]
+        value = (self._part(index, section) or {}).get(key)
+        return value if type(value) is type(default) else default
+
+    def text(self, index: int, field: str) -> str:
+        """The value for showing. Empty if it is missing."""
+        section, key, _ = self.FIELDS[field]
+        return str((self._part(index, section) or {}).get(key, ""))
+
+    def set(self, index: int, field: str, value: str | int) -> None:
+        section, key, _ = self.FIELDS[field]
+        values = self._part(index, section)
+        if values is None:
+            values = {}
+            self.items[index][section] = [values]
+        values[key] = value
+
+    def _part(self, index: int, section: str) -> dict | None:
+        item = self.items[index]
+        if not section:
+            return item
+        value = item.get(section)
+        if isinstance(value, list) and value and isinstance(value[0], dict):
+            return value[0]
+        return None
+
+    def append(self) -> int:
+        """Add a copy of the last item, or one with the defaults. Returns its index."""
+        if self.items:
+            return self.duplicate(len(self.items) - 1)
+        return self.append_default()
+
+    def append_default(self) -> int:
+        self.items.append({})
+        index = len(self.items) - 1
+        for field, (_, _, default) in self.FIELDS.items():
+            self.set(index, field, default)
+        drop_count(self.items)
+        return index
+
+    def duplicate(self, index: int) -> int:
+        self.items.insert(index + 1, copy.deepcopy(self.items[index]))
+        drop_count(self.items)
+        return index + 1
+
+    def remove(self, index: int) -> None:
+        del self.items[index]
+        drop_count(self.items)
+
+    def move(self, index: int, target: int) -> None:
+        self.items.insert(target, self.items.pop(index))
+        drop_count(self.items)
+
+    def problems(self) -> list[str]:
+        found = []
+        for index in range(len(self.items)):
+            for field, (low, high) in self.LIMITS.items():
+                if not low <= self.get(index, field) <= high:
+                    key = self.FIELDS[field][1]
+                    found.append(f"{self.NOUN} {index + 1}: {key} must be {low}-{high}")
+        return found
+
+
+def drop_count(items: list[dict]) -> None:
+    """The first item's tag ends in the number of items.
+
+    The server loads event loops and cups without it, but not roles and bans.
+    """
+    for item in items:
+        item.pop("bbmeta", None)

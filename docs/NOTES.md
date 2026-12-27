@@ -1,6 +1,6 @@
 # Notes
 
-This document says how the GUI is meant to work. Milestones 1 to 3 and 5 are done.
+This document says how the GUI is meant to work. Milestones 1 to 6 are done.
 [FORMATS.md](FORMATS.md) has the facts about the server that these choices rest on.
 
 ## Settings
@@ -81,4 +81,4 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Open questions
 
-- Format of a ban entry in `server_privilege.sprv`. Preserve existing entries untouched until known.
+- Do the edited car rules, roles and bans act as expected with real players? Only loading was tested.

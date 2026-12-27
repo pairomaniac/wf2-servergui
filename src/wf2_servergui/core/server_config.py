@@ -1,10 +1,9 @@
 """server_config.scnf: sections, limits and flags. Limits are from the official guide."""
 
 import re
-from collections.abc import Callable
 from pathlib import Path
 
-from .files import JsonFile, SaveRefused
+from .files import JsonFile
 
 FILE_NAME = "server_config.scnf"
 FLAGS = (
@@ -70,12 +69,6 @@ class ServerConfig(JsonFile):
             for key in DURATIONS:
                 number(self.bans[key], f"{kind} duration", *BAN_DURATION)
         return found
-
-    def save(self, is_running: Callable[[], bool]) -> Path:
-        problems = self.problems()
-        if problems:
-            raise SaveRefused("\n".join(problems))
-        return super().save(is_running)
 
 
 def section(parent: dict, key: str, required: bool = True) -> dict:
