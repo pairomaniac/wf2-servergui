@@ -85,7 +85,8 @@ def answer(command: str, output: str) -> str:
         del lines[0]
     if lines and lines[-1].endswith(">"):
         del lines[-1]
-    return re.sub(r'("password": )".+"', r'\1"•••••"', "\n".join(lines).strip("\n"))
+    text = re.sub(r'("password": )".+"', r'\1"•••••"', "\n".join(lines).strip("\n"))
+    return re.sub(r"(Password set to )'.*'", r"\1'•••••'", text)  # after `password TEXT`
 
 
 def kill(server_dir: Path) -> None:

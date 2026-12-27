@@ -33,6 +33,8 @@ from wf2_servergui.core.server_config import (
     split_flags,
 )
 
+from .event_editor import set_number
+
 FLAG_LABELS = {
     "leader enabled": "Race director",
     "idle kicker disabled": "Don't kick idle players",
@@ -166,8 +168,7 @@ class ServerTab(QWidget):
             top = high
             if not self.config.strict and key != "game port":
                 top = max(high, UNTESTED_LIMIT)
-            box.setRange(min(low, value), max(top, value))
-            box.setValue(value)
+            set_number(box, low, top, value)
 
         box.valueChanged.connect(lambda value: self.write(section, key, value))
         self.fields.append((box, section, key, int, show))

@@ -57,7 +57,7 @@ class LogTab(QWidget):
         if self.reader:  # lines with a time are in the log too
             lines = answer.splitlines()
             answer = "\n".join(line for line in lines if not re.match(r"[\d:]+\.\d+: ", line))
-        if command.strip().startswith("password "):
+        if command.strip().lower().startswith("password "):
             command = "password •••••"
         self.append(f"> {command}\n{answer}".rstrip())
 

@@ -90,13 +90,13 @@ races.
 An event loop is the list of races the server goes through, over and over.
 For each race you set the track, race type, laps, time limit, number of
 cars and bots, bot cars, damage and car reset delay, and can rule out car
-resets, upgrades and tuning. **Copy…** makes a second loop from the first,
-and **Use this event loop** picks the one to run.
+resets, upgrades and tuning. **Use this event loop** picks the one to run.
 
 To add a race, find the layout under **Single races** and press **Add to**.
-It takes its rules from the last race in the loop. **New** and **Copy** make
-another loop. **Reset** on `default_loop`, and on the **Cups** heading, brings
-back the ones that come with the server.
+It takes its rules from the last race in the loop. **New** makes an
+empty loop, and **Copy** a second one from the one you are looking at.
+**Reset** on `default_loop`, and on the **Cups** heading, brings back the ones
+that come with the server.
 
 ## Cups
 
@@ -169,8 +169,9 @@ that before sending them to anyone.
 
 Open an [issue](https://github.com/pairomaniac/wf2-servergui/issues) with
 the version (in the window title), the server build (under **Settings**),
-Windows or Linux with the Proton version, and what you were doing just before. The server's log helps if the
-server is what went wrong. Check it for names and addresses first.
+Windows or Linux with the Proton version, and what you were doing just
+before. The server's log helps if the server is what went wrong. Check it for
+names and addresses first.
 
 ## Working on the code
 

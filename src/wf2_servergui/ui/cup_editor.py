@@ -27,7 +27,7 @@ from wf2_servergui.core.cups import (
 )
 from wf2_servergui.core.server_config import set_flag, split_flags
 
-from .event_editor import fill
+from .event_editor import fill, set_number
 from .points_dialog import PointsDialog
 
 SHOWN_POINTS = 5
@@ -119,8 +119,7 @@ class CupEditor(QGroupBox):
             value = cups.get(index, field)
             low, high = cups.limits(field)
             with QSignalBlocker(box):
-                box.setRange(min(low, value), max(high, value))
-                box.setValue(value)
+                set_number(box, low, high, value)
         with QSignalBlocker(self.no_bots):
             flags = split_flags(cups.get(index, "flags"), FLAGS)[0]
             self.no_bots.setChecked(FLAGS[0] in flags)

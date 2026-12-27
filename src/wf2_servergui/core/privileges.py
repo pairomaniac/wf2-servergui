@@ -40,13 +40,14 @@ class PrivilegeFile(JsonFile):
         for entry in self.roles:
             if entry.get("platform id") == steam_id:
                 entry["role"] = role
-                return
-        self.roles.append({"platform id": steam_id, "role": role})
-        tag(self.roles, "ssrl")
+                break
+        else:
+            self.roles.append({"platform id": steam_id, "role": role})
+        self._tag()
 
     def remove_role(self, index: int) -> None:
         del self.roles[index]
-        tag(self.roles, "ssrl")
+        self._tag()
 
     def set_ban(self, steam_id: int, kind: str, minutes: int | None) -> None:
         """Ban a user, or change the ban. Without minutes it is permanent."""
@@ -54,20 +55,26 @@ class PrivilegeFile(JsonFile):
         for entry in self.bans:
             if entry.get("banned id") == steam_id:
                 entry.update({"unban time point": until, "ban type": kind})
-                return
-        self.bans.append(
-            {
-                "banned id": steam_id,
-                "last moderator id": 0,
-                "unban time point": until,
-                "times banned": 1,
-                "ban type": kind,
-            }
-        )
-        tag(self.bans, "sban")
+                break
+        else:
+            self.bans.append(
+                {
+                    "banned id": steam_id,
+                    "last moderator id": 0,
+                    "unban time point": until,
+                    "times banned": 1,
+                    "ban type": kind,
+                }
+            )
+        self._tag()
 
     def remove_ban(self, index: int) -> None:
         del self.bans[index]
+        self._tag()
+
+    def _tag(self) -> None:
+        """After every change, for both lists: one without a tag makes the server hang."""
+        tag(self.roles, "ssrl")
         tag(self.bans, "sban")
 
 
@@ -81,6 +88,14 @@ def tag(entries: list[dict], kind: str) -> None:
     if entries:
         name = version.group() if version else f"{kind} v0"
         entries[0] = {"bbmeta": f"{name} n{len(entries)}", **entries[0]}
+
+
+def minutes_left(until: object) -> int | None:
+    """Whole minutes until a ban ends, rounded up. None if it is over or the time is not valid."""
+    if type(until) is not int:
+        return None
+    left = -(-(until - int(time.time() * 1000)) // 60000)
+    return left if left > 0 else None
 
 
 def parse_steam_id(text: str) -> int:

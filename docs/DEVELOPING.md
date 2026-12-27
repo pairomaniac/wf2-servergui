@@ -61,15 +61,25 @@ with `--selfcheck`, which opens the window and quits.
     git tag -a v0.1.0 -m "v0.1.0"
     git push origin v0.1.0
 
-The tag sets the version. CI tests, builds, signs the launcher and makes a release with
+The tag sets the version. CI tests, builds, signs the launcher if none is committed, and makes a release with
 `wf2-servergui-<tag>-win.zip` and a wheel for Linux. `v0.1` was made this way.
 
 Signing needs a `signing` environment in the repository's settings that allows only `v*` tags, with the
 secrets `CERTUM_EMAIL` and `CERTUM_OTP`. sr2-patcher's `docs/DEVELOPING.md`, *Setting up signing*, has the
 steps. Without them a tag stops at the `sign` job.
 
-After the first release, commit its signed exe as `launcher/wf2-servergui.exe`. Later builds then ship the same
-file, and it keeps the reputation it has with SmartScreen. Delete it when `launcher/` changes.
+### The committed launcher
+
+Releases ship `launcher/wf2-servergui.exe`, a signed launcher that is committed. SmartScreen judges a file by its
+hash, so an unchanged exe keeps its reputation. CI still compiles the source on every build.
+
+To change the launcher:
+
+1. Change `launcher/`, raise the version in `launcher.rc` and delete `launcher/wf2-servergui.exe`, in one commit.
+2. Push a tag. Without a committed launcher, CI signs the one that it built.
+3. Take `wf2-servergui.exe` out of that release's zip and commit it as `launcher/wf2-servergui.exe`.
+
+CI fails if the committed launcher is not validly signed, or is older than its source or `ui/icon.ico`.
 
 ## Layout
 

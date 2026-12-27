@@ -76,6 +76,7 @@ On Windows, compare the full path of each process. If only the file name is know
 - *Edit races* on a cup opens its event loop. The server's own are in its `data/` folder, so they are copied to
   the save folder first, under a name that the user gives, and the cup is pointed at the copy.
 - The files are read again when the server changes them, also while it runs, unless there are unsaved changes.
+  The selected entry, race and *Add to* loop stay as they were, also after a save.
 - A new cup starts from defaults, not from the last cup. At most 9 cups.
 - A cup's cars are all, only the ticked ones, or all but the ticked ones. Other car rules are kept, and
   cannot be edited.
@@ -85,7 +86,7 @@ On Windows, compare the full path of each process. If only the file name is know
 - What the server rejected at its last start is shown as a notice until the next save (`core/logfile.py`). It
   needs a log file name.
 - With the tested build, a role that the server does not know blocks saving, and a notice says so: the server would not start.
-- The first role and the first ban always get a `bbmeta` tag: the server hangs without it (FORMATS.md).
+- Any change to roles or bans gives the first role and the first ban a `bbmeta` tag: the server hangs without it (FORMATS.md).
 
 ## Console control
 
@@ -96,7 +97,7 @@ On Windows, compare the full path of each process. If only the file name is know
 - The server runs in a session of its own and stays up when the GUI is closed.
 - The server's window is hidden when the GUI starts it. The helper then returns the answer to a command, and the
   Log tab shows it. If the window is visible, as when Steam started the server, its text is left alone.
-- The password is masked in answers.
+- The password is masked in the answers to `print_config` and `password`.
 - If sending fails, say so. Do not silently kill the server; offer a forced stop as a separate action.
 
 ## Milestones

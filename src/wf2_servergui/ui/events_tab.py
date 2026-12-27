@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
     QTreeWidget,
     QTreeWidgetItem,
+    QTreeWidgetItemIterator,
     QVBoxLayout,
     QWidget,
 )
@@ -42,6 +43,7 @@ from .event_editor import MODES, EventEditor
 
 HEADERS = ["#", "Track", "Layout", "Race", "Laps", "Time", "Bots"]
 SHOW = Qt.ItemDataRole.UserRole  # function that shows the entry on the right
+KEY = SHOW + 1  # tells the entries apart, also after the files are read again
 
 
 class EventsTab(QWidget):
@@ -227,18 +229,23 @@ class EventsTab(QWidget):
     def load(self, config: ServerConfig, save_dir: Path) -> None:
         self.config = config
         self.save_dir = save_dir
-        shown, shown_cup = self.shown_loop, self.shown_cup
-        self.tree.clear()
+        current, target = self.tree.currentItem(), self.target
+        shown = current.data(0, KEY) if current else ""
+        row, position = self.table.currentRow(), self.table.verticalScrollBar().value()
+        with QSignalBlocker(self.tree):
+            self.tree.clear()
+        self.show_item(None)
         self.loops = {}
-        self.target = self.loop_at_load = self.active_loop()
+        self.loop_at_load = self.active_loop()
 
         loops = self.loop_group = self.group("Event loops")
         loops.setData(0, SHOW, self.show_loops)
         active = self.active_loop()
         self.loop_items = {
-            name: self.entry(loops, name, lambda name=name: self.show_loop(name))
+            name: self.loop_entry(name)
             for name in sorted({*event_loops(save_dir), active} - {""})
         }
+        self.target = target if target in self.loop_items else active
         self.mark_loops()
 
         self.cup_group = self.group("Cups")
@@ -258,14 +265,31 @@ class EventsTab(QWidget):
             first = layouts[0]
             text = "\n\n".join(filter(None, (first.country, first.venue_description)))
             venue = self.entry(
-                races, first.venue, lambda first=first, text=text: self.show_text(first.venue, text)
+                races,
+                first.venue,
+                lambda first=first, text=text: self.show_text(first.venue, text),
+                f"venue {first.venue_id}",
             )
             for track in layouts:
-                self.entry(venue, track.layout, lambda track=track: self.show_track(track))
-        cup = self.cup_group.child(shown_cup) if shown_cup >= 0 else None
-        self.tree.setCurrentItem(
-            cup or self.loop_items.get(shown) or self.loop_items.get(active) or loops
-        )
+                self.entry(
+                    venue,
+                    track.layout,
+                    lambda track=track: self.show_track(track),
+                    f"track {track.id}",
+                )
+        same = self.find(shown)
+        self.tree.setCurrentItem(same or self.loop_items.get(active) or loops)
+        if same and self.loop() and 0 <= row < self.table.rowCount():
+            self.table.selectRow(row)
+            self.table.verticalScrollBar().setValue(position)
+
+    def find(self, key: str) -> QTreeWidgetItem | None:
+        entries = QTreeWidgetItemIterator(self.tree)
+        while item := entries.value():
+            if item.data(0, KEY) == key:
+                return item
+            entries += 1
+        return None
 
     def group(self, title: str) -> QTreeWidgetItem:
         item = QTreeWidgetItem(self.tree, [title])
@@ -273,13 +297,20 @@ class EventsTab(QWidget):
         font.setBold(True)
         item.setFont(0, font)
         item.setData(0, SHOW, lambda: self.show_text(title, "Choose an entry on the left."))
+        item.setData(0, KEY, f"group {title}")
         item.setExpanded(True)
         return item
 
-    def entry(self, parent: QTreeWidgetItem, text: str, show: Callable) -> QTreeWidgetItem:
+    def entry(
+        self, parent: QTreeWidgetItem, text: str, show: Callable, key: str
+    ) -> QTreeWidgetItem:
         item = QTreeWidgetItem(parent, [text])
         item.setData(0, SHOW, show)
+        item.setData(0, KEY, key)
         return item
+
+    def loop_entry(self, name: str) -> QTreeWidgetItem:
+        return self.entry(self.loop_group, name, lambda: self.show_loop(name), f"loop {name}")
 
     def mark_loops(self) -> None:
         for name, item in self.loop_items.items():
@@ -301,7 +332,9 @@ class EventsTab(QWidget):
         with QSignalBlocker(self.tree):
             self.cup_group.takeChildren()
             for index in range(len(self.cups.items) if self.cups else 0):
-                self.entry(self.cup_group, "", lambda index=index: self.show_cup(index))
+                self.entry(
+                    self.cup_group, "", lambda index=index: self.show_cup(index), f"cup {index}"
+                )
         self.mark_cups()
 
     def mark_cups(self) -> None:
@@ -520,7 +553,7 @@ class EventsTab(QWidget):
             QMessageBox.critical(self, "Not created", str(error))
             return ""
         name = name.strip()
-        self.loop_items[name] = self.entry(self.loop_group, name, lambda: self.show_loop(name))
+        self.loop_items[name] = self.loop_entry(name)
         self.tree.setCurrentItem(self.loop_items[name])
         if not source:
             self.message.emit("Add races to it from Single races, on the left.")
@@ -664,7 +697,7 @@ class EventsTab(QWidget):
         self.editor.setVisible(row >= 0)
         self.editor.setEnabled(can_edit)
 
-        cup = self.shown_cup
+        cup = self.shown_cup if self.cups else -1  # without a config the cups are gone
         cups = len(self.cups.items) if self.cups else 0
         for buttons, shown, position, length in (
             (self.edit_buttons, loop is not None, row, count),

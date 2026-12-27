@@ -1046,3 +1046,87 @@ def test_server_build_in_settings(window, library):
     manifest.write_text(text + f'\n"buildid"\t\t"{steam.TESTED_BUILD}"\n', "utf-8")
     window.reload()
     assert "tested with this version" in window.settings.build.text()
+
+
+def test_picked_ban_keeps_its_duration(window):
+    roles = window.roles
+    roles.file.set_ban(ID, "suspended", None)
+    roles.file.set_ban(ID + 1, "suspended", 60)
+    roles.show_file()
+    for row in (0, 1):
+        roles.bans.selectRow(row)
+        roles.ban_type.setCurrentText("Silenced")
+        roles.ban_add.click()
+    first, second = roles.file.bans
+    assert first["ban type"] == second["ban type"] == "silenced"
+    assert first["unban time point"] == 2**64 - 1
+    assert abs(second["unban time point"] / 1000 - time.time() - 3600) < 90
+
+
+def test_changing_a_role_adds_missing_tags(window, save_dir):
+    """The server hangs at start without them."""
+    ban = {"banned id": ID, "unban time point": 2**64 - 1, "ban type": "censored"}
+    data = {"roles": [{"platform id": ID, "role": "vip"}], "bans": [ban]}
+    (save_dir / "server_privilege.sprv").write_text(json.dumps(data), "utf-8")
+    window.reload()
+    window.roles.role_id.setText(str(ID))
+    window.roles.role_add.click()
+    window.save_button.click()
+    data = privileges(save_dir)
+    assert data["roles"][0]["bbmeta"] == "ssrl v0 n1"
+    assert data["bans"][0]["bbmeta"] == "sban v0 n1"
+
+
+def test_new_password_is_masked_in_the_log(window):
+    text = ">password dummy\r\nPassword set to 'dum'my'\r\n>"
+    window.log.show_answer("password dum'my", control.answer("password dummy", text))
+    shown = window.log.text.toPlainText()
+    assert "Password set to '•••••'" in shown and "my" not in shown
+
+
+def test_place_is_kept_after_saving(window, save_dir, monkeypatch):
+    track = Track("t1", "v", "Venue", "Layout", "", "", "", (), ("bangerrace",))
+    monkeypatch.setattr("wf2_servergui.ui.main_window.read_tracks", lambda _: ([track], []))
+    races = [{"level": [{"level id": "t1"}], "rules": [{"laps": n}]} for n in range(1, 6)]
+    (save_dir / "mine.becl").write_text(json.dumps({"events": races}), "utf-8")
+    window.reload()
+    events = window.events
+    events.tree.setCurrentItem(events.loop_items["mine"])
+    events.table.selectRow(3)
+    events.editor.numbers["laps"].setValue(50)
+    window.save_button.click()
+    assert events.shown_loop == "mine" and events.table.currentRow() == 3
+    assert events.editor.numbers["laps"].value() == 50
+
+    events.tree.setCurrentItem(events.find("track t1"))
+    events.add_button.click()
+    window.save_button.click()
+    assert not window.dirty
+    assert events.shown_track == track and events.add_button.text() == "Add to mine"
+
+
+def test_config_vanishes_while_a_cup_is_shown(window, save_dir):
+    cups = {"cups": [{"cup name": "A", "event loop": "other.becl"}]}
+    (save_dir / "server_cup_config.ccnl").write_text(json.dumps(cups), "utf-8")
+    window.reload()
+    window.events.tree.setCurrentItem(window.events.find("cup 0"))
+    text = (save_dir / FIXTURE.name).read_text("utf-8")
+    (save_dir / FIXTURE.name).unlink()
+    window.poll()
+    assert "is missing" in window.notice.text()
+    (save_dir / FIXTURE.name).write_text(text, "utf-8")
+    window.poll()
+    assert window.events.shown_cup == 0 and "is missing" not in window.notice.text()
+
+
+def test_values_that_the_window_cannot_show(window, save_dir):
+    data = stored(save_dir)
+    data["net server config"][0]["log file name"] = 5
+    data["game server config"][0]["server ban durations"][0]["censor duration"] = 3 * 10**9
+    (save_dir / FIXTURE.name).write_text(json.dumps(data), "utf-8")
+    race = {"level": [{"level id": "t1"}], "rules": [{"laps": 3 * 10**9}]}
+    (save_dir / "big.becl").write_text(json.dumps({"events": [race]}), "utf-8")
+    window.reload()
+    window.events.tree.setCurrentItem(window.events.loop_items["big"])
+    assert window.events.editor.numbers["laps"].value() == 2**31 - 1
+    assert window.config.data == data and not window.dirty

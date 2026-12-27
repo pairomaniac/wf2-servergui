@@ -26,6 +26,7 @@ from wf2_servergui.core.privileges import (
     PERMANENT,
     ROLES,
     PrivilegeFile,
+    minutes_left,
     parse_steam_id,
 )
 from wf2_servergui.core.server_config import BAN_DURATION
@@ -133,6 +134,10 @@ class RolesTab(QWidget):
         if row >= 0:
             self.ban_id.setText(self.bans.item(row, 0).text())
             self.ban_type.setCurrentText(self.bans.item(row, 1).text())
+            end = self.file.bans[row].get("unban time point")
+            self.permanent.setChecked(end == PERMANENT)
+            if end != PERMANENT and (left := minutes_left(end)):
+                self.minutes.setValue(min(left, BAN_DURATION[1]))
         self.set_locked(self.locked)
 
     def add_role(self) -> None:

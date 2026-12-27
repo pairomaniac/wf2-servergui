@@ -8,6 +8,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from .event_editor import set_number
+
 POSITIONS = 24
 COLUMNS = 3
 MAX_POINTS = 999
@@ -26,7 +28,6 @@ class PointsDialog(QDialog):
         rows = -(-count // COLUMNS)
         for position in range(count):
             box = QSpinBox()
-            box.setRange(0, max(MAX_POINTS, *points, 0))
             row, column = position % rows, position // rows * 2
             grid.addWidget(QLabel(f"{position + 1}."), row, column)
             grid.addWidget(box, row, column + 1)
@@ -45,7 +46,7 @@ class PointsDialog(QDialog):
     def show_points(self, points: list[int]) -> None:
         """Positions without a number get none."""
         for position, box in enumerate(self.boxes):
-            box.setValue(points[position] if position < len(points) else 0)
+            set_number(box, 0, MAX_POINTS, points[position] if position < len(points) else 0)
 
     def points(self) -> list[int]:
         return [box.value() for box in self.boxes]

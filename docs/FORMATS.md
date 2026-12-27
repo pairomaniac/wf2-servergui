@@ -156,6 +156,7 @@ bots in the file (U).
 
 - `cup start N` and `cup abandon` work on a cup made by this project (T). `car restriction` entries with no
   flag allow only those cars; with `reverse rule` they ban them. Bots follow both rules (U).
+- `cup abandon` at the end of a cup loads the event loop again (T).
 - At most 9 cups (G). With 10, or with an unknown start order, the server reads none of them (U).
 - If one cup names an event loop that does not exist, no cup can be started (U). The same goes for an empty
   event loop ("has no valid events!") and one with too many different races ("has too many events!"). 66
@@ -235,9 +236,12 @@ No RCON or network control. Commands are typed into the server's console.
 | `cup reload` | Reload cups; refused while a cup runs |
 | `cup` / `cup start N` | Cup status / start cup N, 1-based (T) |
 | `event`, `rules`, `print_config`, `players`, `status`, `version` | Print state |
-| `name`, `description`, `password` | Probably change live, untested (R) |
+| `name` | Changes the name and writes it to `server_config.scnf` (U) |
+| `password TEXT` | Answers `Password set to 'TEXT'`; without a text, `Password is set.` (U). Not tried with a player joining |
+| `description` | Probably changes live, untested (R) |
 
-Name, password, port and ban settings in the file are read only at startup.
+Name, password, port and ban settings in the file are read only at startup. Command names are case-sensitive:
+`Password` is an unknown command (U).
 
 ### Commands in the server's own help
 
@@ -248,8 +252,8 @@ role is the exception: the server ends with code 3 and logs nothing.
 `roles` lists each role as ` - name`, also `invalid` and `default`, and then the users with their Steam IDs.
 `damage` lists `id: name` (U).
 
-Read from the help texts in the installed `Wreckfest2.exe` on 2026-12-27 (U). Of these, `print_config`,
-`idle_kick`, `cup_auto_rotate`, `status`, `damage` and `eventloop list` have been sent by this project.
+Read from the help texts in the installed `Wreckfest2.exe` on 2026-12-27 (U). Being listed here does not mean that
+a command was tried. What was seen of a command is said where its effect is described.
 
 | Group | Commands |
 |---|---|
@@ -312,4 +316,3 @@ console commands with made-up IDs (T).
 - 18446744073709551615 (2^64 - 1) as the time means permanent.
 - Console: `ban <id>,<minutes>`, with a comma. A space instead of the comma gives a permanent ban.
   `silence`, `censor` and `role <id>,<role>` take the same form.
-- `cup abandon` at the end of a cup loads the event loop again.

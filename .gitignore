@@ -15,6 +15,7 @@ CLAUDE.md
 *.sprv
 *.becl
 *.ccnl
+*.bak
 !tests/fixtures/*
 docs/reference/
 

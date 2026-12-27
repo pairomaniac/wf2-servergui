@@ -32,7 +32,7 @@ static wchar_t text[SHOWN + 128];
 
 static int fail(const wchar_t *what)
 {
-    MessageBoxW(NULL, what, L"Wreckfest 2 Server", MB_OK | MB_ICONERROR);
+    MessageBoxW(NULL, what, L"Wreckfest 2 ServerGUI", MB_OK | MB_ICONERROR);
     return 1;
 }
 
@@ -109,13 +109,13 @@ static void report(DWORD got)
     }
     /* Python writes a file's stderr in the ANSI code page. */
     n = swprintf(text, sizeof text / sizeof *text,
-                 L"Wreckfest 2 Server stopped with an error. Ctrl+C copies this message.\n\n");
+                 L"Wreckfest 2 ServerGUI stopped with an error. Ctrl+C copies this message.\n\n");
     if (n < 0)
         return;
     length = MultiByteToWideChar(CP_ACP, 0, tail, (int)got, text + n,
                                  (int)(sizeof text / sizeof *text) - n - 1);
     text[n + (length > 0 ? length : 0)] = L'\0';
-    MessageBoxW(NULL, text, L"Wreckfest 2 Server", MB_OK | MB_ICONERROR);
+    MessageBoxW(NULL, text, L"Wreckfest 2 ServerGUI", MB_OK | MB_ICONERROR);
 }
 
 int WINAPI wWinMain(HINSTANCE instance, HINSTANCE previous, PWSTR unused, int show)

@@ -5,8 +5,8 @@
 
 1 ICON "..\\src\\wf2_servergui\\ui\\icon.ico"
 
-#define LAUNCHER_PARTS 1,0,0,0
-#define LAUNCHER_VERSION "1"
+#define LAUNCHER_PARTS 2,0,0,0
+#define LAUNCHER_VERSION "2"
 
 VS_VERSION_INFO VERSIONINFO
  FILEVERSION LAUNCHER_PARTS
@@ -22,7 +22,7 @@ BEGIN
         BLOCK "040904B0"
         BEGIN
             VALUE "CompanyName", "pairomaniac"
-            VALUE "FileDescription", "Wreckfest 2 Server GUI"
+            VALUE "FileDescription", "Wreckfest 2 ServerGUI"
             VALUE "FileVersion", LAUNCHER_VERSION
             VALUE "InternalName", "wf2-servergui"
             VALUE "OriginalFilename", "wf2-servergui.exe"

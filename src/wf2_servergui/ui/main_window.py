@@ -330,7 +330,8 @@ class MainWindow(QMainWindow):
         self.log.set_can_send(can_send)
         self.events.set_can_send(can_send and self.stopping_since is None)
         name = self.config.net.get("log file name") if self.config else None
-        self.log.set_file(self.save_dir / name if self.save_dir and name else None)
+        valid = self.save_dir and name and isinstance(name, str)
+        self.log.set_file(self.save_dir / name if valid else None)
 
     def update_names(self) -> None:
         self.tabs.setCurrentWidget(self.events)

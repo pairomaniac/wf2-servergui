@@ -30,6 +30,7 @@ NUMBERS = {
     "bots": ("Bots", ""),
     "reset_delay": ("Car reset delay", " s"),
 }
+MAX_NUMBER = 2**31 - 1  # the highest that a QSpinBox takes
 FLAG_LABELS = {
     "disable car resets": "No car resets",
     "disable wrong way limiter": "No wrong-way limiter",
@@ -119,8 +120,7 @@ class EventEditor(QGroupBox):
             value = loop.get(index, field)
             low, high = loop.limits(field)
             with QSignalBlocker(box):
-                box.setRange(min(low, value), max(high, value))
-                box.setValue(value)
+                set_number(box, low, high, value)
         flags = split_flags(loop.get(index, "flags"), FLAGS)[0]
         for flag, check in self.flags.items():
             with QSignalBlocker(check):
@@ -140,6 +140,13 @@ class EventEditor(QGroupBox):
             self.loop.set_track(self.index, track, old)
             self.load(self.loop, self.index)
             self.changed.emit()
+
+
+def set_number(box: QSpinBox, low: int, high: int, value: int) -> None:
+    """A value outside the limits is shown too, as far as the box can."""
+    value = max(-MAX_NUMBER, min(MAX_NUMBER, value))
+    box.setRange(min(low, value), max(high, value))
+    box.setValue(value)
 
 
 def fill(combo: QComboBox, choices: dict[str, str], current: str) -> None:
