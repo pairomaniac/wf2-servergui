@@ -65,7 +65,7 @@ class MainWindow(QMainWindow):
         self.state = QLabel()
         self.state.setTextFormat(Qt.TextFormat.RichText)
         self.mode = QComboBox()
-        self.mode.addItems(["Local (LAN only)", "Online (listed)"])
+        self.mode.addItems(["Local (not listed)", "Online (listed)"])
         self.mode.currentIndexChanged.connect(self.save_mode)
         self.start_button = QPushButton("Start server")
         self.start_button.setObjectName("primary")

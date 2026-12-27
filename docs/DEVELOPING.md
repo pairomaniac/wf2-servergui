@@ -55,7 +55,7 @@ with `--selfcheck`, which opens the window and quits.
     git push origin v0.1.0
 
 The tag sets the version. CI tests, builds, signs the launcher and makes a release with
-`wf2-servergui-<tag>-win.zip` and a wheel for Linux. `v0.1.0rc1` was made this way.
+`wf2-servergui-<tag>-win.zip` and a wheel for Linux. `v0.1` was made this way.
 
 Signing needs a `signing` environment in the repository's settings that allows only `v*` tags, with the
 secrets `CERTUM_EMAIL` and `CERTUM_OTP`. sr2-patcher's `docs/DEVELOPING.md`, *Setting up signing*, has the

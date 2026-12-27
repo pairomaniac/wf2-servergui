@@ -15,9 +15,8 @@ dedicated server is needed, not the game.
 <img src="assets/readme/event-loop.png" alt="The Events tab: a 28-race event loop with the second race open for editing" width="100%" />
 
 **Work in progress.** Every editor has been tried against a real server on
-Linux. On Windows only the automated tests have run, and nothing has been
-tried with a full lobby yet. [Reporting a bug](#reporting-a-bug) says what
-helps.
+Linux. Nothing has been tried with a full lobby yet.
+[Reporting a bug](#reporting-a-bug) says what helps.
 
 <h4 align="center">
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
@@ -60,6 +59,9 @@ Then:
 1. **Server** - name, password, port, timers and ban policy.
 2. **Events** - what is raced, in what order.
 3. **Save**, choose **Local** or **Online** at the top, and **Start server**.
+
+An **Online** server is in the game's server list. A **Local** one is not,
+but it can still be played over the internet.
 
 For players from outside your network, forward the game port (UDP, 30100
 by default) on your router.

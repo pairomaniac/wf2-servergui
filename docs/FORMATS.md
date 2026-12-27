@@ -171,9 +171,12 @@ Never write into `data/`. Extra files there cause checksum mismatches and client
 
 ## Launch options
 
-`--server` (online, listed), `--local-server` (LAN only, checks no join addresses) and
+`--server` (online, listed), `--local-server` (not listed, checks no join addresses) and
 `--save-dir=<absolute path>`, which must already exist (G). Also in the exe, untested (R): `--disable-online-server`,
 `--disable-eventloop`, `--server-address`, `--use-title-entity`.
+
+G calls `--local-server` LAN only. The author has played on one over the internet (U): the server only stays
+out of the server list.
 
 - Steam starts the server through `start_community_server.bat`, which hardcodes its arguments, so
   arguments appended in Steam launch options are lost (U). This launch option bypasses the .bat:
@@ -221,7 +224,7 @@ Read from the help texts in the installed `Wreckfest2.exe` on 2026-12-27 (U). Of
 
 `eventloop` also counts its index from 0 in its error texts.
 
-Tested on a LAN server without players (U, build 385103, 2026-12-27):
+Tested on a local server without players (U, build 385103, 2026-12-27):
 
 - `eventloop next`, `eventloop select N` and `level <track id>` load the track at once. The log shows
   `Loading level` and `Level loaded`.
