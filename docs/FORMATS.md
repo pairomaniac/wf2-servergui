@@ -16,7 +16,7 @@ The game changes between builds. When a source conflicts with the installed game
 |---|---|---|
 | Separator for multiple **event rule** flags | G: spaces. T: only `\|` works; spaces, commas or upper case drop ALL flags silently | Write ` \| ` |
 | Separator for multiple **server** flags | G and W: spaces. U, build 385103: ` \| ` keeps two flags through `print_config` and shutdown; with spaces the server dropped them all | Write ` \| ` |
-| Damage ids | G: `damage_race`, `damage_derby`. R and U (the `damage` command, build 385103): `normal`, `realistic`, `wrecker`; empty becomes `normal`. Other values load without an error | Offers the three |
+| Damage ids | G: `damage_race`, `damage_derby`. R and U (the `damage` command, build 385103): `normal`, `realistic`, `wrecker`; empty becomes `normal`. Other values load without an error. `data/property/settings/damage_settings_list.vdsl` holds the ids and names (U) | Offers what the file lists |
 | `race end timer disabled` | G. W writes `race timer disabled`. U, build 385103: the server keeps G's | Write G's |
 
 Reading flags: accept either separator by matching known tokens. Keep unknown text unchanged.
@@ -173,7 +173,7 @@ A race as the server saves it with `eventloop save` (U, build 385103):
 - `number of teams` and `team split (%)` are kept by the server and printed by `rules` and `team_split`, but no sign
   of teams was found: `players` was the same with 1 and 2 teams (U, 2026-12-28). The exe has texts for team rules
   inside a race type (R), and none of the seven race types on the tracks is a team one by name. Nine likely names,
-  such as `teamderby`, were rejected as "Invalid game mode id" (U). A player saw no teams in a banger race and a deathmatch set to 2 teams (U).
+  such as `teamderby`, were rejected as "Invalid game mode id" (U, more in *Values without a file*). A player saw no teams in a banger race and a deathmatch set to 2 teams (U).
 - How car rules add up, seen with bots (U): a cup's car rule overrules the race's bot cars, and the race's own
   `car restriction` is dropped ("Event 0 car restrictions ignored"). Class flags on the race also overrule the bot
   cars. A cup's rule and class flags both apply. If no car is left, bots drive any car.
@@ -227,6 +227,18 @@ weather intent, bot cars, mode). Then comes the tag `urve`, two uint32 values (6
 limit, teams, max cars, flags (0, or 2 = `disable wrong way limiter`), collecting order (1 = sequential), reset
 delay, team split and the length of the damage id. Last are the tag `ercc`, two zeros and the number of bots. This
 was compared with what the server runs in five of the seven loops. The mode and damage id are empty in all.
+
+### Values without a file
+
+All readable files of the server were searched for the lists that the app still holds itself (U, 2026-12-28, build
+27480574). 130 files over 3 MB, mostly models, terrain and libraries, were left out. Numbers without a label would not
+have been noticed.
+
+- No file lists the flags, start orders, collecting orders, roles, ban types or limits.
+- No file lists the ids of the race types. The files of single tracks and `default_event_rotation.becl` name some.
+- `telemetry/TelemetryDataFormatPino.h` lists the game's race types by number (R). Besides the seven on the tracks it has
+  folk race, time trial, team derby and team deathmatch. Their ids are not known. 26 guesses, such as `folkrace`,
+  `timetrial`, `teamderby` and `teamdeathmatch`, were rejected as "Invalid game mode id" (U).
 
 ### Track maps
 

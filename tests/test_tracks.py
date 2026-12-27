@@ -68,7 +68,7 @@ def test_ai_sets(install):
     assert tracks.ai_sets(install) == {
         **tracks.BUILT_IN_AI_SETS, f"{path}/a.aist": "Muscle Cars", f"{path}/b.aist": "b"
     }
-    assert tracks.names_missing([], tracks.BUILT_IN_AI_SETS, {"car01": "Slayer"})
+    assert tracks.names_missing([], tracks.BUILT_IN_AI_SETS, {"car01": "Slayer"}, {})
 
 
 def test_race_types(install):
@@ -169,17 +169,36 @@ def test_bot_cars_of_the_shipped_cups(tmp_path):
     assert events.shipped_ai_sets(tmp_path) == {"data/sets/qc_derby.aist": "Derby Cars"}
 
 
+def test_damage_types(install):
+    assert tracks.damage_types(install) == {}
+    path = install / tracks.DAMAGE
+    path.parent.mkdir(parents=True)
+    entries = [
+        struct.pack("<I", len(key)) + key + b"nart\x02\0\0\0" + name
+        for key, name in (
+            (b"normal", localised("DAMAGE_SETTINGS_NAME_14_6", "Normal")),
+            (b"wrecker", localised("DAMAGE_SETTINGS_NAME_34_7", "Wrecker")),
+            (b"new", b""),
+        )
+    ]
+    path.write_bytes(packed(b"gmdv" + struct.pack("<II", 5, 3) + b"".join(entries)))
+    assert tracks.damage_types(install) == {"normal": "Normal", "wrecker": "Wrecker", "new": "new"}
+
+
 def test_names_missing():
     def track(venue, layout):
         return tracks.Track("track01_1", "track01", venue, layout, "", "", "")
 
     good, sets, cars = [track("Venue", "Oval")], {"a/fwd.aist": "FWD Cars"}, {"car01": "Slayer"}
-    assert not tracks.names_missing(good, sets, cars)
-    assert tracks.names_missing([track("track01", "Oval")], sets, cars)
-    assert tracks.names_missing([track("Venue", "track01_1")], sets, cars)
-    assert tracks.names_missing(good, {"a/fwd.aist": "fwd"}, cars)
-    assert tracks.names_missing(good, sets, {"car01": "car01"})
-    assert tracks.names_missing([], sets, cars)
+    damage = {"normal": "Normal"}
+    assert not tracks.names_missing(good, sets, cars, damage)
+    assert tracks.names_missing(good, sets, cars, {})
+    assert tracks.names_missing(good, sets, cars, {"normal": "normal"})
+    assert tracks.names_missing([track("track01", "Oval")], sets, cars, damage)
+    assert tracks.names_missing([track("Venue", "track01_1")], sets, cars, damage)
+    assert tracks.names_missing(good, {"a/fwd.aist": "fwd"}, cars, damage)
+    assert tracks.names_missing(good, sets, {"car01": "car01"}, damage)
+    assert tracks.names_missing([], sets, cars, damage)
 
 
 def test_single_car_sets(install):

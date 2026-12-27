@@ -18,6 +18,7 @@ DERBIES = ("deathmatch", "demolitionderby", "lastmanstanding")
 # By the number at offset 8 of a layout's file. The server gives a race of another type the first.
 MODES = {1: ("bangerrace", "gauntlet"), 2: DERBIES}
 WEATHERS = "data/property/weather"
+DAMAGE = "data/property/settings/damage_settings_list.vdsl"
 MODE = re.compile(rb"data/property/gamemode/(\w+)\.gmde")
 
 
@@ -189,13 +190,29 @@ def car_names(install: Path) -> dict[str, str]:
     return dict(sorted(names.items(), key=lambda item: item[1].lower()))
 
 
-def names_missing(tracks: list[Track], sets: dict[str, str], cars: dict[str, str]) -> bool:
+def damage_types(install: Path) -> dict[str, str]:
+    """Names by the id that an event loop wants. Empty if they cannot be read."""
+    try:
+        data = unpack(install / DAMAGE)
+    except (OSError, ValueError):
+        return {}
+    # Each entry is its id, the tag "nart" and its name.
+    parts = re.split(rb"(\w+)nart", data)
+    return {
+        found.decode(): localised(text, "DAMAGE_SETTINGS_NAME") or found.decode()
+        for found, text in zip(parts[1::2], parts[2::2], strict=True)
+    }
+
+
+def names_missing(
+    tracks: list[Track], sets: dict[str, str], cars: dict[str, str], damage: dict[str, str]
+) -> bool:
     """Whether some names were replaced by ids, or a whole list is empty."""
     return (
-        not (tracks and sets.keys() - BUILT_IN_AI_SETS.keys() and cars)
+        not (tracks and sets.keys() - BUILT_IN_AI_SETS.keys() and cars and damage)
         or any(track.venue == track.venue_id or track.layout == track.id for track in tracks)
         or any(name == Path(path).stem for path, name in sets.items())
-        or any(name == car for car, name in cars.items())
+        or any(name == found for found, name in (cars | damage).items())
     )
 
 

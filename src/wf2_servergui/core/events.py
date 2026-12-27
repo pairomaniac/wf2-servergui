@@ -17,7 +17,6 @@ MAX_EVENTS = 1024
 SHIPPED = "data/property/settings/cup"  # the event loops of the shipped cups
 DEFAULT_LOOP = "default_loop"  # the server makes it again when it is missing
 SHIPPED_FLAGS = {0: "", 2: "disable wrong way limiter"}  # by the number in the shipped files
-DAMAGE = {"normal": "Normal", "realistic": "Realistic", "wrecker": "Wrecker"}
 FLAGS = (
     "disable car resets",
     "disable wrong way limiter",

@@ -25,14 +25,20 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core import control, live, players
-from wf2_servergui.core.events import DAMAGE, shipped_ai_sets
+from wf2_servergui.core.events import shipped_ai_sets
 from wf2_servergui.core.files import JsonFile, SaveRefused
 from wf2_servergui.core.logfile import put_aside, summary
 from wf2_servergui.core.process import find_server
 from wf2_servergui.core.server_config import FILE_NAME, LOG_FILE, ServerConfig
 from wf2_servergui.core.settings import load_settings, save_settings
 from wf2_servergui.core.steam import TESTED_BUILD, is_tested, server_build
-from wf2_servergui.core.tracks import ai_sets, car_names, names_missing, read_tracks
+from wf2_servergui.core.tracks import (
+    ai_sets,
+    car_names,
+    damage_types,
+    names_missing,
+    read_tracks,
+)
 
 from .events_tab import EventsTab
 from .log_tab import LogTab
@@ -197,15 +203,16 @@ class MainWindow(QMainWindow):
                 read_tracks(self.server_dir)[0],
                 ai_sets(self.server_dir),
                 car_names(self.server_dir),
+                damage_types(self.server_dir),
             )
             shipped = shipped_ai_sets(self.server_dir)
             self.events.set_game_data(
-                self.server_dir, names[0], {**names[1], **shipped}, names[2]
+                self.server_dir, names[0], {**names[1], **shipped}, *names[2:]
             )
             self.names_missing = names_missing(*names)
         else:
             self.names_missing = False
-            self.events.set_game_data(None, [], {}, {})
+            self.events.set_game_data(None, [], {}, {}, {})
         self.build = server_build(self.server_dir) if self.server_dir else ""
         self.settings.load(settings)
         self.mode.blockSignals(True)
@@ -560,7 +567,7 @@ class MainWindow(QMainWindow):
         names = {
             "track": tracks,
             "weather": self.events.weathers(track or self.race_track),
-            "damage": DAMAGE,
+            "damage": self.events.damage,
         }
         labels = {"track": "", "weather": "", "damage": "damage ", "cars": "max cars "}
         return [
@@ -585,7 +592,8 @@ class MainWindow(QMainWindow):
             self.show_error("Current race", error)
             return
         (title,) = self.describe({"track": race.track}, "")
-        dialog.show_race(race, title, self.events.weathers(race.track))
+        weathers = self.events.weathers(race.track)
+        dialog.show_race(race, title, weathers, self.events.damage)
 
     def change_race(self) -> None:
         race = self.race_dialog.old

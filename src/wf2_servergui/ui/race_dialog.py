@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from wf2_servergui.core.events import DAMAGE, EventLoop
+from wf2_servergui.core.events import EventLoop
 from wf2_servergui.core.live import Race
 
 from .event_editor import NUMBERS, fill, set_number
@@ -50,11 +50,13 @@ class RaceDialog(QDialog):
             widget.setEnabled(ready)
         self.buttons.button(QDialogButtonBox.StandardButton.Ok).setEnabled(ready)
 
-    def show_race(self, race: Race, title: str, weathers: dict[str, str]) -> None:
+    def show_race(
+        self, race: Race, title: str, weathers: dict[str, str], damage: dict[str, str]
+    ) -> None:
         self.old = race
         self.title.setText(title)
         fill(self.combos["weather"], weathers, race.weather)
-        fill(self.combos["damage"], DAMAGE, race.damage)
+        fill(self.combos["damage"], damage, race.damage)
         for field, box in self.numbers.items():
             set_number(box, *EventLoop.LIMITS[field], getattr(race, field))
         self.set_ready(True)

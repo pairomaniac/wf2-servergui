@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core.cars import ALL
-from wf2_servergui.core.events import DAMAGE, FLAGS, EventLoop
+from wf2_servergui.core.events import FLAGS, EventLoop
 from wf2_servergui.core.server_config import set_flag, split_flags
 from wf2_servergui.core.tracks import ALL_CARS, SINGLES, Track
 
@@ -71,10 +71,7 @@ class EventEditor(QGroupBox):
         self.loop: EventLoop | None = None
         self.index = -1
         self.tracks: dict[str, Track] = {}
-        self.choices: dict[str, dict[str, str]] = {
-            "mode": MODES,
-            "damage": DAMAGE,
-        }
+        self.choices: dict[str, dict[str, str]] = {"mode": MODES, "damage": {}}
         self.car_names: dict[str, str] = {}
         self.car_sets: dict[str, str] = {}
         self.single_cars: dict[str, str] = {}
@@ -156,7 +153,10 @@ class EventEditor(QGroupBox):
         columns.addLayout(checks, 1)
         self.setLayout(columns)
 
-    def set_game_data(self, tracks: list[Track], ai_sets: dict[str, str]) -> None:
+    def set_game_data(
+        self, tracks: list[Track], ai_sets: dict[str, str], damage: dict[str, str]
+    ) -> None:
+        self.choices["damage"] = damage
         self.tracks = {track.id: track for track in tracks}
         self.car_sets = {path: name for path, name in ai_sets.items() if SINGLES not in path}
         self.single_cars = {path: name for path, name in ai_sets.items() if SINGLES in path}

@@ -64,6 +64,7 @@ class EventsTab(QWidget):
         self.server_dir: Path | None = None
         self.tracks: list[Track] = []
         self.ai_sets: dict[str, str] = {}
+        self.damage: dict[str, str] = {}
         self.loops: dict[str, EventLoop] = {}  # opened ones, with their unsaved changes
         self.target = ""  # the loop that tracks are added to
         self.locked = False
@@ -228,11 +229,13 @@ class EventsTab(QWidget):
         tracks: list[Track],
         ai_sets: dict[str, str],
         cars: dict[str, str],
+        damage: dict[str, str],
     ) -> None:
         self.server_dir = server_dir
         self.tracks = tracks
         self.ai_sets = ai_sets
-        self.editor.set_game_data(tracks, ai_sets)
+        self.damage = damage
+        self.editor.set_game_data(tracks, ai_sets, damage)
         self.cup_editor.car_names = cars
         self.editor.car_names = cars
 

@@ -18,6 +18,7 @@ from wf2_servergui.ui.main_window import MainWindow
 from wf2_servergui.ui.points_dialog import PointsDialog
 
 FIXTURE = Path(__file__).parent / "fixtures/server_config.scnf"
+DAMAGE = {"normal": "Normal", "wrecker": "Wrecker"}
 SERVER = r"S:\common\Wreckfest 2 Dedicated Server\Wreckfest2.exe"
 
 
@@ -171,7 +172,7 @@ def cells(window, row):
 
 def test_event_loops(window, save_dir):
     track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
-    window.events.set_game_data(None, [track], {}, {})
+    window.events.set_game_data(None, [track], {}, {}, {})
     window.events.load(window.config, save_dir)
     default, other = group(window, 0)
     assert default.text(0) == "default_loop (in use)"
@@ -191,7 +192,7 @@ def test_cups_and_single_races(window, save_dir):
     cup = {"cup name": "Test Cup", "cup description": "Text", "event loop": "default_loop.becl"}
     (save_dir / "server_cup_config.ccnl").write_text(json.dumps({"cups": [cup]}), "utf-8")
     tracks = [Track(f"track10_{n}", "track10", "Crash Canyon", f"L{n}", "", "", "") for n in "12"]
-    window.events.set_game_data(None, tracks, {}, {})
+    window.events.set_game_data(None, tracks, {}, {}, {})
     window.events.load(window.config, save_dir)
     (item,) = group(window, 1)
     window.events.tree.setCurrentItem(item)
@@ -469,7 +470,7 @@ def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
     monkeypatch.setattr(control, "send", lambda folder, text: commands.append(text))
     events = window.events  # no answer, as from a console that is visible
     track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
-    events.set_game_data(None, [track], {}, {})
+    events.set_game_data(None, [track], {}, {}, {})
     events.load(window.config, save_dir)
     assert events.jump_button.isHidden()
     processes.append((5, [SERVER]))
@@ -492,7 +493,7 @@ def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
 
 def test_play_now_needs_a_running_server(window, save_dir):
     track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
-    window.events.set_game_data(None, [track], {}, {})
+    window.events.set_game_data(None, [track], {}, {}, {})
     window.events.load(window.config, save_dir)
     window.events.tree.setCurrentItem(group(window, 2)[0].child(0))
     assert not window.events.play_button.isHidden()
@@ -522,7 +523,7 @@ def editing(window, save_dir):
         for n, (name, modes) in enumerate(kinds.items(), 1)
     ]
     window.events.set_game_data(
-        save_dir, found, {**BUILT_IN_AI_SETS, "good.aist": "Good Cars"}, {}
+        save_dir, found, {**BUILT_IN_AI_SETS, "good.aist": "Good Cars"}, {}, DAMAGE
     )
     window.events.load(window.config, save_dir)
     window.refresh()
@@ -763,7 +764,8 @@ def cups(window, save_dir):
         ]
     }
     (save_dir / "server_cup_config.ccnl").write_text(json.dumps(data), "utf-8")
-    window.events.set_game_data(None, [], {}, {"bus": "Bus", "car01": "Slayer", "car02": "Hornet"})
+    cars = {"bus": "Bus", "car01": "Slayer", "car02": "Hornet"}
+    window.events.set_game_data(None, [], {}, cars, {})
     window.events.load(window.config, save_dir)
     window.events.tree.setCurrentItem(group(window, 1)[0])
     return window.events
@@ -1214,7 +1216,7 @@ def test_track_map(window, save_dir, monkeypatch):
     }
     monkeypatch.setattr(events_tab, "read_map", lambda folder, track: shapes[track.layout])
     tab = window.events
-    tab.set_game_data(save_dir, [Track(n, "v", "Venue", n, "", "", "") for n in shapes], {}, {})
+    tab.set_game_data(save_dir, [Track(n, "v", "Venue", n, "", "", "") for n in shapes], {}, {}, {})
     tab.load(window.config, save_dir)
     layouts = group(window, 2)[0]
     for index, shape in enumerate(shapes.values()):
@@ -1269,7 +1271,7 @@ def test_play_now_with_weather(window, processes, save_dir, monkeypatch):
     monkeypatch.setattr(events_tab, "weathers", lambda folder, track: {"dry": "Bright Day"})
     events = window.events
     track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
-    events.set_game_data(save_dir, [track], {}, {})
+    events.set_game_data(save_dir, [track], {}, {}, {})
     events.load(window.config, save_dir)
     (venue,) = group(window, 2)
     events.tree.setCurrentItem(venue.child(0))
@@ -1355,7 +1357,7 @@ def test_choose_layout(window, editing, save_dir):
         Track(f"track01_{n}", "track01", "Venue 1", f"Layout {n}", "", "", "", ("bangerrace",))
         for n in (1, 2)
     ]
-    editing.editor.set_game_data(tracks, {})
+    editing.editor.set_game_data(tracks, {}, DAMAGE)
     editing.table.selectRow(1)
     editing.table.selectRow(0)
     layouts = editing.editor.track
@@ -1382,7 +1384,7 @@ def test_one_bot_car(editing):
     editor, loop = editing.editor, editing.loop()
     blade, bus = f"{SINGLES}/car25.aist", f"{SINGLES}/school_bus.aist"
     editor.set_game_data(
-        editing.tracks, {**BUILT_IN_AI_SETS, blade: "Blade", bus: "School Bus"}
+        editing.tracks, {**BUILT_IN_AI_SETS, blade: "Blade", bus: "School Bus"}, DAMAGE
     )
     editing.table.selectRow(1)
     editor.car_set.setCurrentIndex(editor.car_set.findText("One car"))

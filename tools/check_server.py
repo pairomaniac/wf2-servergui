@@ -21,7 +21,14 @@ from wf2_servergui.core.privileges import ROLES
 from wf2_servergui.core.process import EXECUTABLE, find_server
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import read_map
-from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, MODES, ai_sets, read_tracks
+from wf2_servergui.core.tracks import (
+    ALL_CARS,
+    BUILT_IN_AI_SETS,
+    MODES,
+    ai_sets,
+    damage_types,
+    read_tracks,
+)
 
 PORT = 30390
 START_SECONDS = 60
@@ -153,7 +160,7 @@ def race(track, mode, part="", key="", value=None):
     return event
 
 
-def make_races(tracks, sets):
+def make_races(tracks, sets, damage):
     """Return [(what is tested, track, event, part, key, value sent, whether it should stay)]."""
     modes = {mode for track in tracks for mode in track.modes}.union(*MODES.values())
     result = []
@@ -165,7 +172,7 @@ def make_races(tracks, sets):
     plain = next(track for track in tracks if track.modes == MODES[1])
     values = [("bot cars", "level", "ai set path", path, True) for path in sets]
     values += [("race flag", "rules", "flags", flag, True) for flag in events.FLAGS]
-    values += [("damage", "rules", "vehicle damage id", kind, True) for kind in events.DAMAGE]
+    values += [("damage", "rules", "vehicle damage id", kind, True) for kind in damage]
     for name, (low, high) in events.EventLoop.LIMITS.items():
         part, key, _ = events.EventLoop.FIELDS[name]
         values += [("limit", part, key, value, True) for value in (low, high)]
@@ -199,7 +206,8 @@ def check(root, folder, proton):
     sets = {**BUILT_IN_AI_SETS, **ai_sets(folder), **events.shipped_ai_sets(folder)}
 
     server = Server(root, "values", folder, proton, make_config("check", 1, 0))
-    races = make_races(tracks, sets)
+    damage = damage_types(folder)
+    races = make_races(tracks, sets, damage)
     server.write("check.becl", {"events": [event for _, event, *_ in races]})
     server.write("short.becl", {"events": [race(tracks[0].id, "")]})  # a cup takes fewer races
     server.write(cups.FILE_NAME, {"cups": make_cups()})
@@ -208,9 +216,9 @@ def check(root, folder, proton):
         expected = {*ROLES, *NOT_GIVEN}
         if set(listed) != expected:
             found.append(f"roles: {sorted(listed)}, not {sorted(expected)}")
-        damage = dict(re.findall(r"^[> ] (\w+): (\S.*)$", server.send("damage"), re.M))
-        if damage != events.DAMAGE:
-            found.append(f"damage types: {damage}, not {events.DAMAGE}")
+        listed = dict(re.findall(r"^[> ] (\w+): (\S.*)$", server.send("damage"), re.M))
+        if listed != damage:
+            found.append(f"damage types: {listed}, not {damage}")
         commands = re.findall(r"^ ~ (.+?)(?:  |$)", server.send("help"), re.M)
         names = {name.strip() for line in commands for name in line.split(",")}
         found += [f"console command is gone: {name}" for name in COMMANDS if name not in names]
