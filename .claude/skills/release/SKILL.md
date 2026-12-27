@@ -20,6 +20,8 @@ Only when the user asks for it. A yes to committing or pushing is not a yes to a
    It waits for CI on `main`, moves the tag, waits for the release, and then checks the signature and that the
    zip and the wheel hold exactly the tagged code. It stops at the first failure and prints CI's log.
 6. Read the release notes (`gh release view v0.1`) and correct what is no longer true, such as known issues.
+   If the release was deleted first, the new one has automatic notes. Write ours with
+   `gh release edit v0.1 --notes-file FILE`.
 7. If the user has allowed it, install the new wheel: `pipx install --force WHEEL`.
 8. Report what was checked. After a replaced release, say that earlier downloads show the same version number.
 

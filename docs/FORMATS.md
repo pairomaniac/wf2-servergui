@@ -68,8 +68,8 @@ From the guide (G):
 - Flags: `leader enabled`, `idle kicker disabled`, `race end timer disabled`, `event loop disabled`,
   `hide default user liveries`, `disable auto-admin`, `cup auto rotate`. `flags` holds multi-word
   tokens; write ` | ` between them, see the table above.
-- `leader enabled` turns on the race director (G). The server's help calls it an "auto-assigned" role (U). A hosting
-  provider's guide says that the first player to join gets it and can change tracks, modes and rules. Not tried.
+- `leader enabled` turns on the race director (G). The server's help calls it an "auto-assigned" role (U). The
+  first player to join gets it and can change tracks, modes and rules (U, 2026-12-28).
 - `idle kicker disabled`: without it, players who are inactive for 60 s from the race start are kicked (G).
 - `race end timer disabled`: without it, a timeout runs once the first human player finishes (G).
 - `hide default user liveries` hides the custom liveries of players without a role. Admins can still show them (G).

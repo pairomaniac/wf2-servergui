@@ -7,16 +7,18 @@
 Sets up and runs a *Wreckfest 2* dedicated server from a window instead of
 four JSON files and a console.
 
-Pick the tracks by name, build event loops and cups, hand out roles and
-bans, start the server and change the track while people are on it.
-Windows 10 and 11, and Linux through Steam and Proton. Only the free
-dedicated server is needed, not the game.
+- Pick tracks by name and build event loops and cups.
+- Hand out roles and bans.
+- Start the server and change the track while people are on it.
+
+Runs on Windows 10 and 11 and on Linux through Steam and Proton. You need
+the free dedicated server but not the game.
 
 <img src="assets/readme/event-loop.png" alt="The Events tab: a 44-race event loop with the second race open for editing" width="100%" />
 
-**Work in progress.** Every editor has been tried against a real server on
-Linux. Nothing has been tried with a full lobby yet.
-[Reporting a bug](#reporting-a-bug) says what helps.
+**Work in progress.** It has been used with real servers on Windows and Linux
+but not with a full lobby yet. [Reporting a bug](#reporting-a-bug) says what
+helps.
 
 <h4 align="center">
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
@@ -33,17 +35,17 @@ Linux. Nothing has been tried with a full lobby yet.
 
 ## Quick start
 
-Install **Wreckfest 2 Dedicated Server** from Steam (Library → Tools) and
-start it once, so that it writes its files. On Linux this also creates its
-Proton prefix.
+Install **Wreckfest 2 Dedicated Server** from Steam (Library → Tools). Start
+it once so that it writes its files. On Linux this also creates its Proton
+prefix.
 
 **Windows** - download `wf2-servergui-*-win.zip` from the
-[latest release](https://github.com/pairomaniac/wf2-servergui/releases/latest),
-unzip it anywhere and run `wf2-servergui.exe`. The `_internal` folder
-beside it has to stay.
+[latest release](https://github.com/pairomaniac/wf2-servergui/releases/latest).
+Unzip it anywhere and run `wf2-servergui.exe`. Keep the `_internal` folder
+beside it.
 
-**Linux** - download the `.whl` file from the same page and install it with
-[pipx](https://pipx.pypa.io), from your distribution's packages. It needs
+**Linux** - download the `.whl` file from the same page. Install it with
+[pipx](https://pipx.pypa.io) from your distribution's packages. It needs
 Python 3.11 or newer:
 
 ```bash
@@ -52,25 +54,26 @@ pipx install ./wf2_servergui-*.whl
 wf2-servergui
 ```
 
-Plain `pip install` can mix it with your distribution's own Qt for Python,
-and then it does not start.
+Plain `pip install` can mix it with your distribution's own Qt for Python.
+The app then does not start.
 
-The server and its save folder are found through Steam. If yours are
-somewhere else, point to them under **Settings**, where you can also add
-launch parameters and, on Linux, pick the Proton version.
+The app finds the server and its save folder through Steam. If yours are
+somewhere else, set them under **Settings**. You can also add launch
+parameters there and pick the Proton version on Linux.
 
 Then:
 
-1. **Server** - name, password, port, timers and ban policy.
-2. **Events** - what is raced, in what order.
-3. **Save**, choose **Local** or **Online** at the top, and **Start server**.
+1. Set the name, password, port and timers on the **Server** tab.
+2. Choose the races on the **Events** tab.
+3. Press **Save**.
+4. Choose **Local** or **Online** at the top and press **Start server**.
 
-An **Online** server is in the game's server list. A **Local** one is not,
-but it can still be played over the internet.
+An **Online** server shows up in the game's server list. A **Local** one does
+not, but people can still join it over the internet.
 
-For players from outside your network, forward the game port (UDP, 30100
-by default) on your router. If you use a tunnel such as playit.gg instead,
-enter its address as **Public address**.
+For players outside your network, forward the game port on your router. It
+is UDP 30100 by default. If you use a tunnel such as playit.gg, enter its
+address as **Public address** instead.
 
 <p align="center">
   <img src="assets/readme/server.png" alt="The Server tab with name, password, port, lobby timers, flags and ban policy" width="80%" />
@@ -79,41 +82,53 @@ enter its address as **Public address**.
 ## Virus warnings
 
 The exe is signed with a Certum open-source code signing certificate
-(Properties → Digital Signatures). SmartScreen can still warn until it has
-built up a reputation: **More info** → **Run anyway**. Every release is
-built on GitHub from this repository.
+(Properties → Digital Signatures). SmartScreen can still warn about it until
+enough people have used it. Press **More info** and then **Run anyway**.
+Every release is built on GitHub from this repository.
 
 ## Events
 
-The list on the left follows the game's own: event loops, cups and single
-races.
+The list on the left is laid out like the game's own. It has event loops,
+cups and single races.
 
-An event loop is the list of races the server goes through, over and over.
-For each race you set the track, race type, laps, time limit, number of
-cars and bots, bot cars, damage and car reset delay. You can rule out car
-resets, upgrades and tuning, choose the allowed cars and car classes, and
-allow only the on-board view. Bots can drive a mix of cars or all the same
-one. **Apply to all races** copies a setting to the rest of the loop. **Use
-this event loop** picks the one to run.
+An event loop is the list of races that the server repeats. **Use this event
+loop** picks the one to run. For each race you can set:
+
+- the track and race type
+- laps and time limit
+- the number of cars and bots
+- which cars the bots drive
+- allowed cars and car classes
+- damage and car reset delay
+- whether to allow resets, upgrades and tuning
+- on-board view only
+
+**Apply to all races** copies a setting to the rest of the loop.
 
 To add a race, find the layout under **Single races** and press **Add to**.
-It takes its rules from the last race in the loop. **New** makes an
-empty loop, and **Copy** a second one from the one you are looking at.
-**Reset** on `default_loop`, and on the **Cups** heading, brings back the ones
-that come with the server.
+It takes its rules from the last race in the loop.
+
+**New** makes an empty loop. **Copy** makes a second one from the loop you are
+looking at. **Reset** brings back what comes with the server. You find it on
+`default_loop` and on the **Cups** heading.
 
 ## Cups
 
 <img src="assets/readme/cup.png" alt="A cup with its races, points and banned cars" width="100%" />
 
-A cup is an event loop with points. Set the start order, the points for
-each position, the bonuses, the multiplier for the last race and whether
-bots score. Cars can be limited to the ones you tick, or to all but those.
+A cup is an event loop with points. You can set:
+
+- the start order
+- the points for each position and the bonuses
+- the multiplier for the last race
+- whether bots score
+- which cars are allowed or banned
+
 The server takes nine cups at most.
 
 **Edit races** opens the cup's races as an event loop. The races of the
-standard cups come with the server and cannot be changed, so the app makes a
-copy for you to edit.
+standard cups come with the server and cannot be changed. The app makes a
+copy of them for you to edit.
 
 ## Roles and bans
 
@@ -121,11 +136,15 @@ copy for you to edit.
   <img src="assets/readme/roles-and-bans.png" alt="The Roles and Bans tab, with made-up Steam IDs" width="80%" />
 </p>
 
-Both go by Steam ID, the 17-digit number. A player can be admin, moderator
-or VIP. A ban is for a set time or permanent: *suspended* cannot join,
-*censored* has their liveries hidden from others, and *silenced* also cannot
-chat. A ban also takes away the player's role. Roles and bans can also be
-changed while the server runs.
+Both go by Steam ID, the 17-digit number. You can change them while the
+server runs.
+
+A player can be admin, moderator or VIP. A ban also takes away the player's
+role. It can be permanent or end after a set time:
+
+- **Suspended** - cannot join.
+- **Silenced** - others do not see their liveries or chat.
+- **Censored** - others do not see their liveries.
 
 ## Running the server
 
@@ -135,62 +154,72 @@ changed while the server runs.
 </p>
 
 While the server runs, the top bar shows the current track and weather. You
-can:
+can use:
 
-- **Play now** - switch to any track, shown with its map, and pick its
-  weather. The race type changes if the track does not allow the current one.
-- **Current race** - change the weather, damage, laps, cars and bots of the
-  race the server is on.
-- **Players** - see who is on the server, and kick or ban them or give them a
+- **Play now** - switch to any track and pick its weather. The race type
+  changes if the track does not allow the current one.
+- **Current race** - change the weather, damage, laps, cars and bots.
+- **Players** - see who is on the server. Kick them, ban them or give them a
   role.
 - **Jump to this race** - go to a race in the event loop.
-- **Start this cup** and **End cup**. The event loop carries on after a cup.
-- Read the log, chat with the players and send any console command. The
-  server's answers show up in the log.
+- **Start this cup** and **End cup** - the event loop carries on after a cup.
+- **Log** - read the server's log, chat with the players and send console
+  commands. The answers show up there too.
 
-The server's console window stays hidden. If you start the server from Steam
-instead, the window is there and the answers show up only in it.
+The server's console window stays hidden. If you start the server from Steam,
+the window is visible and the answers show up only in it.
 
-**Stop server** shuts it down properly. The server keeps running if you
-close the GUI, and is found again when you open it.
+**Stop server** shuts the server down properly. Closing the app does not stop
+it. The app finds it again when you open it.
 
 ## Your files
 
-The server reads its files when it starts, and writes them when something is
-changed while it runs, such as a ban or its name. So the settings, events and
-cups can only be edited while it is stopped. Every save first makes a `.bak`
-copy beside the file. Settings the GUI does not know are left alone.
+You can edit the settings, events and cups only while the server is stopped.
+It reads those files when it starts and can write over them while it runs.
+
+Every save first makes a `.bak` copy beside the file. Settings that the app
+does not know are left alone.
 
 When the log is over 10 MB, **Start server** renames it with the date and the
 server begins a new one. The five newest old logs are kept.
 
-The server keeps its password in plain text, and so do the backups. Mind
-that before sending them to anyone.
+The settings file and its backups hold the server password in plain text.
+Remember that before you send them to anyone.
 
 ## Known issues
 
-- **An event loop cannot set the weather.** The server ignores it there and
-  picks one that the track allows. While it runs, you can choose it.
+- **An event loop cannot set the weather.** The server ignores it and picks
+  one that the track allows. You can change it while the server runs.
 - **Not tried with a full lobby yet.**
+
+## Planned
+
+- **Config export** - save the settings, event loops, cups, roles and bans in
+  one go.
+- **Remote servers over SSH** - set up and run a server on another computer.
 
 ## Reporting a bug
 
-Open an [issue](https://github.com/pairomaniac/wf2-servergui/issues) with
-the version (in the window title), the server build (under **Settings**),
-Windows or Linux with the Proton version, and what you were doing just
-before. The server's log helps if the server is what went wrong. Check it for
-names and addresses first.
+Open an [issue](https://github.com/pairomaniac/wf2-servergui/issues) with:
+
+- the app's version from the window title
+- the server build from **Settings**
+- Windows or Linux, and the Proton version on Linux
+- what you were doing just before
+
+Add the server's log if the server is what went wrong. Check it for names and
+addresses first.
 
 ## Working on the code
 
 [docs/DEVELOPING.md](docs/DEVELOPING.md) has the setup and how the releases
 are built. [docs/FORMATS.md](docs/FORMATS.md) describes the server's files
-and console, in case you are making something of your own.
+and console.
 
 ## Licence
 
-[MIT](LICENSE). The Windows download also contains Python and Qt, under
-their own licences (`licenses` folder).
+[MIT](LICENSE). The Windows download also contains Python and Qt under their
+own licences. They are in the `licenses` folder.
 
 Not affiliated with Bugbear Entertainment or THQ Nordic. *Wreckfest 2* is
 theirs.

@@ -128,4 +128,4 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Open questions
 
-- Does *Race director* go to the first player who joins? That is from a hosting provider's guide.
+None at the moment.
