@@ -16,8 +16,6 @@ On Windows use `py -m venv .venv` and `.venv\Scripts\` instead of `.venv/bin/`.
     .venv/bin/wf2-servergui                     # run the GUI
     .venv/bin/ruff check .                      # lint
     .venv/bin/pytest                            # tests
-    .venv/bin/python tools/probe_gamedata.py    # track names from the installed game data
-
     .venv/bin/python tools/check_server.py      # compare the server with the code, after a server update
 
 CI runs lint and tests on Ubuntu and Windows. They never start a Wreckfest 2 server.

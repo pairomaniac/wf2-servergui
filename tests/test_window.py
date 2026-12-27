@@ -513,7 +513,7 @@ def editing(window, save_dir):
     race = ("bangerrace", "gauntlet")
     kinds = {"Main": race, "Oval": race, "Derby": DERBIES, "Waypoint": ("waypointrace",)}
     found = [
-        Track(f"track0{n}_1", f"track0{n}", f"Venue {n}", name, "", "", "", (f"w{n}",), modes)
+        Track(f"track0{n}_1", f"track0{n}", f"Venue {n}", name, "", "", "", modes)
         for n, (name, modes) in enumerate(kinds.items(), 1)
     ]
     window.events.set_game_data(
@@ -553,7 +553,7 @@ def test_change_track(editing):
     combo.setCurrentIndex(combo.findData("track04_1"))
     loop = editing.loop()
     assert [loop.get(0, field) for field in ("track", "mode", "weather")] == [
-        "track04_1", "waypointrace", "w4"
+        "track04_1", "waypointrace", ""
     ]
     types = editing.editor.combos["mode"]
     assert [types.itemData(index) for index in range(types.count())] == ["", "waypointrace"]
@@ -1085,7 +1085,7 @@ def test_new_password_is_masked_in_the_log(window):
 
 
 def test_place_is_kept_after_saving(window, save_dir, monkeypatch):
-    track = Track("t1", "v", "Venue", "Layout", "", "", "", (), ("bangerrace",))
+    track = Track("t1", "v", "Venue", "Layout", "", "", "", ("bangerrace",))
     monkeypatch.setattr("wf2_servergui.ui.main_window.read_tracks", lambda _: ([track], []))
     races = [{"level": [{"level id": "t1"}], "rules": [{"laps": n}]} for n in range(1, 6)]
     (save_dir / "mine.becl").write_text(json.dumps({"events": races}), "utf-8")

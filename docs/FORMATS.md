@@ -10,15 +10,14 @@ Facts only, no code taken from other projects. Sources:
 
 The game changes between builds. When a source conflicts with the installed game, the game wins.
 
-## Conflicts to settle on a live server
+## Where the sources disagree
 
-| Topic | Sources | Rule until settled |
+| Topic | Sources | What the GUI does |
 |---|---|---|
 | Separator for multiple **event rule** flags | G: spaces. T: only `\|` works; spaces, commas or upper case drop ALL flags silently | Write ` \| ` |
 | Separator for multiple **server** flags | G and W: spaces. U, build 385103: ` \| ` keeps two flags through `print_config` and shutdown; with spaces the server dropped them all | Write ` \| ` |
-| Separator for cup and car restriction flags | No multi-flag test found | Unknown |
-| Damage ids | G: `damage_race`, `damage_derby`. R and U (the `damage` command, build 385103): `normal`, `realistic`, `wrecker`; empty becomes `normal`. Other values load without an error | Offer the three |
-| `race end timer disabled` | G. W writes `race timer disabled` | Use G |
+| Damage ids | G: `damage_race`, `damage_derby`. R and U (the `damage` command, build 385103): `normal`, `realistic`, `wrecker`; empty becomes `normal`. Other values load without an error | Offers the three |
+| `race end timer disabled` | G. W writes `race timer disabled`. U, build 385103: the server keeps G's | Write G's |
 
 Reading flags: accept either separator by matching known tokens. Keep unknown text unchanged.
 A single flag needs no separator, so it is safe in every case.
@@ -119,6 +118,7 @@ A race as the server saves it with `eventloop save` (U, build 385103):
   a wrong number, the right number and no tag all loaded. `eventloop save` writes a loop without any tags.
 - `eventloop save` also writes `weather intent path`, `collecting order`, `team split (%)` and
   `car restriction` for every event (U).
+- An empty, missing, made-up or other track's `weather path` loads without an error, and the server picks one (U).
 - Each layout's `.evse` file names a `weather/*.weli` list, which holds the weathers it allows (U).
 - Race types (U, build 385103, every type on all 47 layouts). The server silently gives a race the layout's
   first type if the layout does not allow the one in the file. An id that no layout has gives "Invalid game

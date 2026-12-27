@@ -1,6 +1,6 @@
 # Notes
 
-This document says how the GUI is meant to work. Milestones 1 to 6 are done.
+This document says how the GUI is meant to work.
 [FORMATS.md](FORMATS.md) has the facts about the server that these choices rest on.
 
 ## Settings
@@ -59,7 +59,7 @@ On Windows, compare the full path of each process. If only the file name is know
   cup* sends `cup start` and *End cup* sends `cup abandon`.
   If the server refuses to start a cup, a message says why.
 - Weather is not shown or offered: the tested server build ignores it (FORMATS.md, *Event*). A race that is
-  added or gets another track still names a weather that the track allows.
+  added or gets another track has an empty one.
 - The race types on offer are the ones that the track's file allows (FORMATS.md, *Event*).
 - Bot cars that the server does not know are pointed out. *Update names* gives them today's names, or all cars.
 - An event loop that is in use, or that a cup uses, cannot be deleted: without its loop one cup stops them all.
@@ -103,17 +103,7 @@ On Windows, compare the full path of each process. If only the file name is know
 - The password is masked in the answers to `print_config` and `password`.
 - If sending fails, say so. Do not silently kill the server; offer a forced stop as a separate action.
 
-## Milestones
-
-1. Core: settings and detection on both systems; load/save `server_config.scnf` losslessly; detect running server.
-2. UI: server form, Settings tab, track names, running/stopped and
-   local/online status, save blocked while running.
-3. Spike: send `shutdown` from Python on Linux and on Windows. Then start, stop and log view.
-4. Roles and bans editor.
-5. Event loop editor.
-6. Cup editor.
-7. Previews, if the game's `.bmap` files turn out to hold usable images.
-
 ## Open questions
 
 - Do the edited car rules, roles and bans act as expected with real players? Only loading was tested.
+- Do the game's `.bmap` files hold pictures of the tracks? They have not been examined (FORMATS.md, *Track previews*).

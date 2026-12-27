@@ -73,8 +73,7 @@ class EventLoop(ListFile):
         if old is None or mode in ("", *old.modes[:1]) or mode not in track.modes:
             self.set(index, "mode", track.modes[0] if track.modes else "")
         self.set(index, "track", track.id)
-        # The tested build picks a weather by itself, but the file should name an allowed one.
-        self.set(index, "weather", track.weathers[0] if track.weathers else "")
+        self.set(index, "weather", "")  # the server picks one itself
 
     def add(self, track: Track) -> int:
         """Add a race with the last one's rules. Returns its index."""

@@ -95,17 +95,6 @@ def test_car_names(install):
     assert list(tracks.car_names(install).items()) == [("bus", "bus"), ("car01", "Slayer")]
 
 
-def test_allowed_weathers(install):
-    folder = install / "data/property"
-    (folder / "weather").mkdir()
-    paths = tuple(f"data/property/weather/{name}.weat" for name in ("a_1", "b_2"))
-    body = b"".join(b"taew" + struct.pack("<I", len(path)) + path.encode() for path in paths)
-    (folder / "weather/x.weli").write_bytes(packed(body))
-    event = localised("EVENT_TITLE_1_12", "Mud Oval") + b"data/property/weather/x.weli"
-    (folder / "event/track10/track10_1.evse").write_bytes(packed(event))
-    assert [track.weathers for track in tracks.read_tracks(install)[0]] == [paths, (), ()]
-
-
 def test_empty_folder_gives_no_names(tmp_path):
     assert tracks.read_tracks(tmp_path) == ([], [])
 

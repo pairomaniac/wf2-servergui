@@ -5,8 +5,8 @@ Must work on both Windows and Linux (Steam/Proton). It is a small app: keep code
 tooling small too. `docs/DEVELOPING.md` covers setup, commands and layout.
 
 Read `docs/FORMATS.md` before touching file formats, dropdown values, launch options or the
-server console, and `docs/NOTES.md` before starting a feature: it holds the design, the
-milestones and the open questions. Ask about an open question, do not guess.
+server console, and `docs/NOTES.md` before starting a feature: it holds the design
+and the open questions. Ask about an open question, do not guess.
 
 ## Checks
 

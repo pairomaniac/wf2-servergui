@@ -17,8 +17,6 @@ DERBIES = ("deathmatch", "demolitionderby", "lastmanstanding")
 # By the number at offset 8 of a layout's file. The server gives a race of another type the first.
 MODES = {1: ("bangerrace", "gauntlet"), 2: DERBIES}
 MODE = re.compile(rb"data/property/gamemode/(\w+)\.gmde")
-WEATHER_LIST = re.compile(rb"data/property/weather/[\w-]+\.weli")
-WEATHER = re.compile(rb"data/property/weather/[\w-]+\.weat")
 
 
 def lz4_block(data):
@@ -114,7 +112,6 @@ class Track:
     country: str
     description: str
     venue_description: str
-    weathers: tuple[str, ...] = ()  # paths of the weathers it allows
     modes: tuple[str, ...] = ()  # race types it allows, the usual one first
 
 
@@ -143,7 +140,6 @@ def read_tracks(install: Path) -> tuple[list[Track], list[str]]:
                     country=venue[1] or "",
                     description=layout[1] or "",
                     venue_description=venue[2] or "",
-                    weathers=_weathers(install, file),
                     modes=_modes(file),
                 )
             )
@@ -187,18 +183,6 @@ def _modes(event: Path) -> tuple[str, ...]:
         return (only[1].decode(),) if only else MODES.get(struct.unpack_from("<I", data, 8)[0], ())
     except (OSError, ValueError, struct.error):
         return ()
-
-
-def _weathers(install: Path, event: Path) -> tuple[str, ...]:
-    """The event file names a weather list, and the list names the weathers."""
-    try:
-        for name in WEATHER_LIST.findall(unpack(event)):
-            return tuple(
-                path.decode() for path in WEATHER.findall(unpack(install / name.decode()))
-            )
-    except (OSError, ValueError):
-        pass
-    return ()
 
 
 def _texts(path: Path, keys: tuple[str, ...], problems: list[str]) -> list[str | None]:
