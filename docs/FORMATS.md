@@ -87,22 +87,25 @@ Limits (G, except laps): 1024 events per loop, laps 1-250 (U, build 385103: G sa
 time limit 1-1440 min, participants 1-24, bots 0-24, reset delay 0-20 s. The server keeps a higher number of
 bots in the file (U).
 
+A race as the server saves it with `eventloop save` (U, build 385103):
+
     {
       "level": [{
-        "level id": "track10_1",
-        "weather path": "data/property/weather/track10_1.weat",
+        "level id": "track17_1",
+        "weather path": "data/property/weather/track17_sunset.weat",
         "weather intent path": "",
         "ai set path": "runtime/career/ai-class-all.aist",
-        "game mode id": "waypointrace"
+        "game mode id": "bangerrace"
       }],
       "rules": [{
-        "laps": 1,
-        "time limit": 10,
+        "laps": 6,
+        "time limit": 3,
         "number of teams": 1,
         "max number of participants": 24,
         "flags": "",
         "collecting order": "Collecting Sequential",
         "car reset delay (seconds)": 2,
+        "team split (%)": 0,
         "vehicle damage id": ""
       }],
       "car restriction": [],
