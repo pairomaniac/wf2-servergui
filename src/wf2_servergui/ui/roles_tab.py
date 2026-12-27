@@ -54,18 +54,7 @@ class RolesTab(QWidget):
 
         self.bans = table(["Steam ID", "Type", "Until", "Times banned"])
         self.ban_id = id_line()
-        self.ban_type = QComboBox()
-        self.ban_type.addItems([name(kind) for kind in BAN_TYPES])
-        self.ban_type.setToolTip(
-            "Suspended: cannot join. Silenced: no chat or liveries for others. "
-            "Censored: no liveries for others."
-        )
-        self.minutes = QSpinBox()
-        self.minutes.setRange(*BAN_DURATION)
-        self.minutes.setValue(1440)
-        self.minutes.setSuffix(" min")
-        self.permanent = QCheckBox("Permanent")
-        self.permanent.toggled.connect(self.minutes.setDisabled)
+        self.ban_type, self.minutes, self.permanent = ban_fields()
         self.ban_add = QPushButton("Add or change")
         self.ban_add.clicked.connect(self.add_ban)
         self.ban_remove = QPushButton("Remove")
@@ -190,6 +179,23 @@ def id_line() -> QLineEdit:
     line.setPlaceholderText("Steam ID (17 digits)")
     line.setMinimumWidth(180)
     return line
+
+
+def ban_fields() -> tuple[QComboBox, QSpinBox, QCheckBox]:
+    """The type of a ban, its minutes, and whether it is permanent."""
+    kind = QComboBox()
+    kind.addItems([name(kind) for kind in BAN_TYPES])
+    kind.setToolTip(
+        "Suspended: cannot join. Silenced: no chat or liveries for others. "
+        "Censored: no liveries for others."
+    )
+    minutes = QSpinBox()
+    minutes.setRange(*BAN_DURATION)
+    minutes.setValue(1440)
+    minutes.setSuffix(" min")
+    permanent = QCheckBox("Permanent")
+    permanent.toggled.connect(minutes.setDisabled)
+    return kind, minutes, permanent
 
 
 def table(headers: list[str]) -> QTableWidget:

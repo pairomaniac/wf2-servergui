@@ -365,3 +365,10 @@ console commands with made-up IDs (T).
 - 18446744073709551615 (2^64 - 1) as the time means permanent.
 - Console: `ban <id>,<minutes>`, with a comma. A space instead of the comma gives a permanent ban.
   `silence`, `censor` and `role <id>,<role>` take the same form.
+- `ban`, `silence` and `censor` all take away the user's role (U, 2026-12-28, made-up IDs).
+- A milder ban than the one the user has is refused: "Ban ignored. User already has a worse ban type. Pardon first."
+  `ban` replaces a silence, and `pardon <id>` keeps the entry with its number of bans (U).
+- `ban` took any number as an ID, also `3`, so a player id in its place bans nobody (U).
+- `users` lists player id, name, Steam ID, role and status, without bots. `players` lists the bots too, with their cars,
+  but no Steam IDs. The format of a row was read from the exe (R): the list has not been seen with a player on it.
+- `kick` takes the player id. With an unknown id it gave no answer (U).

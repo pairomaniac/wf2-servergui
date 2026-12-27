@@ -1,0 +1,92 @@
+"""The players on the server, read, kicked and banned through its console."""
+
+import re
+import time
+from collections.abc import Callable
+from dataclasses import dataclass
+from pathlib import Path
+
+from . import control
+
+# Player id, name, Steam ID, role, status. Of several long numbers the last is the Steam ID: the
+# others are in the name.
+ROW = re.compile(r"\s*(\d+) +(.*) +(\d{5,}) +(\S+) *(.*)")
+LOG_LINE = re.compile(r"[\d:]+\.\d+: ")
+BAN_COMMANDS = {"suspended": "ban", "silenced": "silence", "censored": "censor"}
+LEAVE_TRIES = 4
+LEAVE_PAUSE = 0.5
+
+Answered = Callable[[str, str | None], None]
+
+
+@dataclass(frozen=True)
+class Player:
+    number: int  # the server gives it to someone else later
+    name: str
+    steam_id: int
+    role: str
+    status: str
+
+
+def parse(answer: str) -> list[Player]:
+    """Raises ValueError for a row that is not understood."""
+    players = []
+    for line in answer.splitlines():
+        text = line.strip()
+        if not text or text.startswith(("player-id", "No clients")) or LOG_LINE.match(text):
+            continue
+        match = ROW.fullmatch(line)
+        if not match:
+            raise ValueError(text)
+        number, name, steam_id, role, status = match.groups()
+        players.append(Player(int(number), name.strip(), int(steam_id), role, status.strip()))
+    return players
+
+
+def read(server_dir: Path) -> list[Player]:
+    """Without the bots. Raises ControlError."""
+    answer = control.send(server_dir, "users")
+    if answer is None:
+        raise control.ControlError(control.VISIBLE)
+    try:
+        return parse(answer)
+    except ValueError as error:
+        raise control.ControlError(f"The server's answer was not understood: {error}") from error
+
+
+def kick(server_dir: Path, player: Player, answered: Answered) -> list[Player]:
+    """Returns who is left. Raises ControlError."""
+    players = read(server_dir)
+    if not is_on(player, players):
+        if any(other.steam_id == player.steam_id for other in players):
+            raise control.ControlError("The player has joined again meanwhile. Try once more.")
+        return players
+    command = f"kick {player.number}"
+    answered(command, control.send(server_dir, command))
+    for _ in range(LEAVE_TRIES):
+        players = read(server_dir)
+        if not is_on(player, players):
+            return players
+        time.sleep(LEAVE_PAUSE)
+    raise control.ControlError("The server was told to kick the player, who is still on it.")
+
+
+def ban(
+    server_dir: Path, player: Player, kind: str, minutes: int | None, answered: Answered
+) -> list[Player]:
+    """Without minutes it is permanent. Returns who is left. Raises ControlError."""
+    command = f"{BAN_COMMANDS[kind]} {player.steam_id}"
+    if minutes is not None:
+        command += f",{minutes}"  # without the comma it would be permanent
+    answer = control.send(server_dir, command)
+    answered(command, answer)
+    if "Ban ignored" in (answer or ""):
+        raise control.ControlError(
+            "The player already has a stricter ban. To replace it, first send this in the Log tab: "
+            f"pardon {player.steam_id}"
+        )
+    return kick(server_dir, player, answered) if kind == "suspended" else read(server_dir)
+
+
+def is_on(player: Player, players: list[Player]) -> bool:
+    return any((p.number, p.steam_id) == (player.number, player.steam_id) for p in players)

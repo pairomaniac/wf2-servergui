@@ -1,5 +1,6 @@
 import threading
 import time
+from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import replace
 from datetime import date
@@ -22,7 +23,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from wf2_servergui.core import control, live
+from wf2_servergui.core import control, live, players
 from wf2_servergui.core.events import DAMAGE, shipped_ai_sets
 from wf2_servergui.core.files import JsonFile, SaveRefused
 from wf2_servergui.core.logfile import put_aside, summary
@@ -34,6 +35,7 @@ from wf2_servergui.core.tracks import ai_sets, car_names, names_missing, read_tr
 
 from .events_tab import EventsTab
 from .log_tab import LogTab
+from .players_dialog import PlayersDialog
 from .race_dialog import RaceDialog
 from .roles_tab import RolesTab
 from .server_tab import ServerTab
@@ -53,6 +55,7 @@ class MainWindow(QMainWindow):
     answered = Signal(str, object)  # one command of a change, answer or None
     changed = Signal(dict, object, str)  # wanted values, the race's values or None, error or empty
     race_read = Signal(object, object, str)  # the dialog, the race or None, error or empty
+    players_read = Signal(object, object, str)  # the dialog, the players or None, error or empty
 
     def __init__(self) -> None:
         super().__init__()
@@ -73,6 +76,8 @@ class MainWindow(QMainWindow):
         self.race_dialog: RaceDialog | None = None
         self.race_track = ""  # what the dialog was about
         self.race_read.connect(self.show_race)
+        self.players_dialog: PlayersDialog | None = None
+        self.players_read.connect(self.show_players)
 
         ratio = self.devicePixelRatioF()
         picture = QPixmap(str(LOGO)).scaledToHeight(
@@ -94,6 +99,9 @@ class MainWindow(QMainWindow):
         self.race_button = QPushButton("Current race…")
         self.race_button.setToolTip("Change the weather, laps, bots or damage while it runs")
         self.race_button.clicked.connect(self.read_race)
+        self.players_button = QPushButton("Players…")
+        self.players_button.setToolTip("See who is on the server, kick or ban")
+        self.players_button.clicked.connect(self.open_players)
         self.stop_button = QPushButton("Stop server")
         self.stop_button.clicked.connect(self.stop_server)
         self.kill_button = QPushButton("Force stop…")
@@ -110,6 +118,7 @@ class MainWindow(QMainWindow):
             self.mode,
             self.start_button,
             self.race_button,
+            self.players_button,
             self.stop_button,
             self.kill_button,
         ):
@@ -374,6 +383,8 @@ class MainWindow(QMainWindow):
         self.events.set_can_send(can_send and self.stopping_since is None, self.changing)
         self.race_button.setVisible(can_send)
         self.race_button.setEnabled(self.stopping_since is None and not self.changing)
+        self.players_button.setVisible(can_send)
+        self.players_button.setEnabled(self.stopping_since is None)
         name = self.config.net.get("log file name") if self.config else None
         valid = self.save_dir and name and isinstance(name, str)
         self.log.set_file(self.save_dir / name if valid else None)
@@ -587,6 +598,47 @@ class MainWindow(QMainWindow):
         self.race_track = race.track
         if wanted := live.changes(race, self.race_dialog.race()):
             self.change(live.commands(wanted), wanted)
+
+    def open_players(self) -> None:
+        server_dir, answered = self.server_dir, self.answered.emit
+        dialog = self.players_dialog = PlayersDialog(self)
+        dialog.refresh.connect(
+            lambda: self.ask_players("Reading the players…", lambda: players.read(server_dir))
+        )
+        dialog.kick.connect(
+            lambda player: self.ask_players(
+                "Kicking…", lambda: players.kick(server_dir, player, answered)
+            )
+        )
+        dialog.ban.connect(
+            lambda player, kind, minutes: self.ask_players(
+                "Banning…", lambda: players.ban(server_dir, player, kind, minutes, answered)
+            )
+        )
+        dialog.open()
+        dialog.refresh.emit()
+
+    def ask_players(self, text: str, action: Callable[[], list[players.Player]]) -> None:
+        dialog = self.players_dialog
+        dialog.set_busy(text)
+
+        def work() -> None:
+            try:
+                self.players_read.emit(dialog, action(), "")
+            except control.ControlError as problem:
+                self.players_read.emit(dialog, None, str(problem))
+
+        threading.Thread(target=work, daemon=True).start()
+
+    def show_players(
+        self, dialog: PlayersDialog, found: list[players.Player] | None, error: str
+    ) -> None:
+        if dialog is self.players_dialog and dialog.isVisible():
+            dialog.show_players(found)
+        elif not error:
+            return
+        if error:  # also when closed meanwhile: a kick or a ban may have failed
+            self.show_error("Players", error)
 
     def show_error(self, title: str, text: str) -> None:
         QMessageBox.critical(self, title, text)

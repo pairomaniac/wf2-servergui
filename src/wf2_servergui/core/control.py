@@ -11,6 +11,10 @@ from .settings import Settings, parse_extra_arguments
 
 HELPER = Path(__file__).parent / "console" / "console.exe"
 one_at_a_time = threading.Lock()  # commands sent together would mix their answers
+VISIBLE = (
+    "The server's console window is open, so its answers cannot be read here. "
+    "Type the commands there."
+)
 MODE_ARGUMENTS = {"local": "--local-server", "online": "--server"}
 
 

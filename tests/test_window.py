@@ -8,7 +8,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
-from wf2_servergui.core import control, live, logfile, platform, steam
+from wf2_servergui.core import control, live, logfile, platform, players, steam
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import TrackMap
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, SINGLES, Track
@@ -1525,3 +1525,51 @@ def test_unknown_car_rules_of_a_race_are_kept(editing):
     assert editing.editor.cars_button.text() == "Own rules…"
     editing.loop().apply_to_all(0, "cars_allowed")
     assert editing.loop().items[1]["car restriction"] is rules
+
+
+def test_players(window, processes, errors, monkeypatch):
+    anna = players.Player(3, "<b>Anna</b>", 76561200000000021, "admin", "Connected")
+    ben = players.Player(4, "Ben", 76561200000000022, "default", "Connected")
+    done, asked = [], []
+    monkeypatch.setattr(players, "read", lambda folder: [anna, ben])
+
+    def ban(folder, player, *values):
+        done.append((player, *values[:2]))
+        return [ben]
+
+    def kick(folder, player, answered):
+        raise control.ControlError("still on it")
+
+    def answer(box):
+        asked.append((box.text(), box.textFormat()))
+        return QMessageBox.StandardButton.Yes
+
+    monkeypatch.setattr(players, "ban", ban)
+    monkeypatch.setattr(players, "kick", kick)
+    monkeypatch.setattr(QMessageBox, "exec", answer)
+    assert window.players_button.isHidden()
+    processes.append((5, [SERVER]))
+    window.poll()
+    window.players_button.click()
+    dialog = window.players_dialog
+    assert "Reading" in dialog.note.text() and not dialog.refresh_button.isEnabled()
+    wait_until(lambda: dialog.ready)
+    assert dialog.table.rowCount() == 2 and "2 players" in dialog.note.text()
+    assert not dialog.kick_button.isEnabled() and not dialog.ban_button.isEnabled()
+    dialog.table.selectRow(0)
+    dialog.minutes.setValue(30)
+    dialog.ban_button.click()
+    assert "<b>Anna</b>" in asked[0][0] and "for 30 minutes" in asked[0][0]
+    assert "stops being Admin" in asked[0][0] and asked[0][1] == Qt.TextFormat.PlainText
+    wait_until(lambda: dialog.ready)
+    assert done == [(anna, "suspended", 30)]
+    assert dialog.table.rowCount() == 1 and "1 player," in dialog.note.text()
+    assert not dialog.kick_button.isEnabled()  # nobody is chosen now
+    dialog.table.selectRow(0)
+    dialog.kick_button.click()
+    wait_until(lambda: dialog.ready)
+    assert errors == ["still on it"]
+    assert dialog.player() == ben  # the list and the choice stay
+    dialog.reject()
+    window.show_players(dialog, [anna], "")
+    assert dialog.table.rowCount() == 1

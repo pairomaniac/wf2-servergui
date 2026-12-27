@@ -124,7 +124,7 @@ copy for you to edit.
 Both go by Steam ID, the 17-digit number. A player can be admin, moderator
 or VIP. A ban is for a set time or permanent: *suspended* cannot
 join, *silenced* cannot chat, and *censored* has their liveries hidden from
-others.
+others. A ban also takes away the player's role.
 
 ## Running the server
 
@@ -140,6 +140,7 @@ can:
   weather. The race type changes if the track does not allow the current one.
 - **Current race** - change the weather, damage, laps, cars and bots of the
   race the server is on.
+- **Players** - see who is on the server, and kick or ban them.
 - **Jump to this race** - go to a race in the event loop.
 - **Start this cup** and **End cup**. The event loop carries on after a cup.
 - Read the log, chat with the players and send any console command. The

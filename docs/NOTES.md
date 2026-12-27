@@ -63,6 +63,9 @@ On Windows, compare the full path of each process. If only the file name is know
   `level` if one was chosen.
 - *Current race* reads the race with `event`, `rules` and `bots`, and sends a command for each changed value. It
   cannot do so when the server's console is visible, because the answers are only there.
+- *Players* lists who is on the server, from `users`. *Kick* reads the list again first, because the server gives a
+  player id to someone else later, and afterwards checks that the player is gone. *Ban* goes by Steam ID, and a
+  suspended player who is still on the server is kicked as well.
 - After a change the values are read back and compared with what was asked for, because the server says nothing
   about many commands that it ignores. The top bar shows the result for a few seconds.
 - The top bar names the current track and weather. They come from the log.
@@ -123,5 +126,6 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Open questions
 
+- Do *Kick* and *Ban* work on a real player? They were tried only with made-up IDs and an empty server.
 - Do roles, bans and a cup's edited car rules act as expected with real players? A race's allowed cars did, with one
   player (FORMATS.md, *Event*).

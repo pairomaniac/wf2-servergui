@@ -1,0 +1,106 @@
+from PySide6.QtCore import Qt, Signal
+from PySide6.QtWidgets import (
+    QDialog,
+    QDialogButtonBox,
+    QHBoxLayout,
+    QLabel,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
+
+from wf2_servergui.core.players import Player
+
+from .roles_tab import ban_fields, name, selected, show, table
+
+
+class PlayersDialog(QDialog):
+    """Who is on the server. The window does the work and calls show_players()."""
+
+    refresh = Signal()
+    kick = Signal(object)  # the player
+    ban = Signal(object, str, object)  # the player, the type, minutes or None
+
+    def __init__(self, parent: QWidget) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Players")
+        self.resize(640, 420)
+        self.players: list[Player] = []
+        self.ready = False
+        self.note = QLabel()
+        self.refresh_button = QPushButton("Refresh")
+        self.refresh_button.clicked.connect(self.refresh)
+        self.table = table(["Name", "Role", "Steam ID"])
+        self.table.itemSelectionChanged.connect(self.show_state)
+        self.kick_button = QPushButton("Kick")
+        self.kick_button.clicked.connect(lambda: self.kick.emit(self.player()))
+        self.ban_type, self.minutes, self.permanent = ban_fields()
+        self.ban_button = QPushButton("Ban…")
+        self.ban_button.clicked.connect(self.ask_ban)
+        for button in (self.refresh_button, self.kick_button, self.ban_button):
+            button.setAutoDefault(False)
+        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+        buttons.rejected.connect(self.reject)
+        top = QHBoxLayout()
+        top.addWidget(self.note, 1)
+        top.addWidget(self.refresh_button)
+        row = QHBoxLayout()
+        row.addWidget(self.kick_button)
+        row.addStretch()
+        for widget in (self.ban_type, self.minutes, self.permanent, self.ban_button):
+            row.addWidget(widget)
+        layout = QVBoxLayout(self)
+        layout.addLayout(top)
+        layout.addWidget(self.table, 1)
+        layout.addLayout(row)
+        layout.addWidget(buttons)
+        self.set_busy("Reading the players…")
+
+    def set_busy(self, text: str) -> None:
+        self.ready = False
+        self.note.setText(text)
+        self.show_state()
+
+    def show_players(self, players: list[Player] | None) -> None:
+        """None after an error: the list stays as it was."""
+        chosen = self.player()
+        if players is not None:
+            self.players = players
+            show(self.table, [[p.name, role(p.role), p.steam_id] for p in players])
+            for row, player in enumerate(players):
+                if chosen and player.steam_id == chosen.steam_id:
+                    self.table.selectRow(row)
+        count = len(self.players)
+        self.note.setText(f"{count} player{'' if count == 1 else 's'}, bots not counted")
+        self.ready = True
+        self.show_state()
+
+    def player(self) -> Player | None:
+        row = selected(self.table)
+        return self.players[row] if 0 <= row < len(self.players) else None
+
+    def show_state(self) -> None:
+        self.refresh_button.setEnabled(self.ready)
+        can_act = self.ready and self.player() is not None
+        for widget in (self.kick_button, self.ban_type, self.permanent, self.ban_button):
+            widget.setEnabled(can_act)
+        self.minutes.setEnabled(can_act and not self.permanent.isChecked())
+
+    def ask_ban(self) -> None:
+        player, kind = self.player(), self.ban_type.currentText()
+        minutes = None if self.permanent.isChecked() else self.minutes.value()
+        length = "permanently" if minutes is None else f"for {minutes} minutes"
+        text = f"{player.name}\n{player.steam_id}\n\n{kind} {length}?"
+        if role(player.role):
+            text += f" The player also stops being {role(player.role)}."
+        button = QMessageBox.StandardButton
+        box = QMessageBox(QMessageBox.Icon.Question, "Ban", text, button.Yes | button.Cancel, self)
+        box.setTextFormat(Qt.TextFormat.PlainText)  # players choose their names
+        box.setDefaultButton(button.Cancel)
+        if box.exec() == button.Yes:
+            self.ban.emit(player, kind.lower(), minutes)
+
+
+def role(value: str) -> str:
+    return "" if value == "default" else name(value)

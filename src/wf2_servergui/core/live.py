@@ -58,10 +58,7 @@ def read_race(server_dir: Path) -> Race:
     """Raises ControlError."""
     values = read_values(server_dir, list(ANSWERS))
     if values is None:
-        raise control.ControlError(
-            "The server's console window is open, so its answers cannot be read here. "
-            "Type the commands there."
-        )
+        raise control.ControlError(control.VISIBLE)
     return Race(**values)
 
 
