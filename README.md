@@ -108,7 +108,7 @@ others.
 ## Running the server
 
 <p align="center">
-  <img src="assets/readme/track.png" alt="A track with the Play now button while the server runs" width="49.5%" />
+  <img src="assets/readme/play-now.png" alt="A track with the Play now button while the server runs" width="49.5%" />
   <img src="assets/readme/log.png" alt="The server's log with a line for console commands" width="49.5%" />
 </p>
 
