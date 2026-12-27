@@ -1130,3 +1130,43 @@ def test_values_that_the_window_cannot_show(window, save_dir):
     window.events.tree.setCurrentItem(window.events.loop_items["big"])
     assert window.events.editor.numbers["laps"].value() == 2**31 - 1
     assert window.config.data == data and not window.dirty
+
+
+def test_chosen_folders_are_checked_before_saving(library, processes, monkeypatch, tmp_path):
+    """As when Steam is not found: the build and the save folder show without a save."""
+    monkeypatch.setattr(platform, "steam_roots", lambda: [])
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    window.timer.stop()
+    app.processEvents()
+    manifest = library / "steamapps/appmanifest_3519390.acf"
+    manifest.write_text(f'"buildid"\t\t"{steam.TESTED_BUILD}"\n', "utf-8")
+    server = library / "steamapps/common/Wreckfest 2 Dedicated Server"
+    assert "Not known" in window.settings.build.text()
+    window.settings.edits["server_dir"].setText(str(server))
+    assert "tested with this version" in window.settings.build.text()
+    assert "save folder was not found" in window.notice.text()
+    folder = tmp_path / "saves"
+    folder.mkdir()
+    shutil.copy(FIXTURE, folder)
+    window.settings.edits["save_dir"].setText(str(folder))
+    assert "Save to open them" in window.notice.text()
+    window.save_button.click()
+    assert window.server.name.text() == "Test Server"
+    assert "Save to open them" not in window.notice.text()
+    window.deleteLater()
+
+
+@pytest.mark.parametrize(
+    "reason, shown",
+    [
+        ("Cannot start a new cup when an old cup is active", "Press End cup first"),
+        ("Invalid cup index", "Invalid cup index"),
+    ],
+)
+def test_refused_cup_is_shown(window, errors, reason, shown):
+    window.command_sent("cup start 2", "", "22:04:26.355: Cup started.")
+    assert not errors
+    answer = f"22:04:26.355: Server Error: {reason}\nFailed to start a new cup."
+    window.command_sent("cup start 2", "", answer)
+    assert len(errors) == 1 and shown in errors[0]

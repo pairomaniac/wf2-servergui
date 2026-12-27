@@ -264,11 +264,18 @@ class MainWindow(QMainWindow):
             file for file in (*config, *self.events.files(), *self.roles.files()) if file.changed
         ]
 
+    def new_save_dir(self) -> bool:
+        """Whether the folders in Settings, not saved yet, lead to the server's files."""
+        folder = self.settings.edited().find_save_dir()
+        return folder is not None and folder != self.save_dir and (folder / FILE_NAME).is_file()
+
     def refresh(self) -> None:
         color = "#7ed08a" if self.running else "#a9bccb"  # on the blue bar
         self.state.setText(f'<span style="color:{color}">●</span> <b>{self.state_text}</b>')
         notices = []
-        if self.config_error:
+        if self.config_error and self.new_save_dir():
+            notices.append("The server's files were found in the chosen folder. Save to open them.")
+        elif self.config_error:
             notices.append(self.config_error)
         elif self.running:
             notices.append(
@@ -428,6 +435,9 @@ class MainWindow(QMainWindow):
             return
         if answer is not None:
             self.log.show_answer(command, answer)
+            if refused := control.cup_refused(answer):
+                self.show_error("Cup not started", refused)
+                return
         place = "the server's own window" if answer is None else "the Log tab"
         self.statusBar().showMessage(f"Sent. The server's answer is in {place}.", 8000)
 

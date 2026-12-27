@@ -89,6 +89,16 @@ def answer(command: str, output: str) -> str:
     return re.sub(r"(Password set to )'.*'", r"\1'•••••'", text)  # after `password TEXT`
 
 
+def cup_refused(answer: str) -> str:
+    """Why the server did not start a cup, for showing. Empty if it did."""
+    if "Failed to start a new cup" not in answer:
+        return ""
+    reason = re.search(r"Server Error: (.+)", answer)
+    if reason and "old cup is active" in reason[1]:
+        return "Another cup is running. Press End cup first, then start this one."
+    return reason[1] if reason else "The server gave no reason."
+
+
 def kill(server_dir: Path) -> None:
     """End the server at once."""
     try:

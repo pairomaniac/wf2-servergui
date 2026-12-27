@@ -11,6 +11,8 @@ and extra launch parameters.
 - Detect defaults through Steam: `libraryfolders.vdf`, then `appmanifest_<appid>.acf` for the
   folder name. Windows: Steam path from the registry. Linux: native, Flatpak and Snap Steam
   locations. The library can be outside `$HOME`; never hardcode it.
+- The Settings tab shows the build and the folders that follow from what is entered, before it is saved. The
+  server's files are opened after saving.
 - Default save folder. Windows: `%LOCALAPPDATA%/Wreckfest 2` (or `WF2`). Linux: the same inside
   the Proton prefix. Check both names, prefer the one that exists.
 - Extra parameters: parse to a list with `shlex` (on Windows backslashes are literal), pass as a list,
@@ -55,6 +57,7 @@ On Windows, compare the full path of each process. If only the file name is know
   selected entry on the right. The event loop in use is chosen there. Venues follow the game's own order.
 - While the server runs, *Play now* sends `level`, *Jump to this race* sends `eventloop select`, *Start this
   cup* sends `cup start` and *End cup* sends `cup abandon`.
+  If the server refuses to start a cup, a message says why.
 - Weather is not shown or offered: the tested server build ignores it (FORMATS.md, *Event*). A race that is
   added or gets another track still names a weather that the track allows.
 - The race types on offer are the ones that the track's file allows (FORMATS.md, *Event*).

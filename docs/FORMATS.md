@@ -156,6 +156,9 @@ bots in the file (U).
 
 - `cup start N` and `cup abandon` work on a cup made by this project (T). `car restriction` entries with no
   flag allow only those cars; with `reverse rule` they ban them. Bots follow both rules (U).
+- With a player on the server, `cup start` during a cup was refused: the log says "Cannot start a new cup when an
+  old cup is active" (U). Without players it switched to the new cup at once (U). A refused start is answered with
+  "Failed to start a new cup." (U, seen with an invalid index).
 - `cup abandon` at the end of a cup loads the event loop again (T).
 - At most 9 cups (G). With 10, or with an unknown start order, the server reads none of them (U).
 - If one cup names an event loop that does not exist, no cup can be started (U). The same goes for an empty

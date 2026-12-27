@@ -2,7 +2,7 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QFileDialog,
     QFormLayout,
@@ -65,7 +65,7 @@ class SettingsTab(QWidget):
         self.runs.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         form.addRow("Extra parameters", self.extra)
         form.addRow("Runs", self.runs)
-        self.changed.connect(self.show_command)
+        self.changed.connect(self.show_found)
 
         layout = QVBoxLayout(self)
         layout.addWidget(folders)
@@ -74,11 +74,20 @@ class SettingsTab(QWidget):
 
     def load(self, settings: Settings) -> None:
         self.settings = settings
+        for edit, text in (
+            *((self.edits[key], getattr(settings, key)) for key, _, _ in FOLDERS),
+            (self.extra, settings.extra_arguments),
+        ):
+            with QSignalBlocker(edit):
+                edit.setText(text)
+        self.show_found()
+
+    def show_found(self) -> None:
+        """What the entered folders lead to, also before they are saved."""
+        settings = self.edited()
         for key, _, find in FOLDERS:
             found = find(replace(settings, **{key: ""}))
             self.edits[key].setPlaceholderText(f"Automatic: {found or 'not found'}")
-            self.edits[key].setText(getattr(settings, key))
-        self.extra.setText(settings.extra_arguments)
         server = settings.find_server()
         build = server_build(server) if server else ""
         if build == TESTED_BUILD:
