@@ -43,7 +43,11 @@ int wmain(int argc, wchar_t **argv) {
     DWORD pid = find_server(argv[1]), written;
     if (!pid) return 3;
     FreeConsole();
-    if (!AttachConsole(pid)) return 4;
+    /* A server that has just started may not have its console yet. */
+    for (int tries = 0; !AttachConsole(pid); tries++) {
+        if (tries == 30) return 4;
+        Sleep(100);
+    }
     HANDLE input = CreateFileW(L"CONIN$", GENERIC_READ | GENERIC_WRITE,
                                FILE_SHARE_READ | FILE_SHARE_WRITE, NULL, OPEN_EXISTING, 0, NULL);
     if (input == INVALID_HANDLE_VALUE) return 5;

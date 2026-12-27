@@ -3,6 +3,7 @@ import shutil
 import subprocess
 import sys
 import time
+from pathlib import PurePosixPath
 
 import pytest
 
@@ -47,9 +48,8 @@ def test_send_refuses_unprintable(tmp_path, command):
         control.send(tmp_path, command)
 
 
-def test_windows_path_under_proton(tmp_path):
-    assert linux.windows_path(tmp_path / "a b").startswith("Z:\\")
-    assert "/" not in linux.windows_path(tmp_path)
+def test_windows_path_under_proton():
+    assert linux.windows_path(PurePosixPath("/srv/a b")) == r"Z:\srv\a b"
 
 
 @pytest.fixture
