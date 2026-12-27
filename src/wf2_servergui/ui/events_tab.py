@@ -88,7 +88,9 @@ class EventsTab(QWidget):
         self.add_button.clicked.connect(self.add_track)
         self.copy_button = QPushButton("Copy…")
         self.copy_button.setToolTip("Make a new event loop from this one")
-        self.copy_button.clicked.connect(lambda: self.create(self.shown_loop))
+        self.copy_button.clicked.connect(
+            lambda: self.create(loop_path(self.save_dir, self.shown_loop))
+        )
         self.new_loop_button = QPushButton("New…")
         self.new_loop_button.setToolTip("Make an empty event loop")
         self.new_loop_button.clicked.connect(lambda: self.create(None))
@@ -107,6 +109,18 @@ class EventsTab(QWidget):
             button = QPushButton(label)
             button.clicked.connect(action)
             self.edit_buttons[label] = button
+        self.edit_races_button = QPushButton("Edit races…")
+        self.edit_races_button.clicked.connect(self.edit_cup_races)
+        self.cup_buttons = {}
+        for label, action in (
+            ("Move cup up", lambda: self.move_cup(-1)),
+            ("Move cup down", lambda: self.move_cup(1)),
+            ("Duplicate cup", self.duplicate_cup),
+            ("Remove cup", self.remove_cup),
+        ):
+            button = QPushButton(label)
+            button.clicked.connect(action)
+            self.cup_buttons[label] = button
         self.cup_editor = CupEditor()
         self.cup_editor.changed.connect(self.cup_edited)
         self.start_cup_button = QPushButton("Start this cup")
@@ -174,10 +188,16 @@ class EventsTab(QWidget):
         edit_row = QHBoxLayout()
         for button in self.edit_buttons.values():
             edit_row.addWidget(button)
+        edit_row.addWidget(self.edit_races_button)
         edit_row.addStretch()
         layout.addLayout(edit_row)
         layout.addWidget(self.editor)
         layout.addWidget(self.cup_editor)
+        cup_row = QHBoxLayout()
+        for button in self.cup_buttons.values():
+            cup_row.addWidget(button)
+        cup_row.addStretch()
+        layout.addLayout(cup_row)
         layout.addStretch()
         split = QSplitter()
         split.addWidget(self.tree)
@@ -307,8 +327,11 @@ class EventsTab(QWidget):
     def show_cup_races(self) -> None:
         name = self.cups.get(self.shown_cup, "name")
         loop = self.cups.get(self.shown_cup, "loop")
-        if loop:
-            self.show_events(name, "", cup_loop_path(loop, self.save_dir, self.server_dir))
+        path = cup_loop_path(loop, self.save_dir, self.server_dir)
+        if path.parent == self.save_dir and path.stem in self.loops:  # with unsaved changes
+            self.show_rows(name, "", self.loops[path.stem].rows())
+        elif loop:
+            self.show_events(name, "", path)
         else:
             self.show_text(name, "Choose the races below.")
 
@@ -429,28 +452,42 @@ class EventsTab(QWidget):
         self.editor.load(loop if selected else None, row)
         self.update_buttons()
 
-    def move(self, step: int) -> None:
-        if self.shown_cup >= 0:
-            index = self.shown_cup
-            self.cups.move(index, index + step)
-            self.cups_restructured(index + step)
+    def move_cup(self, step: int) -> None:
+        index = self.shown_cup
+        self.cups.move(index, index + step)
+        self.cups_restructured(index + step)
+
+    def duplicate_cup(self) -> None:
+        self.cups_restructured(self.cups.duplicate(self.shown_cup))
+
+    def remove_cup(self) -> None:
+        index = self.shown_cup
+        self.cups.remove(index)
+        self.cups_restructured(index)
+
+    def edit_cup_races(self) -> None:
+        """Open the cup's event loop. One of the server's own is copied first, for this cup."""
+        cup, loop = self.shown_cup, self.cups.get(self.shown_cup, "loop")
+        path = cup_loop_path(loop, self.save_dir, self.server_dir)
+        if path.stem in self.loop_items and path.parent == self.save_dir:
+            self.tree.setCurrentItem(self.loop_items[path.stem])
             return
+        name = self.create(path, "These races come with the server. Name for your own copy:")
+        if name:
+            self.cups.set(cup, "loop", f"{name}.becl")
+            self.mark_cups()
+            self.changed.emit()
+            self.message.emit("The cup now uses this copy. Not saved yet.")
+
+    def move(self, step: int) -> None:
         row = self.table.currentRow()
         self.loop().move(row, row + step)
         self.restructured(row + step)
 
     def duplicate(self) -> None:
-        if self.shown_cup >= 0:
-            self.cups_restructured(self.cups.duplicate(self.shown_cup))
-            return
         self.restructured(self.loop().duplicate(self.table.currentRow()))
 
     def remove(self) -> None:
-        if self.shown_cup >= 0:
-            index = self.shown_cup
-            self.cups.remove(index)
-            self.cups_restructured(index)
-            return
         row = self.table.currentRow()
         self.loop().remove(row)
         self.restructured(row)
@@ -465,21 +502,23 @@ class EventsTab(QWidget):
         self.message.emit(f"Added to {self.target} as race {number}. Not saved yet.")
         self.edited()
 
-    def create(self, source: str | None) -> None:
+    def create(self, source: Path | None, label: str = "Name of the new event loop") -> str:
+        """Returns the new event loop's name, or an empty text."""
         title = "Copy event loop" if source else "New event loop"
-        name, ok = QInputDialog.getText(self, title, "Name of the new event loop")
+        name, ok = QInputDialog.getText(self, title, label)
         if not ok:
-            return
+            return ""
         try:
             create_loop(self.save_dir, name.strip(), source)
         except (OSError, ValueError) as error:
             QMessageBox.critical(self, "Not created", str(error))
-            return
+            return ""
         name = name.strip()
         self.loop_items[name] = self.entry(self.loop_group, name, lambda: self.show_loop(name))
         self.tree.setCurrentItem(self.loop_items[name])
         if not source:
             self.message.emit("Add races to it from Single races, on the left.")
+        return name
 
     def delete_loop(self) -> None:
         name = self.shown_loop
@@ -536,9 +575,24 @@ class EventsTab(QWidget):
         cups = range(len(self.cups.items)) if self.cups else ()
         return any(self.cups.get(cup, "loop").lower() == f"{name}.becl".lower() for cup in cups)
 
-    def bad_ai_sets(self) -> list[int]:
+    def old_names_in_use(self) -> bool:
+        """Whether the event loop in use names bot cars that the server does not know."""
+        name = self.active_loop()
+        if name not in self.loop_items:
+            return False
+        try:
+            return bool(self.bad_ai_sets(self.open(name)))
+        except (OSError, ValueError):
+            return False
+
+    def fix_loop_in_use(self) -> None:
+        """Show the event loop in use and update its names. Saving is left to the user."""
+        self.tree.setCurrentItem(self.loop_items[self.active_loop()])
+        self.fix_ai_sets()
+
+    def bad_ai_sets(self, loop: EventLoop | None = None) -> list[int]:
         """Races whose bot cars the server does not know. It uses all cars for them."""
-        loop = self.loop()
+        loop = loop or self.loop()
         if not loop or not self.ai_sets:
             return []
         return [
@@ -603,17 +657,24 @@ class EventsTab(QWidget):
         self.editor.setVisible(row >= 0)
         self.editor.setEnabled(can_edit)
 
-        # The buttons below the table are for the selected race, or for the shown cup.
         cup = self.shown_cup
         cups = len(self.cups.items) if self.cups else 0
-        position, length = (cup, cups) if cup >= 0 else (row, count)
-        for button in self.edit_buttons.values():
-            button.setVisible(loop is not None or cup >= 0)
-            button.setEnabled(position >= 0 and not self.locked)
-        if position >= 0 and not self.locked:
-            self.edit_buttons["Move up"].setEnabled(position > 0)
-            self.edit_buttons["Move down"].setEnabled(position < length - 1)
-            self.edit_buttons["Duplicate"].setEnabled(cup < 0 or not self.cups.full)
+        for buttons, shown, position, length in (
+            (self.edit_buttons, loop is not None, row, count),
+            (self.cup_buttons, cup >= 0, cup, cups),
+        ):
+            up, down, *others = buttons.values()
+            for button in buttons.values():
+                button.setVisible(shown)
+                button.setEnabled(position >= 0 and not self.locked)
+            up.setEnabled(position > 0 and not self.locked)
+            down.setEnabled(0 <= position < length - 1 and not self.locked)
+            if buttons is self.cup_buttons and self.cups and self.cups.full:
+                others[0].setEnabled(False)
+        self.edit_races_button.setVisible(cup >= 0)
+        self.edit_races_button.setEnabled(
+            cup >= 0 and not self.locked and bool(self.cups.get(cup, "loop"))
+        )
         self.cup_editor.setVisible(cup >= 0)
         self.cup_editor.set_locked(self.locked)
         self.new_cup_button.setVisible(self.cups_shown and self.cups is not None)

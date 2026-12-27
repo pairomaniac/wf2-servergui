@@ -394,10 +394,10 @@ def test_errors_from_the_log(logging, processes, save_dir):
     log_errors(save_dir, 5)
     processes.append((5, [SERVER]))
     window.poll()
-    assert "Problem 3\nand 2 more" in window.notice.text()
+    assert "Problem 1, and 4 more in the Log tab" in window.notice.text()
     processes.clear()
     window.poll()
-    assert "Problem 3" in window.notice.text()
+    assert "Problem 1" in window.notice.text()
     window.server.port.setValue(30200)
     window.save_button.click()
     assert "Problem" not in window.notice.text()
@@ -618,6 +618,25 @@ def test_unknown_ai_sets_can_be_updated(editing):
     assert editing.ai_note.isHidden()
 
 
+def test_names_can_be_updated_from_the_notice(window, editing, processes, save_dir):
+    assert window.names_button.isHidden()
+    editing.tree.setCurrentItem(editing.loop_items["other"])
+    window.start_errors = ["Invalid AI set path 'old.aist' for race 1: track01_1"]
+    processes.append((5, [SERVER]))
+    window.check_server()
+    window.refresh()
+    assert not window.names_button.isHidden() and not window.names_button.isEnabled()
+    processes.clear()
+    window.check_server()
+    window.refresh()
+    window.names_button.click()
+    assert window.tabs.currentWidget() is editing and editing.shown_loop == "default_loop"
+    assert window.names_button.isHidden() and window.save_button.isEnabled()
+    window.save_button.click()
+    assert saved_loop(save_dir)[0]["level"][0]["ai set path"] == ALL_CARS
+    assert "reported" not in window.notice.text()
+
+
 def test_copy_loop(window, editing, save_dir, monkeypatch):
     errors = []
     names = iter([("../x", True), ("OTHER", True), ("mine", True)])
@@ -730,6 +749,49 @@ def cups(window, save_dir):
     return window.events
 
 
+def test_edit_the_races_of_a_cup(window, cups, save_dir, monkeypatch):
+    race_button, cup_button = cups.edit_buttons["Remove"], cups.cup_buttons["Remove cup"]
+    assert race_button.isHidden() and not cup_button.isHidden()
+    cups.edit_races_button.click()
+    assert cups.shown_loop == "default_loop" and not window.dirty
+    assert not race_button.isHidden()
+    assert cup_button.isHidden() and cups.edit_races_button.isHidden()
+    race = {"level": [{"level id": "track05_1"}], "rules": [{"laps": 7}], "bot count": 0}
+    shipped = save_dir / "server/data/property/settings/cup"
+    shipped.mkdir(parents=True)
+    (shipped / "speed.becl").write_text(json.dumps({"events": [race, race]}), "utf-8")
+    cups.server_dir = save_dir / "server"
+    cups.cups.set(1, "loop", "data/property/settings/cup/speed.becl")
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("", False))
+    cups.tree.setCurrentItem(group(window, 1)[1])
+    cups.edit_races_button.click()
+    assert cups.shown_cup == 1 and len(cups.cups.items) == 2  # cancelled
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("fast", True))
+    cups.edit_races_button.click()
+    assert cups.shown_loop == "fast" and cups.table.rowCount() == 2
+    cups.table.selectRow(0)
+    cups.edit_buttons["Remove"].click()
+    cups.tree.setCurrentItem(group(window, 1)[1])
+    assert cups.table.rowCount() == 1  # not saved yet
+    window.save_button.click()
+    assert saved_cups(save_dir)[1]["event loop"] == "fast.becl"
+    assert len(json.loads((save_dir / "fast.becl").read_text("utf-8"))["events"]) == 1
+    assert len(json.loads((shipped / "speed.becl").read_text("utf-8"))["events"]) == 2
+
+
+def test_files_written_by_a_running_server_are_read(window, cups, save_dir, processes):
+    path = save_dir / "server_cup_config.ccnl"
+    text = path.read_text("utf-8")
+    path.write_text('{"cups": []}', "utf-8")
+    window.reload()
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert cups.cup_group.childCount() == 0
+    path.write_text(text, "utf-8")
+    window.poll()
+    assert cups.cup_group.childCount() == 2
+
+
 def saved_cups(save_dir):
     return json.loads((save_dir / "server_cup_config.ccnl").read_text("utf-8"))["cups"]
 
@@ -771,13 +833,13 @@ def test_unknown_car_rules_are_kept(window, cups):
 
 def test_reorder_add_remove_cups(window, cups, save_dir):
     names = lambda: [item.text(0) for item in group(window, 1)]  # noqa: E731
-    assert not cups.edit_buttons["Move up"].isEnabled()
-    cups.edit_buttons["Move down"].click()
+    assert not cups.cup_buttons["Move cup up"].isEnabled()
+    cups.cup_buttons["Move cup down"].click()
     assert names() == ["Two", "One"] and cups.shown_cup == 1
     cups.new_cup_button.click()
     assert names() == ["Two", "One", "New cup"] and cups.shown_cup == 2
     for _ in range(3):
-        cups.edit_buttons["Remove"].click()
+        cups.cup_buttons["Remove cup"].click()
     assert names() == [] and cups.cup_editor.isHidden()
     cups.new_cup_button.click()
     assert cups.cups.cars(0) == ("all", set())
@@ -794,7 +856,7 @@ def test_at_most_nine_cups(window, cups):
         cups.new_cup_button.click()
     assert len(group(window, 1)) == 9
     assert not cups.new_cup_button.isEnabled()
-    assert not cups.edit_buttons["Duplicate"].isEnabled()
+    assert not cups.cup_buttons["Duplicate cup"].isEnabled()
 
 
 def test_start_and_end_cup(window, cups, processes, monkeypatch):

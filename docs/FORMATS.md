@@ -178,8 +178,10 @@ Other names in the same files (U): `ENVIRONMENT_LOCATION` (country), `ENVIRONMEN
 order: tag, version, count, then ids as uint32 length plus text.
 
 Shipped event loops (U): each event has the tag `lvlm`, two uint32 values and five texts (track, weather,
-two unidentified, mode), then the tag `urve`, two uint32 values, laps and time limit. The order of the texts
-after the track is inferred from the JSON files: they are empty in the shipped loops.
+weather intent, bot cars, mode). Then comes the tag `urve`, two uint32 values (6 and 1) and nine more: laps, time
+limit, teams, max cars, flags (0, or 2 = `disable wrong way limiter`), collecting order (1 = sequential), reset
+delay, team split and the length of the damage id. Last are the tag `ercc`, two zeros and the number of bots. This
+was compared with what the server runs in five of the seven loops. The mode and damage id are empty in all.
 
 ### Track previews
 

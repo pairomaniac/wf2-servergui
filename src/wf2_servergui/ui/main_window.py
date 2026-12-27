@@ -1,5 +1,6 @@
 import threading
 import time
+from contextlib import suppress
 from dataclasses import replace
 from pathlib import Path
 
@@ -21,6 +22,7 @@ from PySide6.QtWidgets import (
 
 from wf2_servergui.core import control
 from wf2_servergui.core.files import JsonFile, SaveRefused
+from wf2_servergui.core.logfile import summary
 from wf2_servergui.core.process import find_server
 from wf2_servergui.core.server_config import FILE_NAME, ServerConfig
 from wf2_servergui.core.settings import load_settings, save_settings
@@ -36,7 +38,6 @@ from .settings_tab import SettingsTab
 POLL_MS = 1000
 START_SECONDS = 90  # a new Proton prefix takes a while
 STOP_SECONDS = 15
-MAX_ERRORS = 3
 MODES = ("local", "online")
 LOGO = Path(__file__).parent / "logo.png"
 LOGO_HEIGHT = 40
@@ -89,7 +90,14 @@ class MainWindow(QMainWindow):
             top.addWidget(widget)
         self.notice = QLabel()
         self.notice.setWordWrap(True)
-        self.notice.setObjectName("notice")
+        self.names_button = QPushButton("Update names")
+        self.names_button.clicked.connect(self.update_names)
+        self.notice_bar = QFrame()
+        self.notice_bar.setObjectName("notice")
+        row = QHBoxLayout(self.notice_bar)
+        row.setContentsMargins(12, 7, 12, 7)
+        row.addWidget(self.notice, 1)
+        row.addWidget(self.names_button)
 
         self.server = ServerTab()
         self.events = EventsTab()
@@ -125,7 +133,7 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addWidget(bar)
-        layout.addWidget(self.notice)
+        layout.addWidget(self.notice_bar)
         content = QVBoxLayout()
         content.setContentsMargins(10, 8, 10, 10)
         content.setSpacing(8)
@@ -171,6 +179,7 @@ class MainWindow(QMainWindow):
         self.events.clear()
         self.roles.file = None
         self.config_error = ""
+        self.disk_state = self.read_disk_state()
         if self.save_dir is None:
             self.config_error = (
                 "The save folder was not found. Start the server once, or choose the folder in "
@@ -188,6 +197,15 @@ class MainWindow(QMainWindow):
                 self.config_error = f"{self.save_dir / FILE_NAME} cannot be read: {error}"
         self.check_server()
         self.refresh()
+
+    def read_disk_state(self) -> dict[str, int]:
+        """When each of the server's files was last written."""
+        files = {}
+        for suffix in ("scnf", "becl", "ccnl", "sprv"):
+            for path in self.save_dir.glob(f"*.{suffix}") if self.save_dir else ():
+                with suppress(OSError):  # removed meanwhile
+                    files[path.name] = path.stat().st_mtime_ns
+        return files
 
     def is_running(self) -> bool:
         return find_server(self.server_dir) is not None
@@ -219,8 +237,9 @@ class MainWindow(QMainWindow):
         self.check_start()
         if self.running:
             self.start_errors = self.log.errors()
-        # The server writes its files on shutdown. Unsaved changes stay until reverted.
-        if was_running and not self.running and not self.dirty:
+        # The server writes its files when it starts and stops. Unsaved changes stay until reverted.
+        stopped = was_running and not self.running
+        if (stopped or self.read_disk_state() != self.disk_state) and not self.dirty:
             self.reload()
         else:
             self.refresh()
@@ -248,11 +267,7 @@ class MainWindow(QMainWindow):
         for file in self.roles.files():
             notices += [f"The server will not start: {problem}." for problem in file.problems()]
         if self.start_errors:
-            errors = self.start_errors[:MAX_ERRORS]
-            more = len(self.start_errors) - len(errors)
-            if more:
-                errors.append(f"and {more} more, in the Log tab")
-            notices.append("The server reported at its last start:\n" + "\n".join(errors))
+            notices.append(f"The server reported: {summary(self.start_errors)}")
         warnings = [
             f"{file.path.name}: {warning}"
             for file in {id(f): f for f in (*self.changed_files(), *self.roles.files())}.values()
@@ -270,7 +285,9 @@ class MainWindow(QMainWindow):
                 "shown. A server update may have changed them. The Settings tab shows the build."
             )
         self.notice.setText("\n".join(notices))
-        self.notice.setVisible(bool(notices))
+        self.notice_bar.setVisible(bool(notices))
+        old_names = any("AI set path" in error for error in self.start_errors)
+        self.names_button.setVisible(old_names and self.events.old_names_in_use())
         for page in (self.server_page, self.events, self.roles):
             self.tabs.setTabEnabled(self.tabs.indexOf(page), self.config is not None)
         busy = self.running or self.starting_since is not None
@@ -278,6 +295,8 @@ class MainWindow(QMainWindow):
         self.events.set_locked(busy)
         self.roles.set_locked(busy)
         self.settings.set_locked(busy)
+        self.names_button.setEnabled(not busy)
+        self.names_button.setToolTip("Stop the server first" if busy else "")
 
         dirty = self.dirty
         problems = self.settings.problems()
@@ -302,6 +321,10 @@ class MainWindow(QMainWindow):
         self.events.set_can_send(can_send and self.stopping_since is None)
         name = self.config.net.get("log file name") if self.config else None
         self.log.set_file(self.save_dir / name if self.save_dir and name else None)
+
+    def update_names(self) -> None:
+        self.tabs.setCurrentWidget(self.events)
+        self.events.fix_loop_in_use()
 
     def save(self) -> bool:
         try:
@@ -348,8 +371,8 @@ class MainWindow(QMainWindow):
             self.starting_since = None
             self.state_text = "Stopped"
             reason = f"It ended with code {code}." if ended else "It has not appeared."
-            text = "\n".join([f"The server did not start. {reason}", *self.log.errors()])
-            self.show_error("Not started", text)
+            text = f"The server did not start. {reason}\n{summary(self.log.errors())}"
+            self.show_error("Not started", text.strip())
 
     def stop_server(self) -> None:
         self.stopping_since = time.monotonic()

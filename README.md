@@ -107,6 +107,10 @@ each position, the bonuses, the multiplier for the last race and whether
 bots score. Cars can be limited to the ones you tick, or to all but those.
 The server takes nine cups at most.
 
+**Edit races** opens the cup's races as an event loop. The races of the
+standard cups come with the server and cannot be changed, so the app makes a
+copy for you to edit.
+
 ## Roles and bans
 
 <p align="center">
@@ -155,7 +159,7 @@ that before sending them to anyone.
 - **"Races name bot cars that the server does not know".** An event loop from
   an older version of the server has old names in it. **Update names** fixes
   them.
-- **"The server reported at its last start".** The server did not accept
+- **"The server reported".** The server did not accept
   something in the files, and the notice says what. It needs a log file name
   in the **Server** tab.
 - **"The GUI was tested with server build".** The server has been updated

@@ -1,7 +1,9 @@
 """Event loops (.becl)."""
 
+import json
 import re
 import struct
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -11,6 +13,7 @@ from .tracks import ALL_CARS, BUILT_IN_AI_SETS, Track, unpack
 BINARY = b"\x07\0\0\0"  # first bytes of a shipped property file
 MAX_EVENTS = 1024
 DEFAULT_LOOP = "default_loop"  # the server makes it again when it is missing
+SHIPPED_FLAGS = {0: "", 2: "disable wrong way limiter"}  # by the number in the shipped files
 DAMAGE = {"normal": "Normal", "realistic": "Realistic", "wrecker": "Wrecker"}
 FLAGS = (
     "disable car resets",
@@ -105,13 +108,16 @@ def loop_path(save_dir: Path, name: str) -> Path:
     return save_dir / f"{name}.becl"
 
 
-def create_loop(save_dir: Path, name: str, source: str | None = None) -> None:
+def create_loop(save_dir: Path, name: str, source: Path | None = None) -> None:
     """An empty event loop, or a copy. Raises ValueError for a bad or used name, or OSError."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name):
         raise ValueError("Use only the letters a-z, digits, _ and -.")
     if name.lower() in (loop.lower() for loop in event_loops(save_dir)):
         raise ValueError(f"{name} exists already.")
-    data = loop_path(save_dir, source).read_bytes() if source else b'{\n    "events": []\n}\n'
+    data = source.read_bytes() if source else b""
+    if data.startswith(BINARY):
+        data = json.dumps({"events": shipped_events(source)}, indent=4).encode() + b"\n"
+    data = data or b'{\n    "events": []\n}\n'
     with loop_path(save_dir, name).open("xb") as file:
         file.write(data)
 
@@ -129,12 +135,57 @@ def read_events(path: Path) -> list[Event]:
     return _binary_events(unpack(path)) if binary else EventLoop(path).rows()
 
 
-def _binary_events(data: bytes) -> list[Event]:
-    """Each event has a level part (five texts) and a rules part that starts with laps and minutes.
+def shipped_events(path: Path) -> list[dict]:
+    """A shipped event loop as the server writes its own. Raises OSError or ValueError.
 
-    Bots come after the rules and are not read.
+    Anything that has not been seen in the tested build is refused, so that no rule is lost.
     """
+    data = unpack(path)
+    keys = ("level id", "weather path", "weather intent path", "ai set path", "game mode id")
     events = []
+    for texts, start in _binary_parts(data):
+        try:
+            version, _, *numbers = struct.unpack_from("<11I", data, start)
+            tag, *restrictions, bots = struct.unpack_from("<4s3I", data, start + 44)
+        except struct.error as error:
+            raise ValueError("event loop ends too early") from error
+        laps, minutes, teams, cars, flags, order, delay, split, damage = numbers
+        known = version == 6 and flags in SHIPPED_FLAGS and order == 1 and not split + damage
+        if not known or tag != b"ercc" or restrictions != [0, 0]:
+            raise ValueError("it has rules that this program does not know")
+        rules = {
+            "laps": laps,
+            "time limit": minutes,
+            "number of teams": teams,
+            "max number of participants": cars,
+            "flags": SHIPPED_FLAGS[flags],
+            "collecting order": "Collecting Sequential",
+            "car reset delay (seconds)": delay,
+            "team split (%)": split,
+            "vehicle damage id": "",
+        }
+        events.append(
+            {
+                "level": [dict(zip(keys, texts, strict=True))],
+                "rules": [rules],
+                "car restriction": [],
+                "bot count": bots,
+            }
+        )
+    return events
+
+
+def _binary_events(data: bytes) -> list[Event]:
+    """Bots come after the rules and are not read."""
+    events = []
+    for texts, start in _binary_parts(data):
+        laps, minutes = struct.unpack_from("<II", data, start + 8)
+        events.append(Event(texts[0], texts[4], str(laps), str(minutes), ""))
+    return events
+
+
+def _binary_parts(data: bytes) -> Iterator[tuple[list[str], int]]:
+    """Each event has five texts and a rules part, which starts with two numbers, laps, minutes."""
     position = data.find(b"lvlm")
     try:
         while position >= 0:
@@ -147,9 +198,8 @@ def _binary_events(data: bytes) -> list[Event]:
                 position += 4 + length
             if data[position : position + 4] != b"urve":
                 raise ValueError("unknown event loop format")
-            laps, minutes = struct.unpack_from("<II", data, position + 12)
-            events.append(Event(texts[0], texts[4], str(laps), str(minutes), ""))
+            struct.unpack_from("<4I", data, position + 4)
+            yield texts, position + 4
             position = data.find(b"lvlm", position)
     except struct.error as error:
         raise ValueError("event loop ends too early") from error
-    return events

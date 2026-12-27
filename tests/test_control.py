@@ -86,7 +86,8 @@ def proton(library, tmp_path):
     return folder
 
 
-def test_proton_start_and_send(proton, library):
+def test_proton_start_and_send(proton, library, monkeypatch):
+    monkeypatch.setattr(platform, "processes", lambda: iter(()))  # a real server may run
     server = library / FOLDER
     call = library / "steamapps/compatdata/3519390/call"
     (server / "Wreckfest2.exe").touch()

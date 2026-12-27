@@ -37,7 +37,8 @@ DARK = {
 STYLE = """
 #bar {{ background: {bar}; }}
 #bar QLabel {{ color: #ffffff; }}
-#notice {{ background: {notice}; color: {notice_text}; padding: 7px 12px; }}
+#notice {{ background: {notice}; }}
+#notice QLabel {{ color: {notice_text}; }}
 QTabWidget::pane {{ border: 1px solid {border}; background: {window}; top: -1px; }}
 QTabBar::tab {{
     padding: 7px 14px; color: {muted}; background: transparent;

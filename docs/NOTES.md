@@ -73,6 +73,9 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Cups, roles and bans
 
+- *Edit races* on a cup opens its event loop. The server's own are in its `data/` folder, so they are copied to
+  the save folder first, under a name that the user gives, and the cup is pointed at the copy.
+- The files are read again when the server changes them, also while it runs, unless there are unsaved changes.
 - A new cup starts from defaults, not from the last cup. At most 9 cups.
 - A cup's cars are all, only the ticked ones, or all but the ticked ones. Other car rules are kept, and
   cannot be edited.

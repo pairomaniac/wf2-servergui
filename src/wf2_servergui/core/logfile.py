@@ -1,4 +1,5 @@
 import re
+from collections import Counter
 from pathlib import Path
 
 FIRST_READ = 256 * 1024
@@ -9,6 +10,16 @@ STARTED = "Server Started"
 ERROR = re.compile(r"Server Error: (?:Validation Error: )?(.+)")
 # The server makes this one itself.
 NO_DEFAULT_LOOP = re.compile(r"Event loop '\S*default_loop\.becl' doesn't exist")
+
+
+def summary(errors: list[str]) -> str:
+    """One line: the first error, with the number of races that have it, and how many others."""
+    kinds = Counter(re.sub(r" for race \d+: .*", "", error) for error in errors)
+    if not kinds:
+        return ""
+    first, count = next(iter(kinds.items()))
+    text = errors[0] if count == 1 else f"{first} ({count} races)"
+    return text + (f", and {len(kinds) - 1} more in the Log tab" if len(kinds) > 1 else "")
 
 
 class LogReader:

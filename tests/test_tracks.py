@@ -148,6 +148,27 @@ def test_shipped_event_loop(tmp_path):
         events.read_events(path)
 
 
+def shipped_event(flags):
+    numbers = struct.pack("<9I", 1, 666, 1, 24, flags, 1, 2, 0, 0)
+    start = binary_event("track10_1", 0, 0)[:-8]
+    return start + numbers + b"ercc" + struct.pack("<3I", 0, 0, 8)
+
+
+def test_copy_of_a_shipped_event_loop(tmp_path):
+    source = tmp_path / "data.bin"
+    source.write_bytes(packed(b"fnce" + struct.pack("<II", 1, 1) + shipped_event(2)))
+    events.create_loop(tmp_path, "mine", source)
+    loop = events.EventLoop(tmp_path / "mine.becl")
+    assert loop.items[0]["level"][0]["level id"] == "track10_1"
+    assert loop.get(0, "flags") == "disable wrong way limiter"
+    assert [loop.get(0, field) for field in ("laps", "minutes", "cars", "bots")] == [1, 666, 24, 8]
+    assert loop.get(0, "reset_delay") == 2 and not loop.problems()
+    source.write_bytes(packed(b"fnce" + struct.pack("<II", 1, 1) + shipped_event(64)))
+    with pytest.raises(ValueError):  # an unknown flag is not dropped silently
+        events.create_loop(tmp_path, "other", source)
+    assert not (tmp_path / "other.becl").exists()
+
+
 def test_names_missing():
     def track(venue, layout):
         return tracks.Track("track01_1", "track01", venue, layout, "", "", "")

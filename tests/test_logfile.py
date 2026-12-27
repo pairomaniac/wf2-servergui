@@ -1,5 +1,5 @@
 from wf2_servergui.core import logfile
-from wf2_servergui.core.logfile import LogReader
+from wf2_servergui.core.logfile import LogReader, summary
 
 
 def test_reads_only_new_whole_lines(tmp_path):
@@ -33,6 +33,14 @@ def test_errors_of_the_last_start(tmp_path):
     )
     reader.read()
     assert reader.errors == ["Invalid game mode id 'x' for race 3: track", "Twice"]
+
+
+def test_summary():
+    races = [f"Invalid path 'x' for race {n}: track0{n}_1" for n in (3, 2, 1)]
+    assert summary([]) == ""
+    assert summary(races[:1]) == races[0]
+    assert summary(races) == "Invalid path 'x' (3 races)"
+    assert summary([*races, "Other"]) == "Invalid path 'x' (3 races), and 1 more in the Log tab"
 
 
 def test_long_log_starts_at_a_line(tmp_path, monkeypatch):
