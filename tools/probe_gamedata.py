@@ -3,74 +3,19 @@
     python probe_gamedata.py [--server DIR] [--game DIR]
 
 Finds the installs through Steam unless told where they are. Changes nothing.
-Standard library only.
 """
 
 import argparse
-import os
 import re
 import struct
 import sys
 from pathlib import Path
 
-APPS = {"server": "3519390", "game": "1203190"}
+from wf2_servergui.core.steam import GAME_APP, SERVER_APP, find_install
+
+APPS = {"server": SERVER_APP, "game": GAME_APP}
 HEADER = 20
 MAX_UNPACKED = 64 * 1024 * 1024
-
-
-def steam_roots():
-    if sys.platform == "win32":
-        import winreg
-
-        roots = []
-        for hive, key, value in (
-            (winreg.HKEY_CURRENT_USER, r"Software\Valve\Steam", "SteamPath"),
-            (winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\WOW6432Node\Valve\Steam", "InstallPath"),
-        ):
-            try:
-                with winreg.OpenKey(hive, key) as handle:
-                    roots.append(Path(winreg.QueryValueEx(handle, value)[0]))
-            except OSError:
-                pass
-        return roots
-    home = Path.home()
-    return [
-        home / ".local/share/Steam",
-        home / ".steam/steam",
-        home / ".var/app/com.valvesoftware.Steam/.local/share/Steam",
-        home / "snap/steam/common/.local/share/Steam",
-    ]
-
-
-def steam_libraries():
-    found = {}
-    for root in steam_roots():
-        candidates = [root]
-        try:
-            text = (root / "steamapps/libraryfolders.vdf").read_text("utf-8", "replace")
-        except OSError:
-            continue
-        for raw in re.findall(r'"path"\s+"([^"]+)"', text):
-            candidates.append(Path(raw.replace("\\\\", "\\")))
-        for path in candidates:
-            if (path / "steamapps").is_dir():
-                found[os.path.realpath(path)] = path
-    return list(found.values())
-
-
-def find_install(app_id):
-    for library in steam_libraries():
-        manifest = library / "steamapps" / f"appmanifest_{app_id}.acf"
-        try:
-            text = manifest.read_text("utf-8", "replace")
-        except OSError:
-            continue
-        match = re.search(r'"installdir"\s+"([^"]+)"', text)
-        if match:
-            folder = library / "steamapps/common" / match.group(1)
-            if folder.is_dir():
-                return folder
-    return None
 
 
 def lz4_block(data):

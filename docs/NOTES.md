@@ -1,6 +1,6 @@
 # Notes
 
-This document says how the GUI is meant to work. Only the empty window exists so far.
+This document says how the GUI is meant to work. `core/` has milestone 1; the window is still empty.
 [FORMATS.md](FORMATS.md) has the facts about the server that these choices rest on.
 
 ## Settings
@@ -13,12 +13,13 @@ and extra launch parameters.
   locations. The library can be outside `$HOME`; never hardcode it.
 - Default save folder. Windows: `%LOCALAPPDATA%/Wreckfest 2` (or `WF2`). Linux: the same inside
   the Proton prefix. Check both names, prefer the one that exists.
-- Extra parameters: parse to a list with `shlex` (`posix=False` on Windows), pass as a list,
+- Extra parameters: parse to a list with `shlex` (on Windows backslashes are literal), pass as a list,
   never `shell=True`. Reject `--server`, `--local-server` and `--save-dir`; the GUI sets those.
   Show the resulting command.
 - `--save-dir` only when it differs from the default. Under Proton convert it to `Z:\...`.
   Warn about spaces.
-- Store with `QSettings` or in `platformdirs` config, never inside the repo or the server folder.
+- Stored in `settings.json`. Windows: `%APPDATA%\wf2-servergui`. Linux: `~/.config/wf2-servergui`
+  or under `XDG_CONFIG_HOME`.
 
 ## Loading and saving
 
@@ -26,13 +27,16 @@ and extra launch parameters.
 - Preserve `bbmeta`, every unknown key and key order.
 - Keep Steam IDs as Python int; pass them through Qt as strings.
 - Validate flag tokens: the server silently ignores unknown ones.
-- Save: validate, back up with a timestamp, write a temp file in the same directory, `os.replace`.
+- Refuse to save if the file has changed on disk since it was loaded.
+- Save: validate, back up as `<name>.<timestamp>.bak`, write a temp file in the same directory,
+  `os.replace`. Backups are never deleted.
 - Mask passwords in the UI and never log them.
 
 ## Detecting a running server
 
 On Linux, match on argv[0] in `/proc/<pid>/cmdline`. The server and the game client are both named
 `Wreckfest2.exe` and differ by folder. Steam and Proton wrapper processes also contain the path.
+On Windows, compare the full path of each process. If only the file name is known, assume the server runs.
 
 ## Track names and previews
 

@@ -24,18 +24,9 @@ def localised(key, text):
 
 
 @pytest.fixture
-def install(tmp_path, monkeypatch):
-    root = tmp_path / "steam"
-    library = tmp_path / "Second library"
-    folder = library / "steamapps/common/Wreckfest 2 Dedicated Server"
-    events = folder / "data/property/event/track10"
+def install(tmp_path):
+    events = tmp_path / "data/property/event/track10"
     events.mkdir(parents=True)
-    (root / "steamapps").mkdir(parents=True)
-    escaped = str(library).replace("\\", "\\\\")
-    (root / "steamapps/libraryfolders.vdf").write_text(f'"0" {{ "path" "{escaped}" }}', "utf-8")
-    (library / "steamapps/appmanifest_3519390.acf").write_text(
-        '"installdir" "Wreckfest 2 Dedicated Server"', "utf-8"
-    )
     venue = localised("ENVIRONMENT_TITLE_1_2", "Crash Canyon")
     (events / "track10.envi").write_bytes(packed(venue))
     layout = localised("EVENT_TITLE_1_12", "Waypoint Race")
@@ -43,13 +34,7 @@ def install(tmp_path, monkeypatch):
     (events / "track10_2.evse").write_bytes(b"not a game file" * 9)
     # 50 bytes: the length byte is the ASCII digit "2".
     (events / "track10_3.evse").write_bytes(packed(localised("EVENT_TITLE_1_12", "Ä" * 25)))
-    monkeypatch.setattr(probe, "steam_roots", lambda: [root])
-    return folder
-
-
-def test_finds_install_in_second_library(install):
-    assert probe.find_install("3519390") == install
-    assert probe.find_install("1203190") is None
+    return tmp_path
 
 
 def test_names_with_fallback(install):
