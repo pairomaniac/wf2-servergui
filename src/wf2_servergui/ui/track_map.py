@@ -28,6 +28,8 @@ def rounded(line: QPolygonF, closed: bool) -> QPainterPath:
 
 
 class TrackMapView(QWidget):
+    """Draws the routes of a track."""
+
     def __init__(self) -> None:
         super().__init__()
         self.map: TrackMap | None = None

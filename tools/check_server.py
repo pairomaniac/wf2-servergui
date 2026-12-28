@@ -84,7 +84,7 @@ def compare_config(sent, kept, stays):
 
 
 class Failed(Exception):
-    pass
+    """The server did not start or did not write its files."""
 
 
 class Server:

@@ -514,4 +514,5 @@ Tried on 2026-12-29 with local servers under Proton (U). The app does not use it
 - In the lobby it had the right track id, track name, laps and time limit, also after `laps 7` and `eventloop next`. The race
   type and damage were 255, which is "other". A race was not tried.
 - The header has no weather, number of bots, share of runners or Steam IDs (R).
-- For comparison, a console command took 0.6 to 0.8 s, and *Current race* 1.85 s.
+- For comparison, a console command took 0.6 to 0.8 s. *Current race* took 1.85 s then, and about 0.6 s since it asks
+  everything in one go.

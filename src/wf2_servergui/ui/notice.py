@@ -47,6 +47,8 @@ class Notice(QFrame):
 
 
 class NoticeBar(QWidget):
+    """Notices below each other. Each shows itself only when it has something to say."""
+
     def __init__(self, *rows: Notice) -> None:
         super().__init__()
         self.rows = rows

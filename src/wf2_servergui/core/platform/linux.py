@@ -1,3 +1,5 @@
+"""Linux: Steam's folders, Proton, processes and starting the server."""
+
 import os
 import shlex
 import signal
@@ -82,6 +84,7 @@ def last_proton(server_dir: Path, app_id: str) -> Path | None:
 
 
 def _proton_command(proton: Path, verb: str, server_dir: Path, app_id: str) -> tuple[list, dict]:
+    """The command and environment that run a program in the server's prefix."""
     compat = compat_dir(server_dir, app_id)
     if compat is None:
         raise OSError("The server is not in a Steam library, so its Proton prefix is not known.")

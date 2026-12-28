@@ -23,6 +23,8 @@ if TYPE_CHECKING:
 
 
 class CupsPage(RacePage):
+    """The list of cups, or one cup with its races and settings."""
+
     def __init__(self, tab: EventsTab) -> None:
         super().__init__(tab)
         self.shown_cup = -1
@@ -104,6 +106,7 @@ class CupsPage(RacePage):
         self.show_races()
 
     def show_races(self) -> None:
+        """The races come from the save folder, or else from the server's own files."""
         tab = self.tab
         name = tab.cups.get(self.shown_cup, "name")
         loop = tab.cups.get(self.shown_cup, "loop")
@@ -177,6 +180,7 @@ class CupsPage(RacePage):
         self.tab.changed.emit()
 
     def update_buttons(self) -> None:
+        """A page without a cup is the list of all cups, which has other buttons."""
         tab, cups = self.tab, self.tab.cups
         cup = self.shown_cup if cups else -1  # without a config the cups are gone
         ready = tab.can_send and not tab.changing

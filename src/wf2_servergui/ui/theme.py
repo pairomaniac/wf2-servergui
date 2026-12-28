@@ -221,6 +221,13 @@ QPushButton#danger:enabled:focus {{ border: 2px solid {danger}; padding: 5px 15p
 #bar QPushButton:disabled, #bar QComboBox:disabled {{
     background: rgba(255, 255, 255, 16); color: rgba(255, 255, 255, 110);
 }}
+#bar QPushButton#stop:enabled {{ background: #b23b33; border-color: #eba39d; }}
+#bar QPushButton#stop:enabled:hover {{ background: #c4483f; }}
+#bar QPushButton#force:enabled {{ border-color: #eba39d; }}
+#bar QPushButton#force:enabled:hover {{ background: #b23b33; }}
+#bar QPushButton#stop:enabled:focus, #bar QPushButton#force:enabled:focus {{
+    border: 2px solid #ffffff; padding: 5px 15px;
+}}
 #bar QComboBox::down-arrow {{ image: url({down_bar}); }}
 #bar QComboBox QAbstractItemView {{ background: {base}; color: {text}; }}
 QPushButton#primary:enabled {{ background: #f2a942; color: #2a1c08; border-color: #c97f1e; }}

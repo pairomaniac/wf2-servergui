@@ -1,3 +1,5 @@
+"""The points of a cup, one number for each position."""
+
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,

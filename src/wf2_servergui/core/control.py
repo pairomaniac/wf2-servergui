@@ -40,6 +40,7 @@ def command_line(settings: Settings) -> str:
 
 
 def start(settings: Settings) -> subprocess.Popen:
+    """Start the server hidden. Raises ControlError if it cannot be started."""
     server = settings.find_server()
     if not server:
         raise ControlError("The server was not found. Choose its folder in Settings.")

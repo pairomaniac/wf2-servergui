@@ -1,3 +1,5 @@
+"""The settings of the selected race, at the right of the Events tab."""
+
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
@@ -281,6 +283,7 @@ class EventEditor(QWidget):
         self.single_cars = {path: name for path, name in ai_sets.items() if SINGLES in path}
 
     def load(self, loop: EventLoop | None, index: int) -> None:
+        """Show a race. Values that the app does not know are shown as they are."""
         self.loop = loop
         self.index = index
         if loop is None:
@@ -333,6 +336,7 @@ class EventEditor(QWidget):
         return values | ({"cars_allowed": cars} if cars else {})
 
     def preset_text(self, values: dict[str, object]) -> str:
+        """What a preset sets, for the menu and its tooltips."""
         parts = [
             f"{values[name]} {word}{'s' if plural and values[name] != 1 else ''}"
             for name, word, plural in (

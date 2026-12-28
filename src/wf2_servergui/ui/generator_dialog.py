@@ -75,6 +75,8 @@ MOST = 500  # of one race type
 
 
 class GeneratorDialog(QDialog):
+    """The window behind Generate…. `plan` holds what is chosen."""
+
     def __init__(self, tab: EventsTab, plan: Plan) -> None:
         super().__init__(tab)
         self.tab = tab
@@ -381,6 +383,7 @@ class GeneratorDialog(QDialog):
         self.show_own()
 
     def show_tick(self, row: int) -> None:
+        """A track that is not ticked is grey."""
         on = self.tracks[row].id not in self.plan.unticked
         text = QColor(theme.current["text" if on else "disabled"])
         kinds = {COLORS.get(mode, "") for mode in self.tracks[row].modes}
@@ -402,6 +405,7 @@ class GeneratorDialog(QDialog):
         self.table.viewport().update()
 
     def own_text(self, own: dict[str, object]) -> str:
+        """Only the settings of a track that differ from those for all races."""
         own = {name: v for name, v in own.items() if not same(name, v, self.plan.common[name])}
         found = []
         for name in ("bots", "minutes", "cars", "reset_delay", "runners"):
@@ -514,6 +518,8 @@ class RulesDialog(QDialog):
 
 
 class LapsDelegate(QStyledItemDelegate):
+    """A number field for the laps of a track."""
+
     def createEditor(self, parent, option, index) -> QWidget:  # noqa: N802
         box = QSpinBox(parent)
         box.setRange(*memory_loop(True).limits("laps"))

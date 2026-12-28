@@ -25,6 +25,8 @@ from .section import roomy
 
 
 class ErrorWindow(QDialog):
+    """Shows an error that nothing caught, with a button to copy it."""
+
     def __init__(self, parent: QWidget | None, text: str) -> None:
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)

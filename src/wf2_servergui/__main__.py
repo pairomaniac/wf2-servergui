@@ -1,3 +1,5 @@
+"""Starts the app: `wf2-servergui`, or `python -m wf2_servergui`."""
+
 import sys
 from pathlib import Path
 

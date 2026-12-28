@@ -12,6 +12,8 @@ MARKS = (0, 3, 9)  # positions with their number below, and the last one
 
 
 class PointsBars(QWidget):
+    """The points of a cup as bars."""
+
     def __init__(self) -> None:
         super().__init__()
         self.points: list[int] = []

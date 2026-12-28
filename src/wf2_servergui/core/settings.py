@@ -13,6 +13,8 @@ RESERVED = ("--server", "--local-server", "--save-dir")
 
 @dataclass
 class Settings:
+    """The app's own settings, and the folders that follow from them."""
+
     server_dir: str = ""
     save_dir: str = ""
     proton_dir: str = ""  # Linux only

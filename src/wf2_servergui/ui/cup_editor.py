@@ -1,3 +1,5 @@
+"""The settings of the selected cup, at the right of the Events tab."""
+
 from PySide6.QtCore import QSignalBlocker, Signal
 from PySide6.QtWidgets import (
     QCheckBox,

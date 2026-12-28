@@ -11,6 +11,8 @@ from .events import read_events
 
 @dataclass
 class Race:
+    """The race that the server runs now, as its console tells it."""
+
     track: str
     weather: str
     damage: str

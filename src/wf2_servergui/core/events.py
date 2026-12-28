@@ -46,9 +46,9 @@ class Event:
 
 
 class EventLoop(CarRules):
-    live = True
     """A custom event loop."""
 
+    live = True
     LIST = "events"
     NOUN = "race"
     FIELDS = {

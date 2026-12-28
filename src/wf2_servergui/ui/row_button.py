@@ -1,3 +1,5 @@
+"""A button that lies on the selected row of a table."""
+
 from PySide6.QtCore import QEvent, QObject
 from PySide6.QtWidgets import QHeaderView, QPushButton, QTableWidget
 
@@ -22,6 +24,7 @@ class RowButton(QPushButton):
         return super().eventFilter(watched, event)
 
     def follow(self) -> None:
+        """Move to the selected row, or hide."""
         row = selected(self.entries)
         self.setVisible(row >= 0)
         if row >= 0:

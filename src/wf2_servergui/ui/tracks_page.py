@@ -165,6 +165,7 @@ class TracksPage(RacePage):
             self.add_menu.addAction(text, lambda name=name: self.add_races(name))
 
     def add_races(self, target: str) -> None:
+        """Add the selected tracks to an event loop, or all that are shown."""
         try:
             loop = self.tab.open(target)
         except (OSError, ValueError) as error:

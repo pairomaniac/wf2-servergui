@@ -27,6 +27,8 @@ DURATIONS = ("server ban durations", "admin ban durations", "default ban duratio
 
 
 class ServerConfig(JsonFile):
+    """The server's settings: `net` and `game` are its two sections."""
+
     def __init__(self, save_dir: Path) -> None:
         super().__init__(save_dir / FILE_NAME)
         self.net = section(self.data, "net server config")

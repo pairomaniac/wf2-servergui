@@ -1,3 +1,5 @@
+"""The Settings tab: the app's own settings, updates, export and reset."""
+
 import sys
 from dataclasses import replace
 from pathlib import Path
@@ -38,6 +40,8 @@ FOLDERS = [
 
 
 class SettingsTab(QWidget):
+    """`settings` is what is saved, `edited()` what is in the fields."""
+
     changed = Signal()
     HINT = "Stop the server to edit these settings."
     update_server = Signal()

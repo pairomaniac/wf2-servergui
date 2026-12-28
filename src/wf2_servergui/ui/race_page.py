@@ -110,6 +110,7 @@ class RacePage(QWidget):
         leave.activated.connect(self.leave_side)
 
     def set_compact(self, compact: bool) -> None:
+        """In a small window the races and the settings take turns."""
         self.compact = compact
         self.title.setVisible(not compact)
         self.chooser.setVisible(compact)

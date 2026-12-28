@@ -1,3 +1,5 @@
+"""A heading that ends in "…" when there is no room for it."""
+
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import QApplication, QLabel, QSizePolicy

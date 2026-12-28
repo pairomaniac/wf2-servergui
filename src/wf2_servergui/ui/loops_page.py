@@ -33,6 +33,8 @@ if TYPE_CHECKING:
 
 
 class LoopsPage(RacePage):
+    """The list of event loops, or one loop with its races and settings."""
+
     def __init__(self, tab: EventsTab) -> None:
         super().__init__(tab)
         self.shown_loop: str | None = None
@@ -254,6 +256,7 @@ class LoopsPage(RacePage):
         )
 
     def update_buttons(self) -> None:
+        """A page without a loop is the list of all loops, which has other buttons."""
         tab, loop, name = self.tab, self.loop(), self.shown_loop
         row = self.selected_race()
         count = len(loop.items) if loop else 0
@@ -304,6 +307,7 @@ class LoopsPage(RacePage):
         self.editor.setEnabled(can_edit)
 
     def update_use_button(self, races: int) -> None:
+        """A stopped server only gets the choice. A running one switches at once."""
         tab, tip = self.tab, "Make this the event loop that the server runs"
         ready = not tab.locked
         if tab.running:

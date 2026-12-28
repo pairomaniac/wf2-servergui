@@ -18,6 +18,8 @@ POSITIONS = 24
 
 
 class CupFile(CarRules):
+    """The server's list of cups."""
+
     live = True
     LIST = "cups"
     NOUN = "cup"

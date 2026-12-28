@@ -1,3 +1,5 @@
+"""The Roles & Bans tab."""
+
 import time
 from datetime import datetime
 from pathlib import Path
@@ -42,6 +44,8 @@ NARROW = 120  # digits: below this width the lists are above each other
 
 
 class RolesTab(QWidget):
+    """Edits the file while the server is stopped, and sends commands while it runs."""
+
     changed = Signal()
     # While the server runs, with the Steam ID first:
     live_role = Signal(object, str)
@@ -255,6 +259,7 @@ class RolesTab(QWidget):
         self.set_locked(self.locked)
 
     def set_locked(self, locked: bool) -> None:
+        """`locked` means that the file cannot be saved. Commands can still work then."""
         self.locked = locked
         can_edit = self.file is not None and (self.can_send or not locked)
         for widget in (self.role_id, self.role, self.role_add):

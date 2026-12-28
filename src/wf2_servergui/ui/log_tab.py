@@ -1,3 +1,5 @@
+"""The Log tab: the server's log, console commands and their answers."""
+
 import re
 from pathlib import Path
 
@@ -18,6 +20,8 @@ from wf2_servergui.core.logfile import LogReader
 
 
 class LogTab(QWidget):
+    """Shows what the log gets. Without a log file it shows only answers to commands."""
+
     command = Signal(str)
 
     def __init__(self) -> None:
@@ -107,6 +111,7 @@ class LogTab(QWidget):
             self.reader.errors = []
 
     def update_text(self) -> None:
+        """Add what the server has written since the last time."""
         if self.reader is None:
             return
         try:

@@ -41,7 +41,8 @@ and the open questions. Ask about an open question, do not guess.
 ## Writing
 
 - Short sentences with few commas. Use a list instead of a long sentence.
-- Code comments and READMEs: brief, factual, no opinions.
+- Code comments and READMEs: brief, factual, no opinions. Each module and class says what it is for in a line.
+  A function needs that only if its name does not say it.
 - Docs: plain English. Say what a thing does first, then how. One point per sentence.
   Keep every id, path, limit and number exact.
 - The README is for people running a server: no project history, no session details.

@@ -22,6 +22,8 @@ Answered = Callable[[str, str | None], None]
 
 @dataclass(frozen=True)
 class Player:
+    """One row of the answer to `users`."""
+
     number: int  # the server gives it to someone else later
     name: str
     steam_id: int

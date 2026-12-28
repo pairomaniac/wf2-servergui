@@ -1,3 +1,5 @@
+"""Finds the running server among all processes."""
+
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -9,6 +11,8 @@ EXECUTABLE = "Wreckfest2.exe"
 
 @dataclass
 class Server:
+    """A running server and how it was started."""
+
     pid: int
     arguments: list[str]
 

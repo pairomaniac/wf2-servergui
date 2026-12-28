@@ -12,7 +12,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QEvent, QLocale, QPoint, QPointF, Qt, QTimer
-from PySide6.QtGui import QDesktopServices, QImage
+from PySide6.QtGui import QColor, QDesktopServices, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -1741,6 +1741,52 @@ def test_theme(window, styled, dark):
     assert not window.grab().isNull()
     symbols = re.findall(r"url\((.*?)\)", app.styleSheet())
     assert symbols and all(QImage(symbol).width() == 12 for symbol in symbols)
+
+
+def contrast(one, other):
+    """The ratio that WCAG defines: 1 for the same colour, 21 for black on white."""
+    def light(color):
+        parts = (QColor(color).redF(), QColor(color).greenF(), QColor(color).blueF())
+        red, green, blue = (
+            part / 12.92 if part <= 0.03928 else ((part + 0.055) / 1.055) ** 2.4 for part in parts
+        )
+        return 0.2126 * red + 0.7152 * green + 0.0722 * blue
+
+    low, high = sorted((light(one), light(other)))
+    return (high + 0.05) / (low + 0.05)
+
+
+@pytest.mark.parametrize("colors", [theme.LIGHT, theme.DARK], ids=["light", "dark"])
+def test_contrast(colors):
+    texts = "text muted danger good warn link derby chase waypoint suicide".split()
+    for back in ("window", "panel", "base", "alternate", "header", "input"):
+        for text in texts:
+            assert contrast(colors[text], colors[back]) >= 4.5, (text, back)
+    assert contrast(colors["notice_text"], colors["notice"]) >= 4.5
+    for back in ("window", "panel", "input"):
+        assert contrast(colors["field"], colors[back]) >= 3, back
+
+
+def test_stop_buttons_are_red(window, styled, processes):
+    """Also that they stand out from the bar and that their text can be read."""
+    processes.append((5, [SERVER]))
+    window.poll()
+    QApplication.processEvents()
+    picture = window.grab()
+    image, ratio = picture.toImage(), picture.devicePixelRatio()
+
+    def color(button, x, y):
+        place = button.mapTo(window, QPoint(x, y))
+        return image.pixelColor(round(place.x() * ratio), round(place.y() * ratio))
+
+    for button in (window.stop_button, window.kill_button, window.players_button):
+        edge, inside = color(button, button.width() // 2, 0), color(button, 5, 12)
+        stops = button is not window.players_button
+        assert (edge.red() > edge.blue() + 50) == stops, button.text()
+        assert (inside.red() > inside.blue() + 50) == (button is window.stop_button)
+        assert contrast("#ffffff", inside) >= 4.5, button.text()
+        if stops:
+            assert min(contrast(edge, each["bar"]) for each in (theme.LIGHT, theme.DARK)) >= 3
 
 
 ID = 76561190000000001 + 10**10  # beyond 2^53, not a real account

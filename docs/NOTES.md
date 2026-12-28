@@ -52,9 +52,12 @@ may hold its text back there until it ends, and then the notice has no percentag
 
 `ui/theme.py` holds them, in a light and a dark set that follow the system. They are picked from the game's
 key art: slate blue for the top bar and selections, dust greys for the background. Orange is only for the
-main action (*Start server*, *Save*) and the open tab. Buttons that remove, delete or reset have a red border. The logo uses the game's
+main action (*Start server*, *Save*) and the open tab. *Stop server* is red. *Force stop…* and buttons that
+remove, delete or reset have a red border. The logo uses the game's
 wordmark and key art. No other game images are shipped.
 
+- Status colours: green is done or up to date, amber waits for the user, red failed, grey needs nothing.
+  The words say it too.
 - A style sheet takes symbols only from files. The tick, the arrow and − and + are drawn at start, in the colours of
   the set, into a temporary folder that is removed when the app ends.
 - `ui/section.py` has the heading with a line, the panel with a thin border, and the gaps: `PADDING`, `ROWS`, `SECTIONS`
@@ -83,7 +86,7 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
     saving is not possible is never covered.
   - Updates are on the *Settings* tab, beside their buttons. The tab is then named *Settings (update)*.
 - Text has a contrast of at least 4.5:1 on its background, and the edges of fields and buttons at least 3:1, in both
-  themes. Grey text of what cannot be used and hints in empty fields have less.
+  themes (`test_contrast`). Grey text of what cannot be used and hints in empty fields have less.
 - The keys are listed in `ui/keys.py`, which the window behind F1 shows. Keys that change something work only in the
   list that has the focus, so that Backspace in a field removes nothing.
 - Several races can be selected. *Duplicate* and *Remove* are for all of them. The other settings are for one race.
@@ -169,7 +172,7 @@ On Linux, match on argv[0] in `/proc/<pid>/cmdline`. The server and the game cli
 `Wreckfest2.exe` and differ by folder. Steam and Proton wrapper processes also contain the path.
 On Windows, compare the full path of each process. If only the file name is known, assume the server runs.
 
-## Track names and maps
+## Events tab
 
 - The Events tab lists event loops, cups and one *Tracks* entry on the left and the selected entry on the right.
   The event loop in use is chosen there.
@@ -182,37 +185,9 @@ On Windows, compare the full path of each process. If only the file name is know
   type. The map and text of the selected one are at the right, always in the same place, with *Play now*. *Add to* adds the selected ones, or all if none is selected, with the
   chosen race type or else the track's usual one. The button is a menu of the event loops, the one in use first, so
   nothing depends on what was opened before.
-- Status colours: green is done or up to date, amber waits for the user, red failed, grey needs nothing.
-  The words say it too.
-- When the server refuses the cups, the app opens the cup that it named, and the bottom bar keeps the reason.
-- *Apply now* saves first. The server reads the files, so without that it got the old ones again.
-- Event loops and cups can be edited while the server runs. *Save* writes the files. The bottom bar then has *Apply now*,
-  which sends `cup reload`, `eventloop reload` or both, and reads the first race back. It is refused during a cup.
-  - Until then *Jump to this race* and *Start this cup* are grey, because the server counts in its old list.
-  - *Use this* sends `eventloop load`. It waits until all changes are saved.
-  - Deleting an event loop and resetting the cups wait until the server is stopped.
-  - The app forgets what was not applied when it is closed. The files are saved, so the next start uses them.
-- While the server runs, *Play now* sends `level`, *Jump to this race* sends `eventloop select`, *Start this
-  cup* sends `cup start` and *End cup* sends `cup abandon`.
-  If the server refuses to start a cup, a message says why.
 - An event loop's weather is not shown or offered: the tested server build ignores it (FORMATS.md, *Event*). A race
   that is added or gets another track has an empty one. While the server runs, *Play now* sends `weather` after
   `level` if one was chosen.
-- *Current race* reads the race with `event`, `rules` and `bots`, and sends a command for each changed value. It
-  cannot do so when the server's console is visible, because the answers are only there.
-- *Players* lists who is on the server, from `users`. *Kick* reads the list again first, because the server gives a
-  player id to someone else later, and afterwards checks that the player is gone. *Ban* goes by Steam ID, and the
-  server kicks a suspended player itself.
-- After a change the values are read back and compared with what was asked for, because the server says nothing
-  about many commands that it ignores. The bottom bar shows the result for a few seconds.
-- The top bar names the current track and weather. They come from the log.
-- The top bar also says when the server has found itself reachable from the internet, and a notice says when it has
-  not (FORMATS.md, *Server console*). The result counts until the next start. Without one the app says nothing. The
-  app makes no test of its own: that takes a computer outside the user's network.
-- *Start server* names the log file `server.log` if the config names none, as in the server's own default. The very
-  first start, when the server still has to make its config, has no log.
-- *Start server* also puts a log of more than 10 MB aside as `<name>-<date>.log` and keeps the newest five of those.
-  Not while the server runs: it has the file open (FORMATS.md, *Server console*).
 - A race type, bot cars or damage that the file leaves empty is shown as what the server uses. The file is not changed.
 - Bot sets of one car are behind *One car*. *Car classes* are ticked when allowed, and the last one stays ticked:
   the server ignores the flags when all four are set. No car fits when only A is allowed, and neither the classes
@@ -233,6 +208,38 @@ On Windows, compare the full path of each process. If only the file name is know
   *Reset* on `default_loop` and on *Cups* removes the file, and the server writes its own at the next start.
   Deleting and resetting rename the file to a `.bak`.
 - Adding, removing or moving races drops the `ecnf` tag, which holds the number of races.
+
+## While the server runs
+
+- When the server refuses the cups, the app opens the cup that it named, and the bottom bar keeps the reason.
+- *Apply now* saves first. The server reads the files, so without that it got the old ones again.
+- Event loops and cups can be edited while the server runs. *Save* writes the files. The bottom bar then has *Apply now*,
+  which sends `cup reload`, `eventloop reload` or both, and reads the first race back. It is refused during a cup.
+  - Until then *Jump to this race* and *Start this cup* are grey, because the server counts in its old list.
+  - *Use this* sends `eventloop load`. It waits until all changes are saved.
+  - Deleting an event loop and resetting the cups wait until the server is stopped.
+  - The app forgets what was not applied when it is closed. The files are saved, so the next start uses them.
+- While the server runs, *Play now* sends `level`, *Jump to this race* sends `eventloop select`, *Start this
+  cup* sends `cup start` and *End cup* sends `cup abandon`.
+  If the server refuses to start a cup, a message says why.
+- *Current race* reads the race with `event`, `rules` and `bots`, and sends a command for each changed value. It
+  cannot do so when the server's console is visible, because the answers are only there.
+- *Players* lists who is on the server, from `users`. *Kick* reads the list again first, because the server gives a
+  player id to someone else later, and afterwards checks that the player is gone. *Ban* goes by Steam ID, and the
+  server kicks a suspended player itself.
+- After a change the values are read back and compared with what was asked for, because the server says nothing
+  about many commands that it ignores. The bottom bar shows the result for a few seconds.
+- The top bar names the current track and weather. They come from the log.
+- The top bar also says when the server has found itself reachable from the internet, and a notice says when it has
+  not (FORMATS.md, *Server console*). The result counts until the next start. Without one the app says nothing. The
+  app makes no test of its own: that takes a computer outside the user's network.
+- *Start server* names the log file `server.log` if the config names none, as in the server's own default. The very
+  first start, when the server still has to make its config, has no log.
+- *Start server* also puts a log of more than 10 MB aside as `<name>-<date>.log` and keeps the newest five of those.
+  Not while the server runs: it has the file open (FORMATS.md, *Server console*).
+
+## Track names and maps
+
 - Names come from the server's own files, so the game is not needed.
 - Fallback order: name, then track id. An unreadable file must never raise into the UI or block saving.
 - Always save the track id, never the display name.

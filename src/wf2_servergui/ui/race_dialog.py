@@ -1,3 +1,5 @@
+"""Current race…: change the race that the server runs now."""
+
 from dataclasses import replace
 
 from PySide6.QtCore import Signal

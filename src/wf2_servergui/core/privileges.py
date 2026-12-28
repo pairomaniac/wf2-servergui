@@ -14,6 +14,8 @@ FIRST_STEAM_ID = 76561197960265728
 
 
 class PrivilegeFile(JsonFile):
+    """The roles and bans."""
+
     def __init__(self, save_dir: Path) -> None:
         super().__init__(
             save_dir / FILE_NAME, {"bbmeta": "sprv v0 n1", "roles": [], "bans": []}

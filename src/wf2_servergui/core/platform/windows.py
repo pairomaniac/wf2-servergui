@@ -1,3 +1,5 @@
+"""Windows: Steam's folders, processes and starting the server."""
+
 import ctypes
 import os
 import shlex
@@ -14,6 +16,8 @@ INVALID_HANDLE = ctypes.c_void_p(-1).value
 
 
 class ProcessEntry(ctypes.Structure):
+    """PROCESSENTRY32W from tlhelp32.h."""
+
     _fields_ = [
         ("dwSize", wintypes.DWORD),
         ("cntUsage", wintypes.DWORD),

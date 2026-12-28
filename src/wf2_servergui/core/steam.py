@@ -14,6 +14,7 @@ TESTED_BUILD = "27480574"  # Steam's id for the server that calls itself build 3
 
 
 def libraries() -> list[Path]:
+    """Every Steam library, once each, although several paths can lead to one."""
     found = {}
     for root in platform.steam_roots():
         try:
@@ -28,6 +29,7 @@ def libraries() -> list[Path]:
 
 
 def find_install(app_id: str) -> Path | None:
+    """The app's folder, from Steam's own list of what is installed."""
     for library in libraries():
         manifest = library / "steamapps" / f"appmanifest_{app_id}.acf"
         try:

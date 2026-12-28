@@ -1,3 +1,5 @@
+"""Which cars a race or a cup allows: a summary with a button, and the window behind it."""
+
 from PySide6.QtCore import QSignalBlocker, QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,

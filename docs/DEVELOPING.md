@@ -3,6 +3,9 @@
 [NOTES.md](NOTES.md) says how the app is meant to work. [FORMATS.md](FORMATS.md) describes the
 server: files, limits, game data, launch options and console.
 
+New here? Read the README, then *How it fits together* below, then the part of NOTES.md about what you want to change.
+What is left to do is under *Planned* in NOTES.md.
+
 ## Setup
 
     python3 -m venv .venv
@@ -65,7 +68,10 @@ The tag sets the version. CI tests, builds, signs the launcher if none is commit
 
 Signing needs a `signing` environment in the repository's settings that allows only `v*` tags, with the
 secrets `CERTUM_EMAIL` and `CERTUM_OTP`. sr2-patcher's `docs/DEVELOPING.md`, *Setting up signing*, has the
-steps. Without them a tag stops at the `sign` job.
+steps. They are needed only for a new launcher: the `sign` job skips signing if the launcher is signed already.
+
+Someone who takes over needs write access to the repository. The certificate is in the author's name, so a changed
+launcher needs one of their own. Until then keep the committed launcher as it is.
 
 ### The committed launcher
 
@@ -80,6 +86,44 @@ To change the launcher:
 
 CI fails if the committed launcher is not validly signed, or is older than its source or `ui/icon.ico`.
 
+## How it fits together
+
+`MainWindow` (`ui/main_window.py`) holds everything together. The tabs change the opened files in memory and tell the
+window. The window saves, and talks to the server.
+
+- **Files:** `JsonFile` in `core/files.py` loads, checks and saves. `ServerConfig`, `CupFile`, `EventLoop` and
+  `PrivilegeFile` build on it. They change the loaded data in place, so unknown keys stay.
+- **Every second** `MainWindow.poll` looks for the server, reads its log and checks the files for changes. `refresh` then
+  sets all buttons and texts from the current state. Change the state and call it, instead of changing a button.
+- **Running server:** `core/control.py` runs `console.exe`, which types into the server's console and reads the answer.
+  `core/live.py` changes the race, `core/live_config.py` the settings and `core/players.py` the players.
+- **Slow work** goes through `MainWindow.in_background`, so that the window does not freeze.
+- **Events tab:** `ui/events_tab.py` has the list on the left and the opened files. `loops_page.py`, `cups_page.py` and
+  `tracks_page.py` are its pages, and `race_page.py` is what they share.
+- **Look:** `ui/theme.py` has the colours and sizes, `ui/section.py` the common parts.
+
+## Tests and scripts
+
+- `tests/` runs without a server. `test_window.py` clicks the real window. Its `console` fixture pretends to be a server.
+- `.claude/skills/` has scripts that need no Claude. Each `SKILL.md` says how to run them:
+  - `hard-test`: random plans and random clicks, and text that is cut off. Run it after larger changes.
+  - `try-live`: the real window with a throwaway server, on Linux with Steam and Proton. Run it after changes to
+    starting, stopping, saving or the console.
+  - `release`: the steps of a release and a check of what was published.
+
+## Mistakes to avoid
+
+Each of these has happened here.
+
+- A pretended server that answers more neatly than the real one. The real console puts a space before the first
+  command. All tests passed while every question took the slow way. Copy answers from a real server into the tests.
+- A speed-up that was not measured on a real server.
+- Asking Qt where a row is, in a test for rows that jump. The question puts the row in its place. Compare pictures.
+- Sizes in pixels. Text can be larger, and can change while the app is open. Use `theme.px` and `theme.fit`.
+- A dialog in a test that nobody answers. The test hangs. `pytest -o faulthandler_timeout=30` shows where.
+- *Apply* without saving. The server reads the files, not the window.
+- A message that hides a newer one. The bottom bar has one place for all of them (`MainWindow.tell`).
+
 ## Layout
 
 - `src/wf2_servergui/core/`: file formats, path discovery, process control. No Qt imports.
@@ -89,6 +133,8 @@ CI fails if the committed launcher is not validly signed, or is older than its s
 - `assets/`: the logo. `ui/logo.png` is `servergui-logo-min.png` with its empty edges cut off.
   `ui/icon.ico` is `servergui-logo-icon.png` on a slate blue tile (#2b5577), in seven sizes from 16 to 256. The
   window and the launcher use it. A new icon means a new launcher, which must be signed again.
-- `assets/readme/`: screenshots, taken with made-up names and IDs.
+- `assets/readme/`: screenshots with made-up names and IDs. `try-live/screenshots.py` takes them.
+- `docs/reference/`: not in the repository. Bugbear's guide comes from the game's folder. The mockups that NOTES.md
+  names are only on the author's computer, and the text there is enough without them.
 - `CLAUDE.md`, `.claude/`: instructions, settings and skills for Claude Code.
 - `tests/`: pytest. `tests/fixtures/` holds server files with dummy values.

@@ -59,6 +59,8 @@ def rules_text(event: Event, car_names: dict[str, str]) -> str:
 
 
 class RaceTable(QTableWidget):
+    """The list of races of a loop, a cup or all tracks."""
+
     def __init__(self) -> None:
         super().__init__(0, len(HEADERS))
         self.setObjectName("races")
@@ -152,6 +154,8 @@ class RaceTable(QTableWidget):
 
 
 class RaceDelegate(QStyledItemDelegate):
+    """Paints a race: the track with its layout, and its rules on a second line."""
+
     def sizeHint(self, option: QStyleOptionViewItem, index: QModelIndex) -> QSize:  # noqa: N802
         text = index.data() or ""
         metrics = QFontMetrics(bold(option.font))

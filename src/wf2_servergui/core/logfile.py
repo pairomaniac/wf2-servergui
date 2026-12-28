@@ -1,3 +1,5 @@
+"""Follows the server's log, and puts a large one aside."""
+
 import re
 from collections import Counter
 from datetime import date
@@ -6,7 +8,6 @@ from pathlib import Path
 FIRST_READ = 256 * 1024
 MAX_SIZE = 10 * 1024 * 1024  # a larger log is put aside at the next start
 KEPT = 5  # old logs
-
 
 STARTING = "--- Server log started ---"  # one log holds many starts
 STARTED = "Server Started"
@@ -97,6 +98,7 @@ class LogReader:
         return text, restarted
 
     def _follow(self, text: str) -> None:
+        """Remember what the lines tell. A new start forgets what was before it."""
         for line in text.splitlines():
             if match := LEVEL.search(line):
                 self.track = match[1]

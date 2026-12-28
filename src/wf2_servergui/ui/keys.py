@@ -49,6 +49,8 @@ def on_key(view: QWidget, keys: tuple[str, ...], act: Callable[[], None]) -> Non
 
 
 class KeysDialog(QDialog):
+    """The list behind F1."""
+
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
         self.setWindowTitle("Keyboard shortcuts")

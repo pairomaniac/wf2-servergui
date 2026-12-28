@@ -1,3 +1,5 @@
+"""The Server tab: the server's own settings."""
+
 from collections.abc import Callable
 
 from PySide6.QtCore import QSignalBlocker, QSize, Signal
@@ -116,6 +118,8 @@ OPTIONAL = ("public address",)  # can be added to a file from before the server 
 
 
 class ServerTab(QWidget):
+    """Each field writes to the opened config at once. Saving is up to the window."""
+
     changed = Signal()
     HINT = "Save changes the running server at once. Stop it to edit the grey fields."
 
@@ -291,6 +295,7 @@ class ServerTab(QWidget):
         return box
 
     def seconds(self, key: str, limits: tuple[int, int]) -> SecondsBox:
+        """A field in seconds for a value in milliseconds."""
         box = SecondsBox()
 
         def show(value: int) -> None:
@@ -317,6 +322,7 @@ class ServerTab(QWidget):
         self.show_flag_note()
 
     def show_flag_note(self) -> None:
+        """Tell about flags that the server ignores or drops."""
         text = self.values("game").get("flags") or ""
         unknown = split_flags(text)[1]
         notes = []

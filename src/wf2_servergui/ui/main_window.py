@@ -1,3 +1,8 @@
+"""The window: the top bar, notices, tabs and bottom bar.
+
+It looks at the server and the files every second, and sends what the tabs ask for to the server.
+"""
+
 import re
 import threading
 import time
@@ -82,6 +87,8 @@ LOGO_HEIGHT = 40
 
 
 class MainWindow(QMainWindow):
+    """Holds the opened files, what the server does, and what is not saved or applied yet."""
+
     answered = Signal(str, object)  # one command of a change, answer or None
     progressed = Signal(str)  # percent of a download
     finished = Signal(object)  # background work is done: what to do with the result
@@ -144,8 +151,10 @@ class MainWindow(QMainWindow):
         self.players_button.setToolTip("See who is on the server, kick, ban or give a role")
         self.players_button.clicked.connect(self.open_players)
         self.stop_button = QPushButton("Stop server")
+        self.stop_button.setObjectName("stop")
         self.stop_button.clicked.connect(self.stop_server)
         self.kill_button = QPushButton("Force stop…")
+        self.kill_button.setObjectName("force")
         self.kill_button.clicked.connect(self.kill_server)
         bar = QFrame()
         bar.setObjectName("bar")
@@ -347,6 +356,7 @@ class MainWindow(QMainWindow):
         return find_server(self.server_dir) is not None
 
     def check_server(self) -> None:
+        """Find out whether the server runs, and what the top bar says about it."""
         try:
             server = find_server(self.server_dir)
         except OSError as error:  # not known, so nothing may be saved
@@ -367,6 +377,7 @@ class MainWindow(QMainWindow):
                 self.state_text = "Starting…"
 
     def poll(self) -> None:
+        """Each second: look at the server, its log and the files."""
         was_running = self.running
         self.check_server()
         self.log.update_text()
@@ -431,6 +442,7 @@ class MainWindow(QMainWindow):
         self.update_pages()
 
     def show_notices(self) -> None:
+        """Each notice is told every time whether it applies, so none can be left behind."""
         settings = self.settings.edited()
         missing = settings.find_server() is None
         in_steam = replace(settings, server_dir="").find_server() is not None
@@ -729,6 +741,7 @@ class MainWindow(QMainWindow):
             self.run_steamcmd(Path(folder) / steamcmd.FOLDER)
 
     def run_steamcmd(self, server_dir: Path) -> None:
+        """Install or update the server in the background."""
         if self.dirty:
             self.show_error("Not started", "Save or revert your changes first.")
             return
@@ -785,6 +798,7 @@ class MainWindow(QMainWindow):
         return True
 
     def apply_config(self) -> None:
+        """Send the changed settings to the running server, which writes the file itself."""
         self.applying = True
         self.refresh()
         self.in_background(
@@ -847,6 +861,7 @@ class MainWindow(QMainWindow):
             self.tell(f"The old log was not put aside: {error}", "bad")
 
     def start_server(self) -> None:
+        """The config and the log are prepared first: a running server has both in use."""
         self.add_log_file()
         self.put_log_aside()
         try:
@@ -887,6 +902,7 @@ class MainWindow(QMainWindow):
             self.send_command("shutdown")
 
     def kill_server(self) -> None:
+        """For a server that does not react to Stop server."""
         button = QMessageBox.StandardButton
         answer = QMessageBox.warning(
             self,
@@ -1006,6 +1022,11 @@ class MainWindow(QMainWindow):
         values: dict | None,
         error: str,
     ) -> None:
+        """Show how a change went.
+
+        `wanted` is what was asked for and `values` what the server has now, or None if its answer
+        could not be read. `applied` names the files that it was told to read again.
+        """
         self.changing = False
         self.log.update_text()
         failed = "Not applied" if applied else "Not changed"

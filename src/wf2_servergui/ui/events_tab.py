@@ -143,6 +143,7 @@ class EventsTab(QWidget):
         self.choose_layout()
 
     def choose_layout(self) -> None:
+        """In a small window the list on the left becomes a dropdown."""
         pixels, digits = COMPACT
         room = theme.px(pixels) + digits * self.fontMetrics().horizontalAdvance("0")
         compact = self.width() < room
@@ -212,6 +213,7 @@ class EventsTab(QWidget):
         cars: dict[str, str],
         damage: dict[str, str],
     ) -> None:
+        """The names from the server's files, which may be empty."""
         self.server_dir = server_dir
         self.tracks = tracks
         self.ai_sets = ai_sets
@@ -227,6 +229,7 @@ class EventsTab(QWidget):
         return name if isinstance(name, str) else ""
 
     def load(self, config: ServerConfig, save_dir: Path) -> None:
+        """Read the save folder again. What was selected stays selected."""
         self.config = config
         self.save_dir = save_dir
         current, table = self.tree.currentItem(), self.page.table
@@ -325,6 +328,7 @@ class EventsTab(QWidget):
         show: Callable,
         key: str,
     ) -> QTreeWidgetItem:
+        """A row on the left. It knows how to show its page."""
         item = QTreeWidgetItem(parent, [text])
         item.setSizeHint(0, self.entry_size())
         item.setData(0, SHOW, lambda: self.open_page(page, show))

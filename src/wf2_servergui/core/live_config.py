@@ -63,6 +63,7 @@ def problems(config: ServerConfig) -> list[str]:
 
 
 def text_problem(key: str, value: str) -> str:
+    """Why the console cannot set this text, or nothing."""
     if not value:
         return "" if key in CAN_CLEAR else "cannot be emptied"
     if key in CAN_CLEAR and value == CLEAR:
@@ -76,6 +77,7 @@ def text_problem(key: str, value: str) -> str:
 
 
 def commands(changed: dict[str, object]) -> list[str]:
+    """The console commands that make these changes."""
     typed = []
     for key, value in changed.items():
         if key in TEXTS:
