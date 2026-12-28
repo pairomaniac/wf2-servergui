@@ -231,6 +231,8 @@ Remember that before you send them to anyone.
 
 ## Planned
 
+- **A clearer layout** - race settings beside the list, races and cups dragged into
+  order, a *Shuffle* button, and better use of small windows.
 - **Edit event loops and cups while the server runs** - an *Apply now* button
   loads the changes. It restarts the current race.
 - **Change server settings while it runs** - name, password, flags and
@@ -238,7 +240,6 @@ Remember that before you send them to anyone.
 - **Generate an event loop** - choose the tracks, the length and the mix of race
   types, then edit the result.
 - **Import event loops** - open a `.becl` file made with another tool.
-- **Shuffle races and drag them** into another order.
 - **Notice of server updates** - check for a new version of the dedicated server
   and say when it is out.
 - **Reset the server** - a button that puts the files aside as backups, so that

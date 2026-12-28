@@ -189,9 +189,10 @@ On Windows, compare the full path of each process. If only the file name is know
 
 The README lists these for users. None of it is built. The order is a suggestion.
 
-1. **Window for unexpected errors.** An error in a button's code only goes to stderr now, and the app carries on. Show it
+1. **New layout** for the whole app. See *New layout* below. It starts with splitting `ui/events_tab.py`, and it
+   includes dragging races and cups into another order, and *Shuffle*.
+2. **Window for unexpected errors.** An error in a button's code only goes to stderr now, and the app carries on. Show it
    in a window with *Copy details*, without passwords or Steam IDs. Small, and it makes bug reports better.
-2. **Split `ui/events_tab.py`** into event loops, cups and tracks before live editing is added to it.
 3. **Server settings while it runs**, through console commands only: `name`, `password`, the flags, `countdown` and
    `race_end`. Most of these are untested. The port and the ban settings have no command.
 4. **Event loops and cups while the server runs.** See the open questions.
@@ -205,9 +206,8 @@ The README lists these for users. None of it is built. The order is a suggestion
    settings and a tick to include the track. Then the length and how often derbies, Chase and waypoint races come up.
    The *Tracks* page has the layouts already. The result is a normal event loop.
 8. **Import a `.becl` file** with a button. Copying it into the save folder works now.
-9. **Shuffle, and drag to reorder.**
-10. **Remote servers over SSH.** `olawton/wreckfest-2-headless-server` runs the server with real standard input and
-    output. It injects a DLL and has no licence, so read it only as a reference.
+9. **Remote servers over SSH.** `olawton/wreckfest-2-headless-server` runs the server with real standard input and
+   output. It injects a DLL and has no licence, so read it only as a reference.
 
 Smaller things:
 
@@ -227,6 +227,57 @@ To look into:
 Only if users ask: several servers or profiles, translations, telemetry settings, switching off a race without removing it.
 
 Not planned: defaults that races can override, a web page for remote control, an app that updates itself.
+
+## New layout
+
+The user chose this on 28 December 2026 from drawn mockups. None of it is built. The mockups are in
+`docs/reference/mockups/`, which git ignores, so they are only on the author's computer. `plain.py` there draws them.
+They are drawings, not screenshots. Where they differ from this text, the text is right.
+
+Style: plain and dense, like a normal desktop program.
+
+- Square corners, thin borders, normal checkboxes. No pills, rounded cards or toggle switches.
+- Sections have a bold heading with a line after it. Labels are above their fields. Numbers have − and + buttons.
+- Colours stay close to `ui/theme.py`. Orange stays for the main action and the open tab. *Add races* is also orange.
+- It stays Qt Widgets with the Fusion style, on Windows and Linux.
+
+Events:
+
+- Left: event loops, cups and *Tracks*, with **+** beside the first two headings. The loop in use says so.
+- Middle: the list of races, with track and layout in one column, then race type, laps and time.
+- Rules are a second line under a race, only where the race has any. In a wide window they can be on the same line.
+- A special race type has its own colour, on the text and as a strip at the row's edge.
+- Races and cups have a handle and are dragged into order. *Move up* and *Move down* go away. Moving must also work
+  from the keyboard. A line shows where the race lands.
+- Right: the settings of the selected race, in the groups *Race*, *Cars* and *Allowed*. The race type is a row of
+  buttons with the types that the track allows.
+- *Allowed* says what is on, such as *Tuning* instead of *No tuning*. The flags in the file do not change.
+- *Duplicate*, *Remove* and a **⋯** menu with *Apply to all races* are at the top of these settings.
+- Missing from the mockups, but needed: *Runners* for Chase, the note about class A, unknown flags, and the buttons
+  and notices for a running server.
+
+Cups: the same three parts. The settings on the right have the points as bars, with *Edit…*, and the cars that are not
+allowed as names that can be removed.
+
+Server: *Identity* with *Lobby*, the flags beside them, *Moderation* below. The flags say what is on, such as *Kick idle
+players* instead of *Don't kick idle players*, so most are ticked by default. The flags in the file do not change.
+
+Roles & Bans: the two lists side by side at full height, with the fields to add someone above each. *Remove* is on the
+selected row.
+
+Log and Settings: only the new style.
+
+Small windows, such as 720 × 540: the left part becomes a dropdown. The list and the settings of a race take turns to
+fill the window, with *All races* to go back and arrows to the next race.
+
+Build order. Test and commit each step by itself:
+
+1. Split `ui/events_tab.py` into event loops, cups and tracks. Nothing visible changes.
+2. The style for the whole app. Then show the user the real app before going on.
+3. The new Events tab with cups: list, settings on the right, rules, dragging, *Shuffle*.
+4. Server, and Roles & Bans.
+5. Small windows.
+6. New README pictures, and a check on Windows.
 
 ## Open questions
 
