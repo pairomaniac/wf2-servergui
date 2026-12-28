@@ -419,7 +419,8 @@ class MainWindow(QMainWindow):
         dirty = self.dirty
         problems = self.settings.problems()
         for file in self.changed_files():
-            problems += [f"{file.path.name}: {problem}" for problem in file.problems()]
+            if found := file.problems():
+                problems.append(f"{file.path.name}: {', '.join(found)}")
         text = "Unsaved changes" if dirty else "No unsaved changes"
         if dirty and problems:
             text = "Cannot save. " + "; ".join(problems)

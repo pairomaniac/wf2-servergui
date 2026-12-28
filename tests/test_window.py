@@ -8,7 +8,7 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QLocale, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
 
@@ -22,6 +22,7 @@ from wf2_servergui.core import (
     steamcmd,
     update,
 )
+from wf2_servergui.core.events import create_loop
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import TrackMap
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, SINGLES, Track
@@ -2055,8 +2056,8 @@ def test_ban_length(minutes, text):
 
 @pytest.mark.parametrize(
     "text, minutes",
-    [("30", 30), ("2h", 120), (" 7 D ", 10080), ("3 days", 4320), ("", None), ("2 weeks", None),
-     ("-5", None), ("1.5 h", None)],
+    [("30", 30), ("2h", 120), (" 7 D ", 10080), ("3 days", 4320), ("", None), ("2 weeks", 20160),
+     ("-5", None), ("1.5 h", 90), ("1,5 days", 2160), ("3 dayz", None)],
 )
 def test_typed_ban_length(text, minutes):
     assert parse_duration(text) == minutes
@@ -2096,3 +2097,54 @@ def test_mode_is_hidden_while_the_server_runs(window, processes):
     processes.append((5, [SERVER]))
     window.poll()
     assert window.mode.isHidden()
+
+
+@pytest.mark.parametrize(
+    "text, shown",
+    [("400 days", "365 days"), ("0", "1 min"), ("3 dayz", "2 days"), ("abc", "2 days"),
+     ("", "2 days"), ("1.5 days", "36 hours"), ("9" * 20, "365 days"), ("7 weeks", "49 days")],
+)
+def test_ban_length_is_never_half_of_what_was_typed(window, text, shown):
+    box = window.server.fields[-1][0]
+    assert isinstance(box, DurationBox)
+    box.setValue(2880)
+    box.lineEdit().selectAll()
+    QTest.keyClick(box.lineEdit(), Qt.Key.Key_Backspace)
+    QTest.keyClicks(box.lineEdit(), text)
+    QTest.keyClick(box.lineEdit(), Qt.Key.Key_Return)
+    assert box.text() == shown and box.value() == parse_duration(shown)
+
+
+@pytest.mark.parametrize("text", ["45.5", "45,5"])
+@pytest.mark.parametrize("language", [QLocale.Language.Finnish, QLocale.Language.English])
+def test_decimal_seconds(window, text, language):
+    box = window.server.countdown
+    box.setLocale(QLocale(language))
+    box.lineEdit().selectAll()
+    QTest.keyClicks(box.lineEdit(), text)
+    QTest.keyClick(box.lineEdit(), Qt.Key.Key_Return)
+    assert box.value() == 45.5
+
+
+def test_long_name_does_not_widen_the_window(window):
+    window.tabs.setCurrentWidget(window.events)
+    QApplication.processEvents()
+    before = window.minimumSizeHint().width()
+    window.events.title.setText("long name " * 50)
+    QApplication.processEvents()
+    assert window.minimumSizeHint().width() == before and window.width() == 1080
+
+
+def test_nothing_is_selected_when_tracks_open(window, editing):
+    loop = editing.loop()
+    for _ in range(10):
+        loop.duplicate(0)
+    editing.edited()
+    editing.table.selectRow(12)
+    editing.tree.setCurrentItem(editing.find("group Tracks"))
+    assert editing.selected_tracks() == [] and editing.add_button.text() == "Add all to"
+
+
+def test_loop_name_that_windows_refuses(tmp_path):
+    with pytest.raises(ValueError, match="Windows"):
+        create_loop(tmp_path, "Con")

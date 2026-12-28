@@ -95,6 +95,13 @@ class SecondsBox(QDoubleSpinBox):
     def textFromValue(self, value: float) -> str:
         return self.locale().toString(value, "g", 9)
 
+    def validate(self, text: str, position: int) -> tuple:
+        """Both 45.5 and 45,5 work, whatever the system's language uses."""
+        for mark in ".,":
+            text = text.replace(mark, self.locale().decimalPoint())
+        return super().validate(text, position)
+
+
 OPTIONAL = ("public address",)  # can be added to a file from before the server had it
 
 

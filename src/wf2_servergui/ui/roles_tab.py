@@ -95,7 +95,7 @@ class RolesTab(QWidget):
                 row.addWidget(widget)
             row.addStretch()
             layout.addWidget(heading)
-            layout.addWidget(entries)
+            layout.addWidget(entries, 1)
             layout.addLayout(row)
             layout.addSpacing(14)
         layout.addStretch()

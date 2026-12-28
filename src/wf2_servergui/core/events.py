@@ -138,6 +138,8 @@ def create_loop(save_dir: Path, name: str, source: Path | None = None) -> None:
     """An empty event loop, or a copy. Raises ValueError for a bad or used name, or OSError."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name):
         raise ValueError("Use only the letters a-z, digits, _ and -.")
+    if re.fullmatch(r"con|prn|aux|nul|(com|lpt)\d", name.lower()):
+        raise ValueError(f"Windows does not allow a file named {name}.")
     if name.lower() in (loop.lower() for loop in event_loops(save_dir)):
         raise ValueError(f"{name} exists already.")
     data = source.read_bytes() if source else b""

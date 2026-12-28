@@ -1,7 +1,8 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, Qt, QTimer, Signal
+from PySide6.QtCore import QModelIndex, QSignalBlocker, QSize, Qt, QTimer, Signal
+from PySide6.QtGui import QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -51,6 +52,20 @@ SHOW = Qt.ItemDataRole.UserRole  # function that shows the entry on the right
 KEY = SHOW + 1  # tells the entries apart, also after the files are read again
 
 
+class Title(QLabel):
+    """One line that is cut with an ellipsis, so that a long name does not widen the window."""
+
+    def minimumSizeHint(self) -> QSize:
+        return QSize(1, super().minimumSizeHint().height())
+
+    def paintEvent(self, _event) -> None:  # noqa: N802
+        text = self.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideRight, self.width()
+        )
+        flags = Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter
+        QPainter(self).drawText(self.rect(), flags, text)
+
+
 class EventsTab(QWidget):
     """Event loops, cups and all tracks on the left, the selected one on the right."""
 
@@ -87,9 +102,10 @@ class EventsTab(QWidget):
         self.tree.setRootIsDecorated(False)
         self.tree.setItemsExpandable(False)
         self.tree.setIndentation(12)
+        self.tree.setMinimumWidth(150)
         self.tree.currentItemChanged.connect(self.show_item)
 
-        self.title = QLabel()
+        self.title = Title()
         font = self.title.font()
         font.setPointSizeF(font.pointSizeF() * 1.4)
         font.setBold(True)
@@ -514,6 +530,8 @@ class EventsTab(QWidget):
         count = f"{len(events)} race{'' if len(events) == 1 else 's'}"
         self.show_text(title, "\n\n".join(filter(None, (text, count))))
         tracks = {track.id: track for track in self.tracks}
+        # Otherwise Qt selects another row when the current one goes away.
+        self.table.setCurrentIndex(QModelIndex())
         self.table.clearSelection()
         for column in range(len(HEADERS)):  # on the Tracks page there are no rules to show
             self.table.setColumnHidden(column, self.tracks_shown and column not in (1, 2, TYPES))
