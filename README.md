@@ -232,6 +232,14 @@ addresses first.
 are built. [docs/FORMATS.md](docs/FORMATS.md) describes the server's files
 and console.
 
+## AI disclaimer
+
+LLMs are part of the toolchain here: most of the code, the tests and the
+documentation was written with one. How the server behaves comes from
+Bugbear's guide, the server's own files and scripted tests against a real
+server. The scope, the design choices and the playing on real servers are
+human.
+
 ## Licence
 
 [MIT](LICENSE). The Windows download also contains Python and Qt under their
