@@ -53,6 +53,7 @@ POLL_MS = 1000
 RESULT_SECONDS = 6
 START_SECONDS = 90  # a new Proton prefix takes a while
 STOP_SECONDS = 15
+STOP_AGAIN = 1000  # ms
 MODES = ("local", "online")
 LOGO = Path(__file__).parent / "logo.png"
 LOGO_HEIGHT = 40
@@ -572,6 +573,13 @@ class MainWindow(QMainWindow):
         self.send_command("shutdown")
         self.poll()
 
+    def stop_again(self) -> None:
+        """The server drops what is typed before it has started."""
+        self.poll()
+        since = self.stopping_since  # None once the server has stopped
+        if since is not None and time.monotonic() - since < STOP_SECONDS:
+            self.send_command("shutdown")
+
     def kill_server(self) -> None:
         button = QMessageBox.StandardButton
         answer = QMessageBox.warning(
@@ -610,6 +618,8 @@ class MainWindow(QMainWindow):
         )
 
     def command_sent(self, command: str, answer: str | None, error: str) -> None:
+        if command == "shutdown" and answer is not None and not control.stopping(answer):
+            QTimer.singleShot(STOP_AGAIN, self, self.stop_again)
         if error:
             if command == "shutdown":
                 self.stopping_since = None

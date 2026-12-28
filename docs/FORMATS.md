@@ -373,6 +373,9 @@ Tested on 2026-12-27 with build 385103 and Proton-CachyOS 11.0-100, `--local-ser
 - A small Windows program run in the same prefix with `proton runinprefix` can type into that console:
   `AttachConsole`, open `CONIN$`, `WriteConsoleInputW`. A command took about 0.2 s.
 - `shutdown` sent this way ended the server in 1.1 s with exit code 0.
+- What is typed before the server has started is dropped without an error. `shutdown` was lost 7 times of 7 when typed up to
+  2 s after the process appeared, and worked after 3 s and when sent again (U, 2026-12-28, local servers). When the
+  server takes it, it answers "Requesting shutdown..." and logs "Shutdown requested".
 - While the server runs, its log can be read and copied, but not renamed or emptied by a Windows program (U, under
   Proton). Emptied from Linux, the server went on writing to it. Renamed from Linux, it went on in the renamed file.
 - Loading a track with 24 bots added about 2 KB to the log (U).

@@ -93,6 +93,11 @@ def answer(command: str, output: str) -> str:
     return re.sub(r"(Password set to )'.*'", r"\1'•••••'", text)  # after `password TEXT`
 
 
+def stopping(answer: str) -> bool:
+    """Whether the server took the `shutdown` command."""
+    return bool(re.search("requesting shutdown|shutdown requested|before shutdown", answer, re.I))
+
+
 def kill(server_dir: Path) -> None:
     """End the server at once."""
     try:

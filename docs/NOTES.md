@@ -149,6 +149,8 @@ On Windows, compare the full path of each process. If only the file name is know
 - The server's window is hidden when the GUI starts it. The helper then returns the answer to a command, and the
   Log tab shows it. If the window is visible, as when Steam started the server, its text is left alone.
 - The password is masked in the answers to `print_config` and `password`.
+- *Stop server* sends `shutdown` again, for up to 15 seconds, until the server answers that it is stopping: a server
+  that is still starting drops it. Not if the server's window is visible, since the answer is then only there.
 - If sending fails, say so. Do not silently kill the server; offer a forced stop as a separate action.
 
 ## Open questions

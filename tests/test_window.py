@@ -12,7 +12,7 @@ from wf2_servergui.core import control, live, logfile, platform, players, steam,
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import TrackMap
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, SINGLES, Track
-from wf2_servergui.ui import events_tab, theme
+from wf2_servergui.ui import events_tab, main_window, theme
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.main_window import MainWindow
 from wf2_servergui.ui.points_dialog import PointsDialog
@@ -322,6 +322,27 @@ def test_failed_shutdown_is_reported(window, processes, errors, monkeypatch):
     window.poll()
     assert errors == ["no console"]
     assert window.stop_button.isEnabled()
+
+
+def test_shutdown_is_sent_again_if_the_server_dropped_it(window, processes, errors, monkeypatch):
+    answers = ["", "12:00:00.000: Bot added, player id: 3", "Requesting shutdown..."]
+    commands = []
+
+    def send(folder, text):
+        commands.append(text)
+        return answers[len(commands) - 1]
+
+    monkeypatch.setattr(main_window, "STOP_AGAIN", 10)
+    monkeypatch.setattr(control, "send", send)
+    processes.append((5, [SERVER]))
+    window.poll()
+    window.stop_button.click()
+    wait_until(lambda: len(commands) == 3)
+    for _ in range(10):  # not after the server has taken it
+        QApplication.processEvents()
+        time.sleep(0.01)
+    assert commands == ["shutdown"] * 3
+    assert not errors
 
 
 def test_force_stop_asks_first(window, processes, monkeypatch):
