@@ -12,7 +12,8 @@ Only when the user asks for it. A yes to committing or pushing is not a yes to a
 2. Run ruff and pytest. If starting, saving, events or the console changed, run the `try-live` skill too.
    If the look changed, retake the screenshots.
 3. Commit and push to `main`, if the user has approved that.
-4. Which version: the user has replaced `v0.1` in place so far. Use a new number only if they say so.
+4. Which version: ask. The user has replaced `v0.1` in place so far, but the app's update notice compares numbers and does
+   not notice a replaced release. Suggest a new number. The commands below use `v0.1` as an example.
 5. Run in the background, outside the sandbox. It takes about 5 minutes:
 
        .claude/skills/release/release.sh ship v0.1

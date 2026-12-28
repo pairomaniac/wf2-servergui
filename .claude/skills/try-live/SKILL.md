@@ -29,7 +29,19 @@ Copy the pattern of `smoke.py` to the scratchpad. `Lab(port, config, files)` tak
   shows a value does not prove that the server took it.
 - The server cuts or drops bad values without always saying so. To see what it accepts, compare the file before and
   after the start, or use `eventloop save NAME`.
-- Afterwards `pgrep -af wf2-lab` should find nothing.
+- Cars show which rules the bots follow: `Car N (car09:ai_1) loaded` in the log. A race on the same track loads no level,
+  so put another track between two tests.
+- That no file or command has a setting does not prove that the server lacks it. The game's lobby can set some things
+  itself (`docs/FORMATS.md`, *Set only in the game's lobby*). Ask the user to look there.
+- Afterwards `pgrep -af wf2-lab` should find nothing, and `/tmp` no `wf2-lab-*` folder. A stopped test can leave one.
+
+## The window itself
+
+- Fill fields with the longest and largest values, odd text and long lists after a change to them. Type with `QTest`:
+  setting a value skips what goes wrong while typing. Then look at a picture, also at the smallest window size.
+- `QApplication.sendEvent` does not pass a mouse wheel on to the parents. `QTest.wheelEvent` on the window does.
+- For a new test in `tests/`, take the fix out once and see it fail. Do not expect a size in pixels: the fonts on
+  CI's Windows are wider. Let the layouts settle before measuring.
 
 Players, online mode and Windows cannot be tried this way. Say so in the answer.
 
@@ -38,4 +50,5 @@ Players, online mode and Windows cannot be tried this way. Say so in the answer.
 Put what was seen into `docs/FORMATS.md` with its source mark. After a server update run
 `tools/check_server.py` first: it compares every value the app can write.
 
-Screenshots: look at the pictures, then copy them to `assets/readme/`. They use made-up names and IDs.
+Screenshots: the script lists which pictures differ from `assets/readme/`. Look at those and copy them there. `log.png`
+and `roles-and-bans.png` always differ by their times. They use made-up names and IDs.

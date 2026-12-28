@@ -6,7 +6,8 @@ from pathlib import Path
 
 os.environ["QT_SCALE_FACTOR"] = "1.5"
 
-from lab import Lab  # noqa: E402
+from lab import REPO, Lab  # noqa: E402
+from PySide6.QtGui import QImage  # noqa: E402
 
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
@@ -51,4 +52,6 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     window.log.note.setText("~/Wreckfest 2/server.log")
     window.grab().save(str(out / "log.png"))
     lab.stop()
-print(sorted(path.name for path in out.glob("*.png")))
+for path in sorted(out.glob("*.png")):
+    old = QImage(str(REPO / "assets/readme" / path.name))
+    print(path.name, "same" if QImage(str(path)) == old else "differs")
