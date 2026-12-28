@@ -9,15 +9,17 @@ Level Settings: {
     "eventId": "track04_1",
     "eventIdHash": 1,
     "weather ref": "data/property/weather/default.weat",
-    "resolved weather ref": "data/property/weather/track04_2.weat"
+    "resolved weather ref": "data/property/weather/track04_2.weat",
+    "game mode ref": "data/property/gamemode/gauntlet.gmde"
 }"""
 RULES = """{
     "laps": 3,
     "max number of participants": 24,
+    "team split (%)": 0,
     "vehicle damage id": "normal"
 }"""
 ANSWERS = {"event": EVENT, "rules": RULES, "bots": "Current bot count: 6"}
-RACE = live.Race("track04_1", "track04_2", "normal", 3, 24, 6)
+RACE = live.Race("track04_1", "track04_2", "normal", 3, 24, 6, "gauntlet", 0)
 
 
 @pytest.fixture
@@ -52,9 +54,9 @@ def test_visible_console_cannot_be_read(console, tmp_path):
 
 def test_only_changes_are_sent():
     assert live.changes(RACE, RACE) == {}
-    wanted = live.changes(RACE, replace(RACE, weather="track04_4", cars=10, bots=0))
-    assert wanted == {"weather": "track04_4", "cars": 10, "bots": 0}
-    assert live.commands(wanted) == ["weather track04_4", "grid_size 10", "bots 0"]
+    wanted = live.changes(RACE, replace(RACE, weather="track04_4", cars=10, bots=0, runners=25))
+    assert wanted == {"weather": "track04_4", "cars": 10, "bots": 0, "runners": 25}
+    assert live.commands(wanted) == ["weather track04_4", "grid_size 10", "bots 0", "team_split 25"]
 
 
 def test_change_reads_back_only_what_was_changed(console, tmp_path):

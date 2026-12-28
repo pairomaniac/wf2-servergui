@@ -100,7 +100,7 @@ class MainWindow(QMainWindow):
         self.start_button.setObjectName("primary")
         self.start_button.clicked.connect(self.start_server)
         self.race_button = QPushButton("Current race…")
-        self.race_button.setToolTip("Change the weather, laps, bots or damage while it runs")
+        self.race_button.setToolTip("Change the weather, laps, bots and other rules while it runs")
         self.race_button.clicked.connect(self.read_race)
         self.players_button = QPushButton("Players…")
         self.players_button.setToolTip("See who is on the server, kick, ban or give a role")
@@ -676,6 +676,7 @@ class MainWindow(QMainWindow):
             "track": tracks,
             "weather": self.events.weathers(track or self.race_track),
             "damage": self.events.damage,
+            "runners": {0: "auto"} | {share: f"{share}%" for share in range(1, 101)},
         }
         labels = {"track": "", "weather": "", "damage": "damage ", "cars": "max cars "}
         return [

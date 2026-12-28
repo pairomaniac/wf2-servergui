@@ -37,6 +37,7 @@ NUMBERS = {
     "runners": ("Runners (Chase)", " %"),
 }
 CHASE = "gauntlet"  # the only race type with teams
+RUNNERS_TIP = "Share of the cars that are runners. The others chase them. Auto is half."
 MAX_NUMBER = 2**31 - 1  # the highest that a QSpinBox takes
 OPTIONS = {  # flag: (label, tooltip)
     "disable car resets": ("No car resets", "Players cannot reset their car during the race."),
@@ -107,9 +108,7 @@ class EventEditor(QGroupBox):
             box.setSuffix(suffix)
             box.valueChanged.connect(lambda value, field=field: self.write(field, value))
             self.numbers[field] = box
-        self.numbers["runners"].setToolTip(
-            "Share of the cars that are runners. The others chase them. Auto is half."
-        )
+        self.numbers["runners"].setToolTip(RUNNERS_TIP)
         self.flags = {}
         for flag, (label, tip) in OPTIONS.items():
             check = QCheckBox(label)
@@ -201,8 +200,7 @@ class EventEditor(QGroupBox):
             low, high = loop.limits(field)
             with QSignalBlocker(box):
                 set_number(box, low, high, value)
-        runners = self.numbers["runners"]
-        runners.setSpecialValueText("Auto" if runners.minimum() == 0 else "")
+        name_auto(self.numbers["runners"])
         self.show_teams()
         self.show_flags()
         self.cars_button.setText(summary(loop.cars(index), self.car_names) + "…")
@@ -285,6 +283,11 @@ def set_number(box: QSpinBox, low: int, high: int, value: int) -> None:
     value = max(-MAX_NUMBER, min(MAX_NUMBER, value))
     box.setRange(min(low, value), max(high, value))
     box.setValue(value)
+
+
+def name_auto(runners: QSpinBox) -> None:
+    """Qt shows the text at the lowest value, which is below 0 if the file has such a value."""
+    runners.setSpecialValueText("Auto" if runners.minimum() == 0 else "")
 
 
 def fill(combo: QComboBox, choices: dict[str, str], current: str) -> None:

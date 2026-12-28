@@ -13,7 +13,7 @@ from PySide6.QtWidgets import (
 from wf2_servergui.core.events import EventLoop
 from wf2_servergui.core.live import Race
 
-from .event_editor import NUMBERS, fill, set_number
+from .event_editor import CHASE, NUMBERS, RUNNERS_TIP, fill, name_auto, set_number
 
 
 class RaceDialog(QDialog):
@@ -32,9 +32,12 @@ class RaceDialog(QDialog):
         form.addRow("Weather", self.combos["weather"])
         form.addRow("Damage", self.combos["damage"])
         self.numbers = {}
-        for field in ("laps", "cars", "bots"):
+        for field in ("laps", "cars", "bots", "runners"):
+            label, suffix = NUMBERS[field]
             box = self.numbers[field] = QSpinBox()
-            form.addRow(NUMBERS[field][0], box)
+            box.setSuffix(suffix)
+            form.addRow(label, box)
+        self.numbers["runners"].setToolTip(RUNNERS_TIP)
         note = QLabel("For this race only. The next one in the event loop has its own rules.")
         note.setWordWrap(True)
         form.addRow(note)
@@ -59,7 +62,9 @@ class RaceDialog(QDialog):
         fill(self.combos["damage"], damage, race.damage)
         for field, box in self.numbers.items():
             set_number(box, *EventLoop.LIMITS[field], getattr(race, field))
+        name_auto(self.numbers["runners"])
         self.set_ready(True)
+        self.numbers["runners"].setEnabled(race.mode == CHASE)
 
     def race(self) -> Race:
         chosen = {field: combo.currentData() for field, combo in self.combos.items()}

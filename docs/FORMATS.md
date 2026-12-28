@@ -173,8 +173,8 @@ A race as the server saves it with `eventloop save` (U, build 385103):
 - `gauntlet` is the only team race type on the tracks: runners against chasers. The game calls it Chase (U). `team split (%)` is the runners' share
   of the cars, and 0 is the mode's own split. Seen by a player among 12 cars (U, 2026-12-28): 0 gave 6 runners and 6
   chasers, 25 gave 3 and 9. The exe says "Custom events and multiplayer only" about it (R).
-  The server cuts what is outside 0-100, and the `team_split` command refuses it. The command takes `auto` too. Whether it
-  changes the teams of the current race has not been seen (U).
+  The server cuts what is outside 0-100, and the `team_split` command refuses it. The command takes `auto` too, and
+  changes the teams at once: 6 and 6 became 3 and 9 in the lobby (U, one player). Not tried during a race.
 - `number of teams` made no difference in `gauntlet`: with 1, 2 and 3 there were 6 runners and 6 chasers (U, 2026-12-28).
 - A player saw no teams in a banger race and a deathmatch set to 2 teams (U). `players` does not show teams, not even in
   `gauntlet` (U). `rules` and `team_split` print the settings.

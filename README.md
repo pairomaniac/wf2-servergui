@@ -175,7 +175,8 @@ can use:
 
 - **Play now** - switch to any track and pick its weather. The race type
   changes if the track does not allow the current one.
-- **Current race** - change the weather, damage, laps, cars and bots.
+- **Current race** - change the weather, damage, laps, cars, bots and the
+  share of runners in Chase.
 - **Players** - see who is on the server. Kick them, ban them or give them a
   role.
 - **Jump to this race** - go to a race in the event loop.

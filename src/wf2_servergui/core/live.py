@@ -16,6 +16,8 @@ class Race:
     laps: int
     cars: int
     bots: int
+    mode: str
+    runners: int  # percent, 0 is the race type's own split
 
 
 # The command that changes a value. It takes the value.
@@ -25,6 +27,7 @@ COMMANDS = {
     "laps": "laps",
     "cars": "grid_size",
     "bots": "bots",
+    "runners": "team_split",
 }
 # The command that prints a value, and where it is in the answer.
 ANSWERS = {
@@ -34,8 +37,10 @@ ANSWERS = {
     "laps": ("rules", r'"laps": (\d+)'),
     "cars": ("rules", r'"max number of participants": (\d+)'),
     "bots": ("bots", r"bot count: (\d+)"),
+    "mode": ("event", r'"game mode ref": ".*/(\w+)\.gmde"'),
+    "runners": ("rules", r'"team split \(%\)": (\d+)'),
 }
-NUMBERS = ("laps", "cars", "bots")
+NUMBERS = ("laps", "cars", "bots", "runners")
 
 
 def read_values(server_dir: Path, fields: list[str]) -> dict[str, str | int] | None:
@@ -79,7 +84,7 @@ def parse(field: str, answer: str) -> str | int:
 
 
 def changes(old: Race, new: Race) -> dict[str, str | int]:
-    """The values that differ. The track is not among them."""
+    """The values that differ. The track and race type are not among them."""
     return {
         field: getattr(new, field)
         for field in COMMANDS

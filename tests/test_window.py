@@ -1339,7 +1339,7 @@ def test_play_now_with_weather(window, processes, save_dir, monkeypatch):
 
 
 def test_current_race(window, processes, errors, monkeypatch):
-    started, race = [], live.Race("track10_1", "dry", "normal", 3, 24, 6)
+    started, race = [], live.Race("track10_1", "dry", "normal", 3, 24, 6, "waypointrace", 0)
     monkeypatch.setattr(live, "read_race", lambda folder: race)
 
     def change(folder, commands, wanted, answered):
@@ -1354,6 +1354,7 @@ def test_current_race(window, processes, errors, monkeypatch):
     dialog = window.race_dialog
     assert dialog.isVisible() and not dialog.numbers["laps"].isEnabled()  # open before the answer
     wait_until(dialog.numbers["laps"].isEnabled)
+    assert not dialog.numbers["runners"].isEnabled()  # only Chase has teams
     dialog.numbers["laps"].setValue(7)
     dialog.numbers["bots"].setValue(4)
     dialog.accept()
@@ -1363,6 +1364,25 @@ def test_current_race(window, processes, errors, monkeypatch):
     assert started == [["laps 7", "bots 4"]]
     assert "It has: bots 6" in errors[0]  # the server kept its own number
     assert window.race_button.isEnabled()
+
+
+def test_runners_of_the_current_race(window, processes, errors, monkeypatch):
+    started, race = [], live.Race("track10_2", "dry", "normal", 3, 24, 6, "gauntlet", 0)
+    monkeypatch.setattr(live, "read_race", lambda folder: race)
+    monkeypatch.setattr(
+        live, "change", lambda folder, commands, *_: started.append(commands) or {"runners": 25}
+    )
+    processes.append((5, [SERVER]))
+    window.poll()
+    window.race_button.click()
+    runners = window.race_dialog.numbers["runners"]
+    wait_until(runners.isEnabled)
+    assert runners.text() == "Auto"
+    runners.setValue(25)
+    window.race_dialog.accept()
+    wait_until(lambda: not window.changing)
+    assert started == [["team_split 25"]] and not errors
+    assert "runners 25%" in window.state.text()
 
 
 def test_closed_dialog_ignores_the_answer(window, processes, errors, monkeypatch):
