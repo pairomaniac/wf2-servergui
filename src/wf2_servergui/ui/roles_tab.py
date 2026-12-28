@@ -2,19 +2,17 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QCheckBox,
     QComboBox,
-    QGroupBox,
     QHBoxLayout,
     QHeaderView,
     QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
-    QSpinBox,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -31,6 +29,10 @@ from wf2_servergui.core.privileges import (
     parse_steam_id,
 )
 from wf2_servergui.core.server_config import BAN_DURATION
+
+from .duration import DAY, DurationBox
+
+MIN_ROWS = 3  # an empty table is this high
 
 
 class RolesTab(QWidget):
@@ -71,21 +73,32 @@ class RolesTab(QWidget):
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.error)
-        layout.addWidget(
-            group("Roles", self.roles, self.role_id, self.role, self.role_add, self.role_remove)
-        )
-        layout.addWidget(
-            group(
+        for title, entries, widgets in (
+            ("Roles", self.roles, (self.role_id, self.role, self.role_add, self.role_remove)),
+            (
                 "Bans",
                 self.bans,
-                self.ban_id,
-                self.ban_type,
-                self.minutes,
-                self.permanent,
-                self.ban_add,
-                self.ban_remove,
-            )
-        )
+                (
+                    self.ban_id,
+                    self.ban_type,
+                    self.minutes,
+                    self.permanent,
+                    self.ban_add,
+                    self.ban_remove,
+                ),
+            ),
+        ):
+            heading = QLabel(title)
+            heading.setObjectName("heading")
+            row = QHBoxLayout()
+            for widget in widgets:
+                row.addWidget(widget)
+            row.addStretch()
+            layout.addWidget(heading)
+            layout.addWidget(entries)
+            layout.addLayout(row)
+            layout.addSpacing(14)
+        layout.addStretch()
 
     def load(self, save_dir: Path, strict: bool) -> None:
         try:
@@ -117,6 +130,8 @@ class RolesTab(QWidget):
                 for entry in bans
             ],
         )
+        fit(self.roles)
+        fit(self.bans)
         self.set_locked(self.locked)
 
     def pick_role(self) -> None:
@@ -215,18 +230,18 @@ def id_line() -> QLineEdit:
     return line
 
 
-def ban_fields() -> tuple[QComboBox, QSpinBox, QCheckBox]:
-    """The type of a ban, its minutes, and whether it is permanent."""
+def ban_fields() -> tuple[QComboBox, DurationBox, QCheckBox]:
+    """The type of a ban, its length, and whether it is permanent."""
     kind = QComboBox()
     kind.addItems([name(kind) for kind in BAN_TYPES])
     kind.setToolTip(
         "Suspended: cannot join.\nSilenced: liveries and chat are hidden from others.\n"
         "Censored: liveries are hidden from others."
     )
-    minutes = QSpinBox()
+    minutes = DurationBox()
     minutes.setRange(*BAN_DURATION)
-    minutes.setValue(1440)
-    minutes.setSuffix(" min")
+    minutes.setValue(DAY)
+    minutes.setToolTip("For example 30 min, 12 hours or 7 days")
     permanent = QCheckBox("Permanent")
     permanent.toggled.connect(minutes.setDisabled)
     return kind, minutes, permanent
@@ -241,20 +256,18 @@ def table(headers: list[str]) -> QTableWidget:
     widget.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
     widget.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
     widget.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
-    widget.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+    header = widget.horizontalHeader()
+    header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+    header.setHighlightSections(False)
+    header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
     return widget
 
 
-def group(title: str, entries: QTableWidget, *widgets: QWidget) -> QGroupBox:
-    box = QGroupBox(title)
-    row = QHBoxLayout()
-    for widget in widgets:
-        row.addWidget(widget)
-    row.addStretch()
-    layout = QVBoxLayout(box)
-    layout.addWidget(entries)
-    layout.addLayout(row)
-    return box
+def fit(widget: QTableWidget) -> None:
+    """No higher than its rows. With many rows it scrolls."""
+    rows = max(widget.rowCount(), MIN_ROWS) * widget.verticalHeader().defaultSectionSize()
+    header = widget.horizontalHeader().sizeHint().height()
+    widget.setMaximumHeight(header + rows + 2 * widget.frameWidth())
 
 
 def show(widget: QTableWidget, rows: list[list]) -> None:

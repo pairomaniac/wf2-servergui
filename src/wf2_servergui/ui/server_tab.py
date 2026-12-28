@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPlainTextEdit,
+    QSizePolicy,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -34,6 +35,7 @@ from wf2_servergui.core.server_config import (
     split_flags,
 )
 
+from .duration import DurationBox
 from .event_editor import set_number
 
 OPTIONS = {  # flag: (label, tooltip)
@@ -147,6 +149,10 @@ class ServerTab(QWidget):
         form.addRow("Countdown", self.countdown)
         form.addRow("Voting time", self.voting)
 
+        for box in (self.port, self.countdown, self.voting):
+            box.setFixedWidth(110)
+            box.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
+
         flags = QGroupBox("Server flags")
         layout = QVBoxLayout(flags)
         self.flags: dict[str, QCheckBox] = {}
@@ -169,10 +175,10 @@ class ServerTab(QWidget):
             limit.setSpecialValueText("Off")
             grid.addWidget(limit, 1, column)
             for row, section in enumerate(DURATIONS, 2):
-                box = self.number(section, f"{kind} duration", *BAN_DURATION)
-                box.setSuffix(" min")
-                box.setSingleStep(60)
-                grid.addWidget(box, row, column)
+                key = f"{kind} duration"
+                grid.addWidget(
+                    self.number(section, key, *BAN_DURATION, DurationBox()), row, column
+                )
         reports = ("Auto-ban after reports", "This many reports from players lead to a ban")
         for row, texts in enumerate((reports, *DURATION_LABELS), 1):
             grid.addWidget(label(*texts), row, 0)
@@ -202,8 +208,10 @@ class ServerTab(QWidget):
         self.fields.append((edit, section, key, str, show))
         return edit
 
-    def number(self, section: str, key: str, low: int, high: int) -> QSpinBox:
-        box = QSpinBox()
+    def number(
+        self, section: str, key: str, low: int, high: int, box: QSpinBox | None = None
+    ) -> QSpinBox:
+        box = box or QSpinBox()
 
         def show(value: int) -> None:
             top = high

@@ -427,6 +427,7 @@ class MainWindow(QMainWindow):
         self.revert_button.setEnabled(dirty)
         self.save_button.setEnabled(dirty and not problems and not busy)
 
+        self.mode.setVisible(not self.running)  # the state says it then
         self.mode.setEnabled(not busy)
         self.start_button.setVisible(not self.running)
         self.start_button.setEnabled(not busy and not dirty)

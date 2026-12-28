@@ -14,6 +14,7 @@ from PySide6.QtWidgets import (
 from wf2_servergui.core.players import NO_ROLE, Player
 from wf2_servergui.core.privileges import ROLES
 
+from .duration import duration_text
 from .roles_tab import ban_fields, name, selected, show, table
 
 
@@ -115,7 +116,7 @@ class PlayersDialog(QDialog):
     def ask_ban(self) -> None:
         player, kind = self.player(), self.ban_type.currentText()
         minutes = None if self.permanent.isChecked() else self.minutes.value()
-        length = "permanently" if minutes is None else f"for {minutes} minutes"
+        length = "permanently" if minutes is None else f"for {duration_text(minutes)}"
         text = f"{player.name}\n{player.steam_id}\n\n{kind} {length}?"
         if role(player.role):
             text += f" The player also stops being {role(player.role)}."

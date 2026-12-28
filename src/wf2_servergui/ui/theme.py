@@ -46,6 +46,10 @@ STYLE = """
 #sidebar::item:hover:!selected {{ background: {alternate}; }}
 #sidebar::item:selected {{ background: {highlight}; color: #ffffff; }}
 #sidebar::branch {{ background: {window}; }}
+QGroupBox {{ border: none; margin-top: 16px; font-weight: bold; }}
+QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; padding: 2px 0; }}
+QGroupBox * {{ font-weight: normal; }}
+QLabel#heading {{ font-weight: bold; }}
 QTabWidget::pane {{ border: 1px solid {border}; background: {window}; top: -1px; }}
 QComboBox {{ combobox-popup: 0; }}  /* a list that scrolls, not one as high as the screen */
 QTabBar::tab {{

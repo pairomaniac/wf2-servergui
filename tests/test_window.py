@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
 
 from wf2_servergui.core import (
@@ -26,6 +27,7 @@ from wf2_servergui.core.track_map import TrackMap
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, SINGLES, Track
 from wf2_servergui.ui import events_tab, main_window, theme
 from wf2_servergui.ui.car_rules import CarsDialog
+from wf2_servergui.ui.duration import DurationBox, duration_text, parse_duration
 from wf2_servergui.ui.main_window import MainWindow
 from wf2_servergui.ui.points_dialog import PointsDialog
 
@@ -1711,7 +1713,7 @@ def test_players(window, processes, errors, monkeypatch):
     dialog.table.selectRow(0)
     dialog.minutes.setValue(30)
     dialog.ban_button.click()
-    assert "<b>Anna</b>" in asked[0][0] and "for 30 minutes" in asked[0][0]
+    assert "<b>Anna</b>" in asked[0][0] and "for 30 min?" in asked[0][0]
     assert "stops being Admin" in asked[0][0] and asked[0][1] == Qt.TextFormat.PlainText
     wait_until(lambda: dialog.ready)
     assert done == [(anna, "suspended", 30)]
@@ -2040,3 +2042,57 @@ def test_choose_proton(window, library):
     window.reload()
     assert proton.currentText() == str(folder)
     assert "Proton: the chosen version is not installed" in window.settings.problems()
+
+
+@pytest.mark.parametrize(
+    "minutes, text",
+    [(1, "1 min"), (60, "1 hour"), (90, "90 min"), (720, "12 hours"), (1440, "1 day"),
+     (1441, "1441 min"), (525600, "365 days"), (0, "0 min")],
+)
+def test_ban_length(minutes, text):
+    assert duration_text(minutes) == text and parse_duration(text) == minutes
+
+
+@pytest.mark.parametrize(
+    "text, minutes",
+    [("30", 30), ("2h", 120), (" 7 D ", 10080), ("3 days", 4320), ("", None), ("2 weeks", None),
+     ("-5", None), ("1.5 h", None)],
+)
+def test_typed_ban_length(text, minutes):
+    assert parse_duration(text) == minutes
+
+
+def test_ban_length_steps(window):
+    box = DurationBox()
+    box.setRange(1, 525600)
+    seen = []
+    box.setValue(50)
+    for step in (1, 1, 1, -1, -1, -1, -10):
+        box.stepBy(step)
+        seen.append(box.value())
+    assert seen == [60, 120, 180, 120, 60, 50, 1]
+    box.setValue(1440)
+    box.stepBy(1)
+    assert box.text() == "2 days"
+    box.stepBy(-1)
+    box.stepBy(-1)
+    assert box.text() == "23 hours"
+
+
+def test_type_a_ban_length_on_the_server_tab(window, save_dir):
+    _, section, key, *_ = next(f for f in window.server.fields if isinstance(f[0], DurationBox))
+    box = next(f[0] for f in window.server.fields if isinstance(f[0], DurationBox))
+    before = window.server.values(section)[key]
+    assert box.text() == duration_text(before) and not window.dirty
+    box.lineEdit().clear()
+    QTest.keyClicks(box.lineEdit(), "3 days")
+    assert window.server.values(section)[key] == 4320
+    window.save_button.click()
+    assert stored(save_dir)["game server config"][0][section][0][key] == 4320
+
+
+def test_mode_is_hidden_while_the_server_runs(window, processes):
+    assert not window.mode.isHidden()
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert window.mode.isHidden()
