@@ -237,6 +237,10 @@ Remember that before you send them to anyone.
   countdown, and a button to end the race.
 - **Notice of server updates** - check for a new version of the dedicated server
   and say when it is out.
+- **Reset the server** - a button that puts the files aside as backups, so that
+  the server starts with its own defaults.
+- **Show unexpected errors** - a window with the details, ready to copy into a
+  bug report.
 - **Remote servers over SSH** - set up and run a server on another computer.
 
 ## Reporting a bug
