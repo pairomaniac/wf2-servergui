@@ -3788,3 +3788,24 @@ def test_colours_of_the_updates(window, valve, errors, monkeypatch):
     window.show_installed("Not updated", None, "busy")
     assert settings.update_text.text() == "Not updated: busy"
     assert settings.update_text.property("tone") == "bad" and errors == ["busy"]
+
+
+def test_a_message_does_not_cover_what_is_newer(window, editing, console):
+    answers, _ = console
+    laps = editing.loops_page.editor.numbers["laps"]
+    laps.setValue(9)
+    assert "After Save, Apply now starts the event loop again" in window.changes.text()
+    window.save_button.click()
+    answers |= {"event": '"eventId": "track01_1"', "rules": '"laps": 9'}
+    window.apply_button.click()
+    wait_until(lambda: "Applied" in window.changes.text())
+    window.poll()
+    assert "Applied" in window.changes.text()  # until something happens
+    laps.setValue(8)
+    assert "Unsaved changes" in window.changes.text()
+    window.tell("Something else.")
+    window.save_button.click()
+    assert window.changes.text().startswith("Saved, but") and "race 1" in window.changes.text()
+    window.tell("Done.")
+    window.poll()
+    assert window.changes.text() == "Done."

@@ -105,6 +105,7 @@ class MainWindow(QMainWindow):
         self.refused: tuple[int, str, str] | None = None  # the cup that the server did not take
         self.not_applied = ""  # why the server did not take the saved files
         self.message_tone = ""
+        self.message_state: tuple | None = None  # what was unsaved and not applied at that time
         self.changing_text = ""
         self.message = ""  # what just happened, in the foot for a moment
         self.message_since = 0.0
@@ -517,6 +518,11 @@ class MainWindow(QMainWindow):
             self.not_applied = ""
         others = self.config is not None and self.config.changed  # they go another way
         self.apply_button.setText("Save and apply" if dirty and not others else "Apply now")
+        state = dirty, frozenset(self.events.unapplied)
+        if self.message_state is None:
+            self.message_state = state
+        elif self.message_state != state:  # there is something newer to say
+            self.message = ""
         text = "Unsaved changes" if dirty else "No unsaved changes"
         tip = ""
         if dirty and problems:
@@ -949,6 +955,9 @@ class MainWindow(QMainWindow):
             return f"{self.apply_button.text()} starts the event loop again from race 1."
         if self.events.unapplied:
             return f"{self.apply_button.text()} does not interrupt the race."
+        loop = self.events.loops.get(self.events.active_loop())
+        if loop and loop.changed:
+            return "After Save, Apply now starts the event loop again from race 1."
         page = self.tabs.currentWidget()
         page = page.widget() if isinstance(page, QScrollArea) else page
         return getattr(page, "HINT", "")
@@ -1040,7 +1049,11 @@ class MainWindow(QMainWindow):
         self.keys_dialog.activateWindow()
 
     def tell(self, text: str, tone: str = "") -> None:
-        """What just happened, for some seconds in the foot. `tone` as in set_tone()."""
+        """What just happened, for some seconds in the foot or until the next edit or save.
+
+        `tone` as in set_tone().
+        """
+        self.message_state = None
         self.message_tone = tone
         self.message, self.message_since = text.strip(), time.monotonic()
         self.refresh()
