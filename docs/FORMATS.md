@@ -426,8 +426,10 @@ Tested on 2026-12-27 with build 385103 and Proton-CachyOS 11.0-100, `--local-ser
   window stays hidden, and commands and reading work the same.
 - `print_config` was seen to print the config as JSON. Treat its output as holding the password.
 
-Not tested: a server that Steam started, other Proton versions. The author has run the app with the real server on
-Windows (December 2026).
+Starting, console commands, a track change and stopping were tested with Proton Experimental 11.0-20261221, Proton
+Hotfix 20261207-2, Proton-CachyOS 11.0-20261204 and Proton-Wineland 11.0-20261222 (U).
+
+Not tested: a server that Steam started. The author has run the app with the real server on Windows (December 2026).
 
 With `--server` under Proton the log has "PlayFab: Failed to register for app state change notifications
 (hr=0x80070078)" at start (U). The code is Windows' "not implemented". The server went on to log "Server is reachable
