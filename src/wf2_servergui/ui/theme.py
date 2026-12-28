@@ -117,6 +117,8 @@ QLineEdit:focus, QPlainTextEdit:focus, QAbstractSpinBox:focus, QComboBox:focus {
 QLineEdit:disabled, QPlainTextEdit:disabled, QAbstractSpinBox:disabled, QComboBox:disabled {{
     background: {window}; color: {disabled};
 }}
+QLineEdit[readOnly="true"], QPlainTextEdit#field[readOnly="true"],
+QAbstractSpinBox[readOnly="true"] {{ background: {window}; color: {muted}; }}
 QComboBox {{ combobox-popup: 0; }}  /* a list that scrolls, not one as high as the screen */
 QComboBox::drop-down {{ border: none; width: 24px; }}
 QComboBox::down-arrow {{ image: url({down}); width: 12px; height: 12px; }}

@@ -142,3 +142,12 @@ def test_kill(tmp_path):
     except subprocess.TimeoutExpired:
         process.kill()
         raise
+
+
+def test_a_line_too_long_for_the_console(tmp_path, monkeypatch):
+    sent = []
+    monkeypatch.setattr(platform, "run_helper", lambda *_: sent.append(1) or (0, ""))
+    control.send(tmp_path, "message " + "x" * 503)
+    with pytest.raises(control.ControlError, match="1 characters too long"):
+        control.send(tmp_path, "message " + "x" * 504)
+    assert len(sent) == 1

@@ -113,6 +113,7 @@ def change(
             raise control.ControlError(
                 "A cup is being played. Press End cup first, on any page under Cups."
             )
+    answer: str | None = ""
     for command in typed:
         answer = control.send(server_dir, command)
         answered(command, answer)

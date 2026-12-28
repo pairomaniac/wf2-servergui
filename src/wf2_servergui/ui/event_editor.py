@@ -18,7 +18,7 @@ from wf2_servergui.core.server_config import set_flag, split_flags
 from wf2_servergui.core.tracks import ALL_CARS, DERBIES, SINGLES, Track
 
 from .car_rules import CarsDialog, summary
-from .section import Section, labelled, link, pairs, set_beside, two_parts
+from .section import Dropdown, Section, labelled, link, pairs, set_beside, two_parts
 from .title import Title
 
 MODES = {  # as the game shows them: no readable file has these names
@@ -106,23 +106,23 @@ class EventEditor(QWidget):
         menu.addMenu(self.apply_menu)
         self.more_button.setMenu(menu)
 
-        self.venue = QComboBox()
+        self.venue = Dropdown()
         self.venue.setMaxVisibleItems(20)
         self.venue.currentIndexChanged.connect(self.write_venue)
-        self.track = QComboBox()
+        self.track = Dropdown()
         self.track.currentIndexChanged.connect(self.write_track)
-        self.mode = QComboBox()
+        self.mode = Dropdown()
         self.mode.currentIndexChanged.connect(
             lambda: self.write("mode", self.mode.currentData())
         )
-        self.car_set = QComboBox()
+        self.car_set = Dropdown()
         self.car_set.setMaxVisibleItems(20)
         self.car_set.setToolTip("Allowed cars and car classes go before this")
         self.car_set.currentIndexChanged.connect(self.write_car_set)
-        self.car = QComboBox()
+        self.car = Dropdown()
         self.car.setMaxVisibleItems(12)
         self.car.currentIndexChanged.connect(lambda: self.write("ai_set", self.car.currentData()))
-        self.damage = QComboBox()
+        self.damage = Dropdown()
         self.damage.currentIndexChanged.connect(
             lambda: self.write("damage", self.damage.currentData())
         )

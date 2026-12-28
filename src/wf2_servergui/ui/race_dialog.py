@@ -1,11 +1,13 @@
 from dataclasses import replace
 
+from PySide6.QtCore import Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
     QFormLayout,
     QLabel,
+    QMessageBox,
     QSpinBox,
     QWidget,
 )
@@ -19,6 +21,8 @@ from .wheel import WheelGuard
 
 class RaceDialog(QDialog):
     """Changes the race that the server is on. The event loop's file stays as it is."""
+
+    end_race = Signal()
 
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
@@ -49,9 +53,28 @@ class RaceDialog(QDialog):
         self.buttons = QDialogButtonBox(button.Ok | button.Cancel)
         self.buttons.accepted.connect(self.accept)
         self.buttons.rejected.connect(self.reject)
+        self.end_button = self.buttons.addButton(
+            "End race…", QDialogButtonBox.ButtonRole.ResetRole
+        )
+        self.end_button.setToolTip("End the race that is being driven, without results")
+        self.end_button.setAutoDefault(False)
+        self.end_button.clicked.connect(self.ask_end)
         form.addRow(self.buttons)
         self.set_ready(False)
         WheelGuard(self)
+
+    def ask_end(self) -> None:
+        button = QMessageBox.StandardButton
+        answer = QMessageBox.warning(
+            self,
+            "End race",
+            "End this race for everyone? Nobody gets a result.",
+            button.Yes | button.Cancel,
+            button.Cancel,
+        )
+        if answer == button.Yes:
+            self.reject()
+            self.end_race.emit()
 
     def set_ready(self, ready: bool) -> None:
         for widget in (*self.combos.values(), *self.numbers.values()):

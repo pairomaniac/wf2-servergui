@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from wf2_servergui.core import live_config
 from wf2_servergui.core.files import UNTESTED_LIMIT
 from wf2_servergui.core.server_config import (
     BAN_DURATION,
@@ -35,7 +36,6 @@ from wf2_servergui.core.server_config import (
 
 from .duration import DurationBox
 from .event_editor import set_number
-from .notice import running_note
 from .section import Section, labelled, link, panel
 
 OPTIONS = {  # flag: (label, whether a tick means that the flag is not set, tooltip)
@@ -116,17 +116,19 @@ OPTIONAL = ("public address",)  # can be added to a file from before the server 
 
 class ServerTab(QWidget):
     changed = Signal()
+    HINT = "Save changes the running server at once. Stop it to edit the grey fields."
 
     def __init__(self) -> None:
         super().__init__()
         self.config: ServerConfig | None = None
-        self.locked = False
+        self.locked = self.live = False
         # (widget, section, key, type in the file, function that shows a value)
         self.fields: list[tuple[QWidget, str, str, type, Callable]] = []
 
         identity = Section("Identity")
         self.name = self.line("net", "name")
         self.description = QPlainTextEdit()
+        self.description.setObjectName("field")
         self.description.setFixedHeight(54)
         self.description.textChanged.connect(
             lambda: self.write("net", "description", self.description.toPlainText())
@@ -210,11 +212,9 @@ class ServerTab(QWidget):
             grid.addWidget(label(*texts), row, 0)
         grid.setColumnStretch(4, 1)
 
-        self.running_note = running_note("these settings")
         self.flag_panel = panel(flags)
         self.narrow = False
         self.page = QGridLayout(self)
-        self.page.addWidget(self.running_note, 0, 0, 1, 2)
         self.main_panel = panel(identity, lobby)
         self.page.addWidget(self.main_panel, 1, 0)
         self.page.addWidget(self.flag_panel, 1, 1)
@@ -308,7 +308,10 @@ class ServerTab(QWidget):
             notes.append("These flags are separated by spaces, so the server ignores them all. "
                          "Changing any flag here corrects that.")
         if unknown:
-            notes.append(f"Unknown flags, kept as they are: {unknown}")
+            notes.append(
+                f"Unknown flags: {unknown}. The app keeps them, but the server removes them when "
+                "it writes the file."
+            )
         self.flag_note.setText("\n".join(notes))
         self.flag_note.setVisible(bool(notes))
 
@@ -326,26 +329,35 @@ class ServerTab(QWidget):
             self.show_flag_note()
         else:
             self.flag_note.hide()
-        self.set_locked(self.locked)
+        self.set_locked(self.locked, self.live)
 
     def has_flags(self) -> bool:
         return isinstance(self.values("game").get("flags"), str)
 
-    def set_locked(self, locked: bool) -> None:
-        """Locked fields can still be read and copied. A key missing from the file is disabled."""
-        self.locked = locked
+    def set_locked(self, locked: bool, live: bool = False) -> None:
+        """Locked fields can still be read and copied. A key missing from the file is disabled.
+
+        `live` leaves those open that a running server has a command for.
+        """
+        self.locked, self.live = locked, live
         for widget, section, key, kind, _ in self.fields:
             values = self.values(section)
             present = type(values.get(key)) is kind or (key in OPTIONAL and key not in values)
             missing = "Missing from the file, or not the expected type"
             widget.setToolTip(TIPS.get(key, "") if present else missing)
             widget.setEnabled(present)
-            widget.setReadOnly(locked)
+            shut = locked and not (live and key in live_config.KEYS)
+            if widget.isReadOnly() != shut:
+                widget.setReadOnly(shut)
+                for each in (widget, *widget.findChildren(QLineEdit)):  # for the colour
+                    each.style().unpolish(each)
+                    each.style().polish(each)
             if isinstance(widget, QAbstractSpinBox):
                 buttons = QAbstractSpinBox.ButtonSymbols
-                widget.setButtonSymbols(buttons.NoButtons if locked else buttons.UpDownArrows)
-        for check in self.flags.values():
-            check.setEnabled(self.has_flags() and not locked)
+                widget.setButtonSymbols(buttons.NoButtons if shut else buttons.UpDownArrows)
+        for flag, check in self.flags.items():
+            shut = locked and not (live and flag in live_config.FLAGS)
+            check.setEnabled(self.has_flags() and not shut)
 
 
 def label(text: str, tip: str) -> QLabel:

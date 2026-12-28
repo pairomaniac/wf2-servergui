@@ -64,15 +64,22 @@ wordmark and key art. No other game images are shipped.
 
 The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only for the command, files and repository.
 
-- Notices are under the top bar, one row each with its own buttons (`ui/notice.py`). Problems come first and have a red
-  edge. Three can be closed: a new version, names that could not be read, and a
+- Notices are one row each with its own buttons (`ui/notice.py`). Problems have a red edge. Three can be closed: a new version, names that could not be read, and a
   server that is not reachable. That one comes back at the server's next start, the others when the app opens.
-- A page that is locked while the server runs says so itself, in grey at its top.
+- The notice about reachability names this computer's local address (`core/network.py`). Nothing is sent to find it.
+- Nothing that the user works on moves when something comes or goes. `test_nothing_moves` checks this at two window sizes.
+  - Problems and the first steps are under the top bar. All other notices are above the bottom bar, because they can come
+    at any time. The lists get lower then. Only the field on the *Log* page moves, because it is at the bottom.
+  - The bottom bar has room for two lines. It says what a running server takes on the open page, and it has *Apply now*.
+  - *Jump to this race* is under the settings. Buttons that have to wait are grey and their tooltip says why.
+  - Columns are as wide as their longest usual text, and the scroll bar of a page always has its room.
+  - In the top bar buttons are hidden before others are shown. Else a small window grew when the server stopped.
 - Results of an action are in the status bar for some seconds.
 
 ## Loading and saving
 
-- Refuse to save while the server runs, except event loops and cups.
+- Refuse to save while the server runs, except event loops and cups. The settings then go through console commands, see
+  *Server settings while it runs*.
 - Preserve `bbmeta`, every unknown key and key order.
 - Keep Steam IDs as Python int; pass them through Qt as strings.
 - Keep unknown flags and show them in the UI: the server silently ignores tokens it does not know.
@@ -80,7 +87,7 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   and corrects them on the next change.
 - The UI shows countdown and voting times in seconds, and bans in days, hours and minutes, such as *18 h 31 min*.
 - The mouse wheel changes a number or a list only after a click on it (`ui/wheel.py`). Else it scrolls the page.
-- While the server runs the fields are read-only, so values can still be copied.
+- Fields that a running server has no command for are read-only and grey, so values can still be copied.
 - Refuse to save if the file has changed on disk since it was loaded.
 - Save: validate, back up as `<name>.<timestamp>.bak`, write a temp file in the same directory,
   `os.replace`. Backups are never deleted.
@@ -91,6 +98,32 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
 - *Export* packs the files as they are on disk, so it waits until changes are saved. The backups and the log are left
   out. It asks before it includes the password. There is no import. The zip has the layout of the save folder, in a
   folder named `Wreckfest 2`. It includes `telemetry/config.json` and the mod list, which the app does not edit.
+
+## Server settings while it runs
+
+*Save* on the *Server* tab sends commands (`core/live_config.py`). The server writes `server_config.scnf`, the app does not.
+
+- These can be changed: name, description, password, public address, countdown and the flags for the race director, idle
+  players, the time after the first finisher and the vote between cups. The rest has no command and stays grey.
+- Only what was changed is sent. The file is backed up first, because the server drops unknown flags and keys.
+- Then the app reads the file until it has the new values. If one is missing after 3 seconds, it says which. What was typed
+  stays in the fields. This also works when the server's console is visible and its answers cannot be read.
+- Refused before anything is sent: an empty name or description, line breaks, a space at the start or end, the word
+  `disabled` as password, half seconds and lines that are too long for the console (FORMATS.md).
+- The password is masked in the Log tab. It is an argument of the console helper, so other programs on this computer can
+  see it for about a second. The same goes for `password` typed in the Log tab.
+- *Current race…* has *End race…*, which sends `race_end` after a question. Tried only without a race: the server refuses
+  and the app shows its reason.
+
+## Unexpected errors
+
+An error that nothing catches is shown in a window with *Copy details* (`ui/error_window.py`), and the app goes on.
+
+- The text has the versions of the app, the system, Python, Qt and the server's build, and the traceback.
+- The server's password, Steam IDs and the path of the home folder are replaced (`core/errors.py`).
+- Each error is shown once until the app is closed. All of them still go to stderr.
+- It covers buttons, timers and background work. An error before the window opens is shown by the Windows launcher, or
+  goes to stderr on Linux.
 
 ## App updates
 
@@ -132,9 +165,9 @@ On Windows, compare the full path of each process. If only the file name is know
   type. The map and text of the selected one are at the right, always in the same place, with *Play now*. *Add to* adds the selected ones, or all if none is selected, with the
   chosen race type or else the track's usual one. The button is a menu of the event loops, the one in use first, so
   nothing depends on what was opened before.
-- Event loops and cups can be edited while the server runs. *Save* writes the files. A notice then has *Apply now*,
+- Event loops and cups can be edited while the server runs. *Save* writes the files. The bottom bar then has *Apply now*,
   which sends `cup reload`, `eventloop reload` or both, and reads the first race back. It is refused during a cup.
-  - Until then *Jump to this race* and *Start this cup* are hidden, because the server counts in its old list.
+  - Until then *Jump to this race* and *Start this cup* are grey, because the server counts in its old list.
   - *Use this* sends `eventloop load`. It waits until all changes are saved.
   - Deleting an event loop and resetting the cups wait until the server is stopped.
   - The app forgets what was not applied when it is closed. The files are saved, so the next start uses them.
@@ -194,8 +227,10 @@ On Windows, compare the full path of each process. If only the file name is know
   the save folder first, under a name that the user gives, and the cup is pointed at the copy.
 - The files are read again when the server changes them, also while it runs, unless there are unsaved changes.
   The selected entry and race stay as they were, also after a save.
-- *Import…* takes `.becl` and `.ccnl` files (`core/imports.py`). It is on the *Event loops* and *Cups* headings, in
-  the menu of the first **+** and in the small window's dropdown.
+- *Import…* takes event loops and cups (`core/imports.py`). It tells them apart by what is in them, not by the file name.
+  Its pages say that wreckevents.com and splutbot.com/loop_creator.php export `.becl` files, and splutbot.com
+  `server_cup_config.ccnl` (read on 28 December 2026). Files from there have not been tried.
+  - *Import…* is on the *Event loops* and *Cups* headings, in the menu of the first **+** and in the small window's dropdown.
   - An event loop is copied at once, as with *Copy…*. If its name is taken the app asks for another one.
   - The cups are added to the old ones or replace them, and are not saved until *Save*.
   - The event loops of the cups come along if they lie beside the cup file. One with the same name but other races gets
@@ -234,31 +269,24 @@ The README lists these for users. Only the first is built. The order is a sugges
 
 1. **New layout** for the whole app. See *New layout* below. The user has seen it and wants some polish later. What is
    left is a check on Windows.
-2. **Window for unexpected errors.** An error in a button's code only goes to stderr now, and the app carries on. Show it
-   in a window with *Copy details*, without passwords or Steam IDs. Small, and it makes bug reports better.
-3. **Server settings while it runs**, through console commands only: `name`, `password`, the flags, `countdown` and
-   `race_end`. Most of these are untested. The port and the ban settings have no command.
-4. **Remote servers over SSH.** `olawton/wreckfest-2-headless-server` runs the server with real standard input and
+2. **Remote servers over SSH.** `olawton/wreckfest-2-headless-server` runs the server with real standard input and
    output. It injects a DLL and has no licence, so read it only as a reference.
 
-Smaller things:
+Left as it is on purpose:
 
-- CI should install the wheel on Linux and run `--selfcheck`. It only starts the Windows build now.
-- A README section for players who cannot join: other game version, CGNAT, a router that does not loop back, a
-  changed local address. The causes come from wf2s. Confirm them first.
-- The notice about reachability could show this computer's local address.
 - Creating or deleting an event loop and resetting the cups do not check again for a running server when they write. It
-  matters only if the server is started elsewhere while the question is open. Left as it is on purpose.
+  matters only if the server is started elsewhere while the question is open.
 
 To look into:
 
 - Modded tracks. Whether the app lists a mod's tracks is not tested.
-- A memory leak in the server, which the README of `olawton/wreckfest-2-egg` calls known. It suggests a restart each day.
-  Measure it first. If it is there, a restart at a set time would help.
+- Set aside by the user for now: a memory leak in the server, which the README of `olawton/wreckfest-2-egg` calls known.
+  It suggests a restart each day. Measure it first. If it is there, a restart at a set time would help.
 
 Only if users ask: several servers or profiles, translations, telemetry settings, switching off a race without removing it.
 
-Not planned: defaults that races can override, a web page for remote control, an app that updates itself.
+Not planned: a README section for players who cannot join, defaults that races can override, a web page for remote
+control, an app that updates itself.
 
 ## New layout
 

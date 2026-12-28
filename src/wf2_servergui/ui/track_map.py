@@ -31,15 +31,13 @@ class TrackMapView(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.map: TrackMap | None = None
-        self.setFixedHeight(HEIGHT)  # the same for all, so that the text below stays in place
+        self.setFixedHeight(HEIGHT)  # the same for all, so that what is below stays in place
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self.hide()
 
     def show_map(self, track_map: TrackMap | None) -> None:
         self.map = track_map
         others = track_map is not None and track_map.others
         self.setToolTip("The thin lines are other routes" if others else "")
-        self.setVisible(track_map is not None)
         self.update()
 
     def paintEvent(self, _event) -> None:  # noqa: N802

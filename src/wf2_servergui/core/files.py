@@ -65,6 +65,11 @@ class JsonFile:
     def changed(self) -> bool:
         return self.data != self._loaded
 
+    @property
+    def loaded(self) -> dict:
+        """The data as it is on disk. Not for editing."""
+        return self._loaded
+
     def problems(self) -> list[str]:
         """Reasons why the data may not be saved."""
         return self.errors() + (self.outside_limits() if self.strict else [])

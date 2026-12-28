@@ -10,6 +10,7 @@ from .process import EXECUTABLE, find_server
 from .settings import Settings, parse_extra_arguments
 
 HELPER = Path(__file__).parent / "console" / "console.exe"
+LINE = 511  # characters in a typed line, in UTF-16. The server drops the rest without a word.
 one_at_a_time = threading.Lock()  # commands sent together would mix their answers
 VISIBLE = (
     "The server's console window is open, so its answers cannot be read here. "
@@ -65,6 +66,8 @@ def send(server_dir: Path, command: str) -> str | None:
     command = command.strip()
     if not command or not command.isprintable():
         raise ControlError("The command is empty or has characters that cannot be typed.")
+    if (over := length(command) - LINE) > 0:
+        raise ControlError(f"The command is {over} characters too long for the server's console.")
     try:
         with one_at_a_time:
             code, output = platform.run_helper(
@@ -77,6 +80,10 @@ def send(server_dir: Path, command: str) -> str | None:
     if code not in (0, 1):
         raise ControlError(f"The command was not sent: its console did not open (code {code}).")
     return answer(command, output) if code == 0 else None
+
+
+def length(text: str) -> int:
+    return len(text.encode("utf-16-le", "surrogatepass")) // 2
 
 
 def answer(command: str, output: str) -> str:

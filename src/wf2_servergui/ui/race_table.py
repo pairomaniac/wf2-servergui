@@ -29,6 +29,8 @@ RULES = MODE + 2
 COLORS = {mode: "derby" for mode in DERBIES} | {
     "gauntlet": "chase", "waypointrace": "waypoint", "suiciderace": "suicide",
 }
+# Room for these at least, so that the columns stay in place when a race is changed.
+WIDEST = {NUMBER: "99", RACE: max(MODES.values(), key=len), LAPS: "250", TIME: "99 min"}
 STRIP = 4
 PAD = 8
 HANDLE = 10
@@ -126,7 +128,9 @@ class RaceTable(QTableWidget):
 class RaceDelegate(QStyledItemDelegate):
     def sizeHint(self, option: QStyleOptionViewItem, index: QModelIndex) -> QSize:  # noqa: N802
         text = index.data() or ""
-        width = QFontMetrics(bold(option.font)).horizontalAdvance(text) + 2 * PAD
+        metrics = QFontMetrics(bold(option.font))
+        least = WIDEST.get(index.column(), "")
+        width = max(map(metrics.horizontalAdvance, (text, least))) + 2 * PAD
         if index.column() == NUMBER:
             width += STRIP + HANDLE + PAD
         return QSize(width, option.fontMetrics.height() + 12)

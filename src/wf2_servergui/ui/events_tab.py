@@ -39,7 +39,6 @@ from wf2_servergui.core.tracks import Track, weathers
 from .cups_page import CupsPage
 from .generator_dialog import GeneratorDialog
 from .loops_page import LoopsPage
-from .notice import running_note
 from .race_page import RacePage
 from .reorder import TIP, Reorder
 from .row_button import selected
@@ -58,6 +57,7 @@ class EventsTab(QWidget):
     """The list on the left, the opened files, and what concerns more than one page."""
 
     changed = Signal()
+    HINT = "Changes reach the running server after Save and Apply now."
     # Commands for the server's console, and the values that the race should have after them.
     change = Signal(list, dict)
     message = Signal(str)  # for the status bar
@@ -121,12 +121,7 @@ class EventsTab(QWidget):
         split.setSizes([190, 850])
         split.setStretchFactor(1, 1)
         split.setChildrenCollapsible(False)
-        self.running_note = running_note("")
-        self.running_note.setText(
-            "The server is running. Changes reach it after Save and Apply now."
-        )
         layout = QVBoxLayout(self)
-        layout.addWidget(self.running_note)
         layout.addWidget(split, 1)
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802
@@ -397,17 +392,18 @@ class EventsTab(QWidget):
 
     def import_files(self) -> None:
         """Event loops are copied at once, like with Copy. Cups are added and not saved."""
-        kinds = "Event loops and cups (*.becl *.ccnl);;All files (*)"
+        kinds = "Event loops and cups (*.becl *.ccnl *.json);;All files (*)"
         chosen, _ = QFileDialog.getOpenFileNames(self, "Import", "", kinds)
         # First the event loops: cups from the same choice then use them.
-        paths = sorted(map(Path, chosen), key=lambda path: path.suffix.lower() == ".ccnl")
+        cup_files = {path for path in map(Path, chosen) if imports.has_cups(path)}
+        paths = sorted(map(Path, chosen), key=lambda path: path in cup_files)
         renamed: dict[str, str] = {}
         done, notes = [], []
         for path in paths:
             try:
                 if self.locked:
                     raise ValueError("the server is starting. Try again when it runs.")
-                if path.suffix.lower() == ".ccnl":
+                if path in cup_files:
                     done += self.import_cups(path, renamed, notes)
                 elif name := self.import_loop(path, notes):
                     renamed[path.name.lower()] = name
@@ -558,6 +554,12 @@ class EventsTab(QWidget):
             self.unapplied.add("cups")
         if file.path.stem == self.active_loop() and file is not self.cups:
             self.unapplied.add("loop")
+
+    def waits(self, kind: str, unsaved: bool) -> str:
+        """Why the server cannot be sent to a race or cup yet: its list is not the one shown."""
+        if unsaved:
+            return "Save first"
+        return "Press Apply now first" if kind in self.unapplied else ""
 
     def files(self) -> list[ListFile]:
         return [*self.loops.values(), *([self.cups] if self.cups else [])]

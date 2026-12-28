@@ -38,6 +38,7 @@ class RacePage(QWidget):
         self.chooser = QPushButton()  # instead of the title and the list on the left
         self.chooser.setMenu(tab.entries_menu)
         self.chooser.setProperty("opensMenu", True)
+        self.chooser.setFixedWidth(CHOOSER_WIDTH + 50)
         self.chooser.hide()
         self.badge = QLabel()
         self.badge.setObjectName("good")
@@ -64,8 +65,11 @@ class RacePage(QWidget):
         self.badge.hide()
         self.hide()
 
-    def add_side(self, page: QWidget, back: str) -> None:
-        """The settings of what is selected, at the right. In a small window they fill the page."""
+    def add_side(self, page: QWidget, back: str, below: QPushButton | None = None) -> None:
+        """The settings of what is selected, at the right. In a small window they fill the page.
+
+        `below` is a button under them, where it moves nothing when it comes and goes.
+        """
         self.back_button = link(f"‹ {back}")
         self.back_button.clicked.connect(lambda: self.open_side(False))
         self.previous_button, self.next_button = link("‹"), link("›")
@@ -92,6 +96,8 @@ class RacePage(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.addWidget(self.navigation)
         layout.addWidget(SidePanel(page), 1)
+        if below:
+            layout.addWidget(below)
         self.columns.addWidget(self.side)
 
     def set_compact(self, compact: bool) -> None:

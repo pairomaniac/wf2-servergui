@@ -48,7 +48,7 @@ from .event_editor import (
 )
 from .race_table import COLORS, rules_text
 from .row_button import RowButton, selected
-from .section import Section, SidePanel, labelled, pairs
+from .section import Dropdown, Section, SidePanel, labelled, pairs
 from .title import Title
 from .wheel import WheelGuard
 
@@ -75,7 +75,7 @@ class GeneratorDialog(QDialog):
                  for loop in cup_loops(tab.save_dir, tab.server_dir)]
         self.laps = usual_laps([loop_path(tab.save_dir, DEFAULT_LOOP), *paths])
 
-        self.into = QComboBox()
+        self.into = Dropdown()
         fill(self.into, {"": "A new event loop"} | {n: n for n in tab.loop_items}, plan.target)
         self.into.setCurrentIndex(max(self.into.findData(plan.target), 0))
         self.into.currentIndexChanged.connect(self.write_target)

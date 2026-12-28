@@ -30,7 +30,8 @@ and the open questions. Ask about an open question, do not guess.
 - Never commit real server configs, passwords or Steam IDs. Fixtures use dummy values.
 - Never write to the live save directory from tests. Use `tmp_path`.
 - While the server runs, save only event loops and cups: it leaves those files alone (docs/FORMATS.md). Refuse to save
-  the others, because it writes them after some console commands. Change them only through console commands.
+  the others, because it writes them after some console commands. Change them only through console commands
+  (`core/live_config.py`).
 - Preserve unknown keys, `bbmeta` and key order. Steam IDs exceed 2^53: Python int, strings through Qt.
 - Files hold plaintext passwords: mask in the UI, never log.
 - Never write into the server's or game's `data/`. Never extract from the encrypted `.rpck`

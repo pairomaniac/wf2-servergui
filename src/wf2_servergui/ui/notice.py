@@ -56,11 +56,3 @@ class NoticeBar(QWidget):
 
     def text(self) -> str:
         return "\n".join(row.label.text() for row in self.rows if not row.isHidden())
-
-
-def running_note(what: str) -> QLabel:
-    """For the top of a page that is locked while the server runs."""
-    note = QLabel(f"The server is running. Stop it to edit {what}.")
-    note.setObjectName("muted")
-    note.hide()
-    return note

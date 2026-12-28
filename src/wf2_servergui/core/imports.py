@@ -1,6 +1,7 @@
 """Take over event loops and cups from files that are somewhere else."""
 
 import copy
+import json
 import re
 from pathlib import Path
 
@@ -39,6 +40,15 @@ def import_loop(save_dir: Path, source: Path, name: str) -> list[str]:
     tracks = [event.track for event in read_events(source)]
     create_loop(save_dir, name, source)
     return tracks
+
+
+def has_cups(path: Path) -> bool:
+    """Whether it is a cup file. By its contents: a download can have any name."""
+    try:
+        data = json.loads(path.read_bytes().decode("utf-8-sig"))
+        return isinstance(data, dict) and "cups" in data
+    except (OSError, ValueError):
+        return path.suffix.lower() == ".ccnl"
 
 
 def read_cups(source: Path) -> CupFile:

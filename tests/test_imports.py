@@ -122,3 +122,14 @@ def test_put_cups(folders, replace, names):
     data = json.loads((save / "server_cup_config.ccnl").read_text())
     assert [cup["cup name"] for cup in data["cups"]] == names and data["more"] == 2
     assert not any("bbmeta" in cup for cup in data["cups"])
+
+
+def test_a_cup_file_is_known_by_its_contents(tmp_path):
+    for name, text, found in (
+        ("server_cup_config (1).ccnl", cups("a.becl"), True), ("cups.json", '{"cups": []}', True),
+        ("cups.becl", cups("a.becl"), True), ("loop.json", loop("track01_1"), False),
+        ("broken.ccnl", "no", True), ("list.json", "[]", False),
+        ("bom.txt", "\ufeff" + cups("a"), True),
+    ):
+        (tmp_path / name).write_text(text, "utf-8")
+        assert imports.has_cups(tmp_path / name) == found

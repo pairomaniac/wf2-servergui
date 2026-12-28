@@ -315,9 +315,25 @@ No RCON or network control. Commands are typed into the server's console.
 | `cup reload` | Reload cups; refused while a cup runs |
 | `cup` / `cup start N` | Cup status / start cup N, 1-based (T) |
 | `event`, `rules`, `print_config`, `players`, `status`, `version` | Print state |
-| `name` | Changes the name and writes it to `server_config.scnf` (U) |
+| `name TEXT`, `description TEXT` | Print or set. `disabled` is taken as a text, so they cannot be emptied (U) |
 | `password TEXT` | Answers `Password set to 'TEXT'`; without a text, `Password is set.` (U). Not tried with a player joining |
-| `description` | Probably changes live, untested (R) |
+| `race_end` | Without a race: "can't be executed: Race not started!" (U). Not tried during a race |
+
+Settings changed from the console, on local servers without players (U, build 385103, 2026-12-28):
+
+- `name`, `description`, `password`, `public_address`, `countdown`, `race_director`, `idle_kick`, `race_end_timer` and
+  `cup_auto_rotate` write the new value to `server_config.scnf` at once. It is still there after `shutdown`, and the next
+  start uses it. No level is loaded again.
+- The four flags take `1` and `0`. `race_director 1` and `cup_auto_rotate 1` add their flag. `idle_kick 0` and
+  `race_end_timer 0` add their `disabled` flag. They answer nothing.
+- `countdown` takes 30 to 500 whole seconds. `45.5` counts as 45. Outside that it answers "Countdown must be in range
+  [30 - 500]".
+- `password disabled` and `public_address disabled` empty the value.
+- Quotes, backslashes, double spaces, ä and emoji arrive unchanged.
+- **A typed line is cut after 511 characters** in UTF-16, with the command, without a message. That leaves 499 for a
+  description.
+- `name` took 506 characters. The limits of the file are not checked here.
+- When the server writes the file, it drops flags and keys that it does not know.
 
 Name, password, port and ban settings in the file are read only at startup. Command names are case-sensitive:
 `Password` is an unknown command (U).
@@ -401,6 +417,9 @@ Files changed while the server runs, on local servers without players (U, 2026-1
   file it logs "Event loop 'save/NAME.becl' doesn't exist!" and does not make a new one.
 - `cup reload` answers "Cup config reloaded." and does not interrupt the race. During a cup it answers "Failed to load cup
   config."
+- An edited event loop that is not in use changes nothing: no level is loaded and nothing is logged. The server reads
+  the file at the next `eventloop load`, also if it had loaded that event loop before.
+- The event loops of the cups are read at the start and by `cup reload`. Without it a cup starts with the old races.
 - After `cup reload` a cup also starts with the edited races of its event loop.
 - Edited event loops and cups were byte for byte the same after `shutdown`, also without a reload. An edited event loop
   was the same after the server was killed. The next start used them.

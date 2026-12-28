@@ -72,12 +72,13 @@ class TracksPage(RacePage):
         details = QWidget()
         layout = QVBoxLayout(details)
         layout.setContentsMargins(12, 8, 12, 10)
-        for widget in (self.heading, self.layout_name, self.map, self.about):
+        for widget in (self.heading, self.layout_name, self.map):
             layout.addWidget(widget)
         row = QHBoxLayout()
         row.addWidget(self.weather, 1)
         row.addWidget(self.play_button)
         layout.addLayout(row)
+        layout.addWidget(self.about)  # last: its height differs
         layout.addStretch()
         self.add_side(details, "All tracks")
 
@@ -131,8 +132,7 @@ class TracksPage(RacePage):
         self.shown_track = track = selected[0] if len(selected) == 1 else None
         many = f"{len(selected)} tracks selected"
         self.heading.setText(track.venue if track else many if selected else "No track selected")
-        self.layout_name.setText(track.layout if track else "")
-        self.layout_name.setVisible(track is not None)
+        self.layout_name.setText(track.layout if track else " ")
         self.about.setText(HINT)
         folder = self.tab.server_dir
         self.map.show_map(read_map(folder, track) if track and folder else None)
@@ -178,19 +178,23 @@ class TracksPage(RacePage):
 
     def update_buttons(self) -> None:
         tab, one = self.tab, self.shown_track is not None
-        self.play_button.setVisible(one and tab.can_send)
-        self.play_button.setEnabled(not tab.changing)
-        self.play_button.setText("Changing…" if tab.changing else "Play now")
+        self.play_button.setVisible(tab.can_send)
+        self.play_button.setEnabled(one and not tab.changing)
         self.play_button.setToolTip(
             "Changes the track. Laps and other rules stay as they are, and so does the race type "
             "if the track allows it."
         )
         self.show_side(one or not self.compact)
-        self.map_button.setVisible(one and self.compact)
-        self.weather.setVisible(one and tab.can_send)
+        self.map_button.setVisible(self.compact)
+        self.map_button.setEnabled(one)
+        self.weather.setVisible(tab.can_send)
+        self.weather.setEnabled(one)
         self.count.setVisible(not self.compact)
         self.add_button.setVisible(bool(self.shown_tracks))
         chosen = len(self.selected_tracks())
         what = {0: "all ", 1: ""}.get(chosen, f"{chosen} ")
+        self.add_button.setMinimumWidth(0)
+        self.add_button.setText("Add all to")
+        self.add_button.setMinimumWidth(self.add_button.sizeHint().width())
         self.add_button.setText(f"Add {what}to")
         self.add_button.setEnabled(not tab.locked and bool(tab.loop_items))

@@ -19,7 +19,7 @@ from .car_rules import CarsDialog
 from .event_editor import fill, set_number
 from .points_bars import PointsBars
 from .points_dialog import PointsDialog
-from .section import Section, labelled, link, pairs, set_beside, two_parts
+from .section import Dropdown, Section, labelled, link, pairs, set_beside, two_parts
 from .title import Title
 
 NUMBERS = {
@@ -44,7 +44,7 @@ class CupEditor(QWidget):
         self.lines = {name: QLineEdit() for name in ("name", "description")}
         for name, line in self.lines.items():
             line.textEdited.connect(lambda text, name=name: self.write(name, text))
-        self.loop = QComboBox()
+        self.loop = Dropdown()
         self.order = QComboBox()
         self.order.setToolTip(
             "Points: the cup's leaders start in front.\nLast race: in the order they finished it.\n"

@@ -4,21 +4,57 @@ from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QPainter, QPaintEvent, QPalette, QResizeEvent
 from PySide6.QtWidgets import (
     QBoxLayout,
+    QComboBox,
     QFrame,
     QGridLayout,
     QGroupBox,
     QLabel,
     QPushButton,
     QScrollArea,
+    QScrollBar,
     QSizePolicy,
     QStyle,
+    QStyleOptionComboBox,
     QStyleOptionGroupBox,
+    QStylePainter,
+    QToolTip,
     QVBoxLayout,
     QWidget,
 )
 
 GAP = 8  # between the heading and its line
-SIDE_WIDTH = 310
+SIDE_WIDTH = 322
+
+
+class Dropdown(QComboBox):
+    """A name that does not fit ends in an ellipsis, and the tooltip has all of it."""
+
+    def shown_text(self) -> str:
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        part = QStyle.SubControl.SC_ComboBoxEditField
+        kind = QStyle.ComplexControl.CC_ComboBox
+        room = self.style().subControlRect(kind, option, part, self).width()
+        return self.fontMetrics().elidedText(
+            self.currentText(), Qt.TextElideMode.ElideRight, room
+        )
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
+        if self.currentIndex() < 0 or self.shown_text() == self.currentText():
+            super().paintEvent(event)
+            return
+        option = QStyleOptionComboBox()
+        self.initStyleOption(option)
+        option.currentText = self.shown_text()
+        painter = QStylePainter(self)
+        painter.drawComplexControl(QStyle.ComplexControl.CC_ComboBox, option)
+        painter.drawControl(QStyle.ControlElement.CE_ComboBoxLabel, option)
+
+    def event(self, event: QEvent) -> bool:
+        if event.type() == QEvent.Type.ToolTip and self.shown_text() != self.currentText():
+            QToolTip.showText(event.globalPos(), self.currentText(), self)
+            return True
+        return super().event(event)
 
 
 class Section(QGroupBox):
@@ -72,18 +108,35 @@ def panel(*sections: Section) -> QFrame:
     return frame
 
 
-class SidePanel(QScrollArea):
-    """The settings of what is selected. As wide as its fields need, and it scrolls if too high."""
+class QuietBar(QScrollBar):
+    """Keeps its place, but shows nothing when there is nothing to scroll."""
+
+    def paintEvent(self, event: QPaintEvent) -> None:  # noqa: N802
+        if self.maximum() > self.minimum():
+            super().paintEvent(event)
+
+
+class Scroll(QScrollArea):
+    """Its page keeps its width, whether it has to scroll or not."""
 
     def __init__(self, page: QWidget) -> None:
         super().__init__()
-        self.setObjectName("panel")
         self.setWidgetResizable(True)
+        self.setWidget(page)
+        self.setVerticalScrollBar(QuietBar())
+        self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+
+
+class SidePanel(Scroll):
+    """The settings of what is selected. As wide as its fields need, and it scrolls if too high."""
+
+    def __init__(self, page: QWidget) -> None:
+        super().__init__(page)
+        self.setObjectName("panel")
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
         page.setObjectName("side")
         page.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
-        self.setWidget(page)
 
     def sizeHint(self) -> QSize:  # noqa: N802
         bar = self.style().pixelMetric(QStyle.PixelMetric.PM_ScrollBarExtent)

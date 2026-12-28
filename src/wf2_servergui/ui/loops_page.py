@@ -11,8 +11,6 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
-    QVBoxLayout,
-    QWidget,
 )
 
 from wf2_servergui.core import live
@@ -102,17 +100,7 @@ class LoopsPage(RacePage):
         self.editor.changed.connect(tab.edited)
         self.editor.duplicate_button.clicked.connect(self.duplicate)
         self.editor.remove_button.clicked.connect(self.remove)
-        inside = QWidget()
-        layout = QVBoxLayout(inside)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(0)
-        self.jump_row = QWidget()
-        row = QHBoxLayout(self.jump_row)
-        row.setContentsMargins(12, 10, 12, 0)
-        row.addWidget(self.jump_button)
-        layout.addWidget(self.jump_row)
-        layout.addWidget(self.editor, 1)
-        self.add_side(inside, "All races")
+        self.add_side(self.editor, "All races", self.jump_button)
         self.table.cellClicked.connect(lambda *_: self.open_side())
         self.table.cellActivated.connect(lambda *_: self.open_side())
 
@@ -262,16 +250,11 @@ class LoopsPage(RacePage):
         self.reorder.set_enabled(can_edit)
 
         # The server counts races in the loop it runs: an unsaved choice would point elsewhere.
-        running = (
-            tab.can_send
-            and active
-            and not tab.config.changed
-            and not (loop and loop.changed)
-            and "loop" not in tab.unapplied
-        )
-        self.jump_row.setVisible(running)
-        self.jump_button.setText("Changing…" if tab.changing else "Jump to this race")
-        self.jump_button.setEnabled(running and not tab.changing and row >= 0)
+        unsaved = (tab.config and tab.config.changed) or (loop and loop.changed)
+        waits = tab.waits("loop", bool(unsaved))
+        self.jump_button.setVisible(tab.can_send and active)
+        self.jump_button.setEnabled(not waits and not tab.changing and row >= 0)
+        self.jump_button.setToolTip(waits)
 
         bad = len(self.bad_ai_sets())
         self.ai_note.setText(

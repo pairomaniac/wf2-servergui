@@ -156,7 +156,7 @@ saved until you press **Save**.
 
 **Import** takes event loops and cups from files, such as ones from a friend or
 another tool. Select **Event loops** or **Cups** on the left to see the button.
-It opens `.becl` and `.ccnl` files. The event loops of the cups come along if
+It opens `.becl` files with event loops and `.ccnl` files with cups. The event loops of the cups come along if
 they are in the same folder.
 
 **Copy** in the **⋯** menu
@@ -214,8 +214,11 @@ can use:
 
 - **Play now** - switch to any track and pick its weather. The race type
   changes if the track does not allow the current one.
-- **Current race** - change the weather, damage, laps, cars, bots and the
-  share of runners in Chase.
+- **Server** tab - change the name, description, password, public address,
+  countdown and four of the rules. **Save** applies them at once. The grey
+  fields need a stop.
+- **Current race** - end the race, or change the weather, damage, laps, cars,
+  bots and the share of runners in Chase.
 - **Players** - see who is on the server. Kick them, ban them or give them a
   role.
 - **Jump to this race** - go to a race in the event loop.
@@ -238,11 +241,12 @@ it. The app finds it again when you open it.
 
 ## Your files
 
-You can edit the settings on the **Server** tab only while the server is
-stopped. It can write over that file while it runs.
+While the server runs, it writes the settings file itself. The app then sends
+your changes to the server and does not touch the file.
 
 Every save first makes a `.bak` copy beside the file. Settings that the app
-does not know are left alone.
+does not know are left alone, but the server removes the ones that it does not
+know when it writes the file.
 
 When the log is over 10 MB, **Start server** renames it with the date and the
 server begins a new one. The five newest old logs are kept.
@@ -274,10 +278,6 @@ Remember that before you send them to anyone.
 
 ## Planned
 
-- **Change server settings while it runs** - name, password, flags and
-  countdown, and a button to end the race.
-- **Show unexpected errors** - a window with the details, ready to copy into a
-  bug report.
 - **Remote servers over SSH** - set up and run a server on another computer.
 
 ## Reporting a bug
@@ -288,6 +288,7 @@ Open an [issue](https://github.com/pairomaniac/wf2-servergui/issues) with:
 - the server build from **Settings**
 - Windows or Linux, and the Proton version on Linux
 - what you were doing just before
+- the text from **Copy details**, if the app showed an error window
 
 Add the server's log if the server is what went wrong. Check it for names and
 addresses first.

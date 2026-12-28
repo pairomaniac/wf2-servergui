@@ -23,7 +23,6 @@ from wf2_servergui.core.steam import TESTED_BUILD, is_steams, protons, server_bu
 from wf2_servergui.core.steamcmd import is_newer
 from wf2_servergui.core.update import NAME, PROJECT, VERSION
 
-from .notice import running_note
 from .section import Section, panel
 
 FOLDERS = [
@@ -34,6 +33,7 @@ FOLDERS = [
 
 class SettingsTab(QWidget):
     changed = Signal()
+    HINT = "Stop the server to edit these settings."
     update_server = Signal()
     check_server = Signal()
     reset_server = Signal()
@@ -124,9 +124,7 @@ class SettingsTab(QWidget):
         self.about.setOpenExternalLinks(True)
         row.addWidget(self.about)
 
-        self.running_note = running_note("these settings")
         layout = QVBoxLayout(self)
-        layout.addWidget(self.running_note)
         layout.addWidget(panel(folders, launch, copy, again, about), 1)
 
     def load(self, settings: Settings) -> None:
@@ -171,7 +169,7 @@ class SettingsTab(QWidget):
             text = f"{build or 'Not known'} (the app was last tested with {TESTED_BUILD})"
         if self.newest and build:
             newer = is_newer(self.newest, build)
-            text += f"\nNewest on Steam: {self.newest}" if newer else "\nThis is the newest build"
+            text += f" · Newest on Steam: {self.newest}" if newer else " · The newest build"
         if server and is_steams(server):
             text += "\nUpdated by Steam"
         elif server and self.update_button.isHidden():

@@ -43,6 +43,15 @@ jobs:
       - run: python -m pip install -e ".[dev]"
       - run: python -m ruff check .
       - run: python -m pytest
+      # The wheel, in an environment of its own: a file missing from it does not show above.
+      - name: The wheel starts
+        if: runner.os == 'Linux'
+        run: |
+          python -m pip wheel -q --no-deps -w "$RUNNER_TEMP/dist" .
+          python -m venv "$RUNNER_TEMP/clean"
+          "$RUNNER_TEMP/clean/bin/pip" install -q "$RUNNER_TEMP"/dist/*.whl
+          cd "$RUNNER_TEMP"
+          QT_QPA_PLATFORM=offscreen timeout 60 clean/bin/wf2-servergui --selfcheck
 
   # The same kind of build as sr2-patcher and v-on-patcher: Python as python.org ships it in
   # _internal, and a small launcher beside it. No PyInstaller: scanners flag its bootloader.

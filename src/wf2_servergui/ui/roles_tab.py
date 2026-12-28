@@ -119,7 +119,9 @@ class RolesTab(QWidget):
         """As when the lists are above each other, which a narrow window does."""
         frames = [self.lists.itemAt(index).widget() for index in range(self.lists.count())]
         width = max(frame.minimumSizeHint().width() for frame in frames)
-        return QSize(width + 24, 320)
+        heights = [frame.minimumSizeHint().height() for frame in frames]
+        beside = self.lists.direction() == QBoxLayout.Direction.LeftToRight
+        return QSize(width + 24, (max if beside else sum)(heights) + 40)
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         super().resizeEvent(event)
@@ -286,6 +288,7 @@ def ban_fields() -> tuple[QComboBox, DurationBox, QCheckBox]:
 
 def table(headers: list[str]) -> QTableWidget:
     widget = QTableWidget(0, len(headers))
+    widget.setMinimumHeight(150)  # some rows. In a small window the page scrolls.
     widget.setHorizontalHeaderLabels(headers)
     widget.verticalHeader().hide()
     widget.setShowGrid(False)
