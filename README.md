@@ -40,6 +40,15 @@ has a button for it if the server is missing. Start the server once from Steam
 so that it writes its files. On Linux this also creates its Proton
 prefix.
 
+On Windows you can also do it **without Steam**. No account is needed:
+
+1. Press **Install without Steam** in the app and choose a folder.
+2. Wait for the download. It is about 2.5 GB.
+3. Press **Start server** once so that the server writes its files.
+
+To update that server later, stop it and press **Update server** under
+**Settings**.
+
 **Windows** - download `wf2-servergui-*-win.zip` from the
 [latest release](https://github.com/pairomaniac/wf2-servergui/releases/latest).
 Unzip it anywhere and run `wf2-servergui.exe`. Keep the `_internal` folder
@@ -78,6 +87,9 @@ address as **Public address** instead.
 
 An **Online** server tests this itself when it starts. The top bar then says
 **Reachable from the internet**, or a notice tells you what to forward.
+
+Windows asks about the firewall when the server first starts. Allow both
+private and public networks if you are not sure which one yours is.
 
 <p align="center">
   <img src="assets/readme/server.png" alt="The Server tab with name, password, port, lobby timers, flags and ban policy" width="80%" />

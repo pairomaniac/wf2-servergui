@@ -155,5 +155,10 @@ def run_helper(
     return result.returncode, result.stdout.decode("utf-8", "replace")
 
 
+def run_in_window(command: list[str]) -> int:
+    """Run a console program where the user can see it. Returns its exit code."""
+    return subprocess.run(command, creationflags=subprocess.CREATE_NEW_CONSOLE).returncode
+
+
 def kill(pid: int) -> None:
     os.kill(pid, signal.SIGTERM)  # on Windows this ends the process at once

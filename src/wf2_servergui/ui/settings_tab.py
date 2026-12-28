@@ -15,10 +15,11 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from wf2_servergui.core import steamcmd
 from wf2_servergui.core.control import command_line
 from wf2_servergui.core.process import EXECUTABLE
 from wf2_servergui.core.settings import Settings
-from wf2_servergui.core.steam import TESTED_BUILD, server_build
+from wf2_servergui.core.steam import TESTED_BUILD, is_steams, server_build
 
 FOLDERS = [
     ("server_dir", "Server", Settings.find_server),
@@ -30,6 +31,7 @@ if sys.platform != "win32":
 
 class SettingsTab(QWidget):
     changed = Signal()
+    update_server = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -53,7 +55,14 @@ class SettingsTab(QWidget):
         self.build = QLabel()
         self.build.setWordWrap(True)
         self.build.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        form.addRow("Server build", self.build)
+        self.update_button = QPushButton("Update server")
+        self.update_button.setToolTip("Download the newest version with SteamCMD")
+        self.update_button.clicked.connect(self.update_server)
+        self.buttons.append(self.update_button)
+        row = QHBoxLayout()
+        row.addWidget(self.build, 1)
+        row.addWidget(self.update_button)
+        form.addRow("Server build", row)
 
         launch = QGroupBox("Launch")
         form = QFormLayout(launch)
@@ -90,12 +99,18 @@ class SettingsTab(QWidget):
             found = find(replace(settings, **{key: ""}))
             self.edits[key].setPlaceholderText(f"Automatic: {found or 'not found'}")
         server = settings.find_server()
+        by_steamcmd = server is not None and steamcmd.program(server).is_file()
+        self.update_button.setVisible(steamcmd.AVAILABLE and by_steamcmd)
         build = server_build(server) if server else ""
         if build == TESTED_BUILD:
-            self.build.setText(f"{build} (tested with this version of the GUI)")
+            text = f"{build} (tested with this version of the GUI)"
         else:
-            build = build or "Not known"
-            self.build.setText(f"{build} (the GUI was last tested with {TESTED_BUILD})")
+            text = f"{build or 'Not known'} (the GUI was last tested with {TESTED_BUILD})"
+        if server and is_steams(server):
+            text += "\nUpdated by Steam"
+        elif server and self.update_button.isHidden():
+            text += "\nUpdate it with your own SteamCMD"
+        self.build.setText(text)
         self.show_command()
 
     def edited(self) -> Settings:

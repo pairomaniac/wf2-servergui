@@ -138,5 +138,10 @@ def run_helper(
     return result.returncode, result.stdout.decode("utf-8", "replace")
 
 
+def run_in_window(command: list[str]) -> int:
+    """Only Windows opens a window."""
+    return subprocess.run(command).returncode
+
+
 def kill(pid: int) -> None:
     os.kill(pid, signal.SIGKILL)

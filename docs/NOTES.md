@@ -30,6 +30,19 @@ If the server is not found, *Install in Steam* opens `steam://install/3519390`. 
 the server up to date. The window looks every second for the server, and then for the save folder that its first
 start makes. The link has not been tried on a computer without the server.
 
+*Install without Steam* is for Windows only: on Linux the server needs Steam's Proton. `core/steamcmd.py`
+downloads Valve's SteamCMD to `steamcmd/` beside the server's folder and runs it in a window of its own, which
+shows the progress. *Update server* runs the same command again.
+
+- The login is anonymous. Tried on Windows without an account: the server installs, and starts both with
+  `--local-server` and `--server`.
+- A first run can fail with `Missing configuration`. `+app_info_update 1` and another try get past it. The app tries three times.
+- SteamCMD keeps `appmanifest_3519390.acf` in the server's own `steamapps/`, not two folders up.
+- The folder is saved in Settings, because Steam does not know this server.
+- *Update server* shows when `steamcmd/steamcmd.exe` is beside the server's folder. Otherwise the Settings tab
+  says who updates the server: Steam, or the user's own SteamCMD.
+- Steam's own `steamapps` folders are refused, so that two programs do not manage one copy.
+
 ## Colours
 
 `ui/theme.py` holds them, in a light and a dark set that follow the system. They are picked from the game's

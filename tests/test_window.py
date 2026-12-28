@@ -8,7 +8,7 @@ import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
 
-from wf2_servergui.core import control, live, logfile, platform, players, steam
+from wf2_servergui.core import control, live, logfile, platform, players, steam, steamcmd
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import TrackMap
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, SINGLES, Track
@@ -1734,3 +1734,54 @@ def test_reachable(window, save_dir, processes):
     window.config.net["public address"] = "name.example.com:12345"
     window.refresh()
     assert "public address" in window.notice.text()
+
+
+def test_install_without_steam(library, processes, monkeypatch, tmp_path):
+    (library / "steamapps/appmanifest_3519390.acf").unlink()
+    monkeypatch.setattr(steamcmd, "AVAILABLE", True)
+    monkeypatch.setattr(
+        "wf2_servergui.ui.main_window.QFileDialog.getExistingDirectory",
+        lambda *_: str(tmp_path / "games"),
+    )
+    results = [control.ControlError("no network"), None, control.ControlError("busy")]
+
+    def install(server):
+        if error := results.pop(0):
+            raise error
+        server.mkdir(parents=True)
+        (server / "Wreckfest2.exe").touch()
+        steamcmd.program(server).parent.mkdir()
+        steamcmd.program(server).touch()
+        return server
+
+    monkeypatch.setattr(steamcmd, "install", install)
+    app = QApplication.instance() or QApplication([])
+    window = MainWindow()
+    window.timer.stop()
+    errors = []
+    monkeypatch.setattr(window, "show_error", lambda title, text: errors.append(f"{title}: {text}"))
+    window.show()
+    app.processEvents()
+    assert window.settings.update_button.isHidden()
+    assert "one of the buttons" in window.notice.text()
+    window.no_steam_button.click()
+    assert "downloading" in window.notice.text() and window.no_steam_button.isHidden()
+    assert not window.start_button.isEnabled()
+    wait_until(lambda: errors)
+    assert errors == ["Not installed: no network"] and not window.no_steam_button.isHidden()
+    window.no_steam_button.click()
+    wait_until(lambda: not window.installing)
+    assert window.server_dir == tmp_path / "games" / steamcmd.FOLDER
+    assert load_settings().server_dir == str(window.server_dir)
+    assert window.no_steam_button.isHidden() and window.start_button.isEnabled()
+    assert not window.settings.update_button.isHidden()
+    assert "Press Start server" in window.notice.text()
+    assert "SteamCMD" not in window.settings.build.text()
+    window.settings.update_button.click()
+    wait_until(lambda: len(errors) == 2)
+    assert errors[1] == "Not updated: busy"
+    steamcmd.program(window.server_dir).unlink()
+    window.settings.show_found()
+    assert "your own SteamCMD" in window.settings.build.text()
+    window.hide()
+    window.deleteLater()

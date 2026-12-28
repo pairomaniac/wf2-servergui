@@ -43,12 +43,21 @@ def find_install(app_id: str) -> Path | None:
 
 def server_build(server_dir: Path) -> str:
     """Steam's id for the installed version. Empty if it is not known."""
-    manifest = server_dir.parent.parent / f"appmanifest_{SERVER_APP}.acf"
-    try:
-        match = re.search(r'"buildid"\s+"(\d+)"', manifest.read_text("utf-8", "replace"))
-    except OSError:
-        return ""
-    return match.group(1) if match else ""
+    # Steam keeps the file two folders up, SteamCMD inside the server's folder.
+    for folder in (server_dir / "steamapps", server_dir.parent.parent):
+        try:
+            text = (folder / f"appmanifest_{SERVER_APP}.acf").read_text("utf-8", "replace")
+        except OSError:
+            continue
+        if match := re.search(r'"buildid"\s+"(\d+)"', text):
+            return match.group(1)
+    return ""
+
+
+def is_steams(server_dir: Path) -> bool:
+    """Whether this is the copy that Steam installed and updates."""
+    installed = find_install(SERVER_APP)
+    return installed is not None and installed.resolve() == server_dir.resolve()
 
 
 def is_tested(build: str) -> bool:

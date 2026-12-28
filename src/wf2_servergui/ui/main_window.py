@@ -12,6 +12,7 @@ from PySide6.QtCore import Qt, QTimer, QUrl, Signal
 from PySide6.QtGui import QCloseEvent, QDesktopServices, QPixmap
 from PySide6.QtWidgets import (
     QComboBox,
+    QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
@@ -24,7 +25,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from wf2_servergui.core import control, live, players
+from wf2_servergui.core import control, live, players, steamcmd
 from wf2_servergui.core.events import shipped_ai_sets
 from wf2_servergui.core.files import JsonFile, SaveRefused
 from wf2_servergui.core.logfile import put_aside, summary
@@ -130,6 +131,10 @@ class MainWindow(QMainWindow):
         self.names_button.clicked.connect(self.update_names)
         self.install_button = QPushButton("Install in Steam")
         self.install_button.clicked.connect(self.install_server)
+        self.no_steam_button = QPushButton("Install without Steam…")
+        self.no_steam_button.setToolTip("Download the server from Valve. No account is needed.")
+        self.no_steam_button.clicked.connect(self.install_without_steam)
+        self.installing = False
         self.notice_bar = QFrame()
         self.notice_bar.setObjectName("notice")
         row = QHBoxLayout(self.notice_bar)
@@ -137,6 +142,7 @@ class MainWindow(QMainWindow):
         row.addWidget(self.notice, 1)
         row.addWidget(self.names_button)
         row.addWidget(self.install_button)
+        row.addWidget(self.no_steam_button)
 
         self.server = ServerTab()
         self.events = EventsTab()
@@ -147,6 +153,7 @@ class MainWindow(QMainWindow):
         self.log = LogTab()
         self.log.command.connect(self.send_command)
         self.settings = SettingsTab()
+        self.settings.update_server.connect(lambda: self.run_steamcmd(self.server_dir))
         self.server_page = QScrollArea()
         self.server_page.setWidgetResizable(True)
         self.server_page.setFrameShape(QScrollArea.Shape.NoFrame)
@@ -227,9 +234,10 @@ class MainWindow(QMainWindow):
         self.config_error = ""
         self.disk_state = self.read_disk_state()
         if self.save_dir is None:
+            start = "Press Start server" if steamcmd.AVAILABLE else "Start the server from Steam"
             self.config_error = (
-                "The save folder was not found. Start the server once from Steam, or choose the "
-                "folder in Settings."
+                f"The save folder was not found. {start} once to make it, or choose the folder in "
+                "Settings."
             )
         else:
             try:
@@ -341,7 +349,9 @@ class MainWindow(QMainWindow):
         settings = self.settings.edited()
         missing = settings.find_server() is None
         in_steam = replace(settings, server_dir="").find_server() is not None
-        if missing:
+        if self.installing:
+            notices.append("SteamCMD is downloading the server. Its own window shows the progress.")
+        elif missing:
             notices.append(self.missing_text(bool(settings.server_dir), in_steam))
         if self.config_error and self.new_save_dir():
             notices.append("The server's files were found in the chosen folder. Save to open them.")
@@ -379,10 +389,12 @@ class MainWindow(QMainWindow):
         self.notice_bar.setVisible(bool(notices))
         old_names = any("AI set path" in error for error in self.start_errors)
         self.names_button.setVisible(old_names and self.events.old_names_in_use())
-        self.install_button.setVisible(missing and not in_steam)
+        can_install = missing and not in_steam and not self.installing
+        self.install_button.setVisible(can_install)
+        self.no_steam_button.setVisible(can_install and steamcmd.AVAILABLE)
         for page in (self.server_page, self.events, self.roles):
             self.tabs.setTabEnabled(self.tabs.indexOf(page), self.config is not None)
-        busy = self.running or self.starting_since is not None
+        busy = self.running or self.starting_since is not None or self.installing
         self.server.set_locked(busy)
         self.events.set_locked(busy)
         self.roles.set_locked(busy)
@@ -427,9 +439,12 @@ class MainWindow(QMainWindow):
                 "one that Steam installed."
             )
         where = "is not in the folder chosen in Settings" if chosen else "was not found"
+        how = "Wreckfest 2 Dedicated Server from Steam (Library → Tools)"
+        if steamcmd.AVAILABLE:
+            how = "it with one of the buttons"
         return (
-            f"The server {where}. Install Wreckfest 2 Dedicated Server from Steam "
-            f"(Library → Tools), or choose {'another' if chosen else 'its'} folder in Settings."
+            f"The server {where}. Install {how}, or choose {'another' if chosen else 'its'} "
+            "folder in Settings."
         )
 
     def unreachable_text(self) -> str:
@@ -451,6 +466,33 @@ class MainWindow(QMainWindow):
                 "Steam did not open",
                 "Open Steam and install Wreckfest 2 Dedicated Server from Library → Tools.",
             )
+
+    def install_without_steam(self) -> None:
+        folder = QFileDialog.getExistingDirectory(self, "Choose where to put the server (2.5 GB)")
+        if folder:
+            self.run_steamcmd(Path(folder) / steamcmd.FOLDER)
+
+    def run_steamcmd(self, server_dir: Path) -> None:
+        if self.dirty:
+            self.show_error("Not started", "Save or revert your changes first.")
+            return
+        self.installing = True
+        self.refresh()
+        failed = "Not updated" if server_dir == self.server_dir else "Not installed"
+        self.in_background(
+            partial(steamcmd.install, server_dir), partial(self.show_installed, failed)
+        )
+
+    def show_installed(self, failed: str, server_dir: Path | None, error: str) -> None:
+        self.installing = False
+        if error:
+            self.refresh()
+            self.show_error(failed, error)
+            return
+        # Kept in the settings, because Steam does not know this server.
+        self.settings.edits["server_dir"].setText(str(server_dir))
+        if self.save():
+            self.statusBar().showMessage("The server is installed and up to date.", 8000)
 
     def update_names(self) -> None:
         self.tabs.setCurrentWidget(self.events)
