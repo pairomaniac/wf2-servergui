@@ -2,14 +2,24 @@ import copy
 import json
 import shutil
 import time
+import zipfile
 from dataclasses import replace
 from pathlib import Path
 
 import pytest
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QApplication, QInputDialog, QMessageBox
+from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
 
-from wf2_servergui.core import control, live, logfile, platform, players, steam, steamcmd
+from wf2_servergui.core import (
+    control,
+    live,
+    logfile,
+    platform,
+    players,
+    steam,
+    steamcmd,
+    update,
+)
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import TrackMap
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, SINGLES, Track
@@ -201,7 +211,7 @@ def test_cups_and_single_races(window, save_dir):
     assert window.events.cup_editor.lines["description"].text() == "Text"
     assert cells(window, 0)[2] == "L1"
     assert window.events.use_button.isHidden()
-    (venue,) = group(window, 2)
+    (venue,) = group(window, 3)
     assert venue.childCount() == 2
     window.events.tree.setCurrentItem(venue.child(1))
     assert window.events.title.text() == "Crash Canyon: L2"
@@ -516,7 +526,7 @@ def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
     events.jump_button.click()
     wait_until(lambda: commands == ["cup", "eventloop select 0"])
     wait_until(lambda: not window.changing)
-    (venue,) = group(window, 2)
+    (venue,) = group(window, 3)
     events.tree.setCurrentItem(venue.child(0))
     assert events.jump_button.isHidden()
     events.play_button.click()
@@ -531,7 +541,7 @@ def test_play_now_needs_a_running_server(window, save_dir):
     track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
     window.events.set_game_data(None, [track], {}, {}, {})
     window.events.load(window.config, save_dir)
-    window.events.tree.setCurrentItem(group(window, 2)[0].child(0))
+    window.events.tree.setCurrentItem(group(window, 3)[0].child(0))
     assert not window.events.play_button.isHidden()
     assert not window.events.play_button.isEnabled()
 
@@ -670,7 +680,7 @@ def test_remove_all_then_add(window, editing, save_dir):
     for _ in range(3):
         editing.edit_buttons["Remove"].click()
     assert editing.editor.isHidden()
-    editing.tree.setCurrentItem(group(window, 2)[2].child(0))
+    editing.tree.setCurrentItem(group(window, 3)[2].child(0))
     assert editing.add_button.text() == "Add to default_loop"
     editing.add_button.click()
     window.save_button.click()
@@ -688,6 +698,39 @@ def test_unknown_ai_sets_can_be_updated(editing):
         ALL_CARS, "runtime/career/ai-class-b.aist", ALL_CARS
     ]
     assert editing.ai_note.isHidden()
+
+
+def test_add_all_layouts_of_a_race_type(window, editing, save_dir):
+    types = group(window, 2)
+    assert [item.text(0) for item in types] == [
+        "Banger Racing", "Deathmatch", "Demolition Derby", "Chase", "Last Man Standing",
+        "Waypoint Race",
+    ]
+    before = [event.track for event in editing.open("default_loop").rows()]
+    editing.tree.setCurrentItem(types[3])
+    assert [cells(window, row)[2] for row in range(2)] == ["Main", "Oval"]
+    assert editing.add_button.text() == "Add all to default_loop"
+    editing.add_button.click()
+    rows = editing.loops["default_loop"].rows()
+    assert [event.track for event in rows] == [*before, "track01_1", "track02_1"]
+    assert [event.mode for event in rows[-2:]] == ["gauntlet", "gauntlet"]
+    assert editing.shown_mode == "gauntlet"  # to add more
+    window.save_button.click()
+    assert len(saved_loop(save_dir)) == len(rows) and not window.dirty
+
+
+def test_add_selected_layouts_of_a_race_type(window, editing):
+    editing.tree.setCurrentItem(group(window, 2)[3])
+    editing.table.selectRow(1)
+    assert editing.add_button.text() == "Add 1 to default_loop"
+    assert editing.table.isColumnHidden(4)
+    editing.add_button.click()
+    assert editing.loops["default_loop"].rows()[-1].track == "track02_1"
+    editing.tree.setCurrentItem(editing.loop_items["default_loop"])
+    assert editing.table.selectionMode() == editing.table.SelectionMode.SingleSelection
+    assert not editing.table.isColumnHidden(4)
+    editing.tree.setCurrentItem(group(window, 3)[0].child(0))
+    assert "Race types: Banger Racing, Chase" in editing.text.text()
 
 
 def test_names_can_be_updated_from_the_notice(window, editing, processes, save_dir):
@@ -734,7 +777,7 @@ def test_new_and_deleted_loop(window, editing, save_dir, monkeypatch):
     editing.tree.setCurrentItem(group_item(window, 0))
     editing.new_loop_button.click()
     assert editing.shown_loop == "mine" and editing.loop().items == []
-    editing.tree.setCurrentItem(group(window, 2)[2].child(0))
+    editing.tree.setCurrentItem(group(window, 3)[2].child(0))
     editing.add_button.click()
     window.save_button.click()
     data = json.loads((save_dir / "mine.becl").read_text("utf-8"))
@@ -1285,7 +1328,7 @@ def test_track_map(window, save_dir, monkeypatch):
     tab = window.events
     tab.set_game_data(save_dir, [Track(n, "v", "Venue", n, "", "", "") for n in shapes], {}, {}, {})
     tab.load(window.config, save_dir)
-    layouts = group(window, 2)[0]
+    layouts = group(window, 3)[0]
     for index, shape in enumerate(shapes.values()):
         tab.tree.setCurrentItem(layouts.child(index))
         assert tab.map.isHidden() == (shape is None)
@@ -1340,7 +1383,7 @@ def test_play_now_with_weather(window, processes, save_dir, monkeypatch):
     track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
     events.set_game_data(save_dir, [track], {}, {}, {})
     events.load(window.config, save_dir)
-    (venue,) = group(window, 2)
+    (venue,) = group(window, 3)
     events.tree.setCurrentItem(venue.child(0))
     assert events.weather.isHidden()
     processes.append((5, [SERVER]))
@@ -1870,3 +1913,69 @@ def test_install_without_steam(library, processes, monkeypatch, tmp_path):
     assert "your own SteamCMD" in window.settings.build.text()
     window.hide()
     window.deleteLater()
+
+
+@pytest.mark.parametrize("answer", ["Yes", "No", "Cancel"])
+def test_export(window, save_dir, tmp_path, monkeypatch, answer):
+    button = getattr(QMessageBox.StandardButton, answer)
+    target = tmp_path / "out.zip"
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: button)
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(target), ""))
+    (save_dir / "server_config.scnf.1.bak").write_text("old", "utf-8")
+    before = {path.name: path.read_bytes() for path in save_dir.iterdir()}
+    window.settings.export_button.click()
+    assert {path.name: path.read_bytes() for path in save_dir.iterdir()} == before
+    if answer == "Cancel":
+        assert not target.exists()
+        return
+    with zipfile.ZipFile(target) as archive:
+        files = {name: archive.read(name) for name in archive.namelist()}
+    assert set(files) == {"server_config.scnf", "default_loop.becl", "other.becl"}
+    assert files["default_loop.becl"] == before["default_loop.becl"]
+    expected = stored(save_dir)
+    if answer == "No":
+        expected["net server config"][0]["password"] = ""
+        assert b"dummy" not in files["server_config.scnf"]
+    assert json.loads(files["server_config.scnf"]) == expected
+
+
+def test_export_waits_for_saving(window):
+    window.server.port.setValue(30200)
+    assert not window.settings.export_button.isEnabled()
+
+
+def test_new_version_notice(window):
+    assert window.release_button.isHidden()
+    window.show_update("9.0", "")
+    assert "ServerGUI 9.0 is out" in window.notice.text()
+    assert not window.release_button.isHidden() and not window.notice_bar.isHidden()
+    window.show_update("", "")
+    assert window.release_button.isHidden()
+
+
+@pytest.mark.parametrize(
+    "tag, found",
+    [("v0.1", ""), ("v0.1.0", ""), ("v0.2", "0.2"), ("v0.10", "0.10"), ("v0.0.9", ""),
+     ("latest", ""), ("releases", "")],
+)
+def test_newer_release(monkeypatch, tag, found):
+    class Answer:
+        url = f"{update.PROJECT}/releases/tag/{tag}"
+        __enter__ = lambda self: self  # noqa: E731
+        __exit__ = lambda *_: None  # noqa: E731
+
+    monkeypatch.setattr(update, "VERSION", "0.1.0")
+    monkeypatch.setattr(update, "urlopen", lambda *_, **__: Answer())
+    assert update.newer_release() == found
+
+
+def test_newer_release_offline(monkeypatch):
+    def fail(*_, **__):
+        raise OSError("offline")
+
+    monkeypatch.setattr(update, "urlopen", fail)
+    assert update.newer_release() == ""
+
+
+def test_window_opens_in_its_own_width(window):
+    assert window.minimumSizeHint().width() <= 1080 and window.width() == 1080

@@ -55,6 +55,7 @@ class RolesTab(QWidget):
         self.role_add = QPushButton("Add or change")
         self.role_add.clicked.connect(self.add_role)
         self.role_remove = QPushButton("Remove")
+        self.role_remove.setObjectName("danger")
         self.role_remove.clicked.connect(self.remove_role)
         self.roles.itemSelectionChanged.connect(self.pick_role)
 
@@ -64,6 +65,7 @@ class RolesTab(QWidget):
         self.ban_add = QPushButton("Add or change")
         self.ban_add.clicked.connect(self.add_ban)
         self.ban_remove = QPushButton("Remove")
+        self.ban_remove.setObjectName("danger")
         self.ban_remove.clicked.connect(self.remove_ban)
         self.bans.itemSelectionChanged.connect(self.pick_ban)
 

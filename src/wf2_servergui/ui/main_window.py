@@ -25,8 +25,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from wf2_servergui.core import control, live, players, steamcmd
+from wf2_servergui.core import control, live, players, steamcmd, update
 from wf2_servergui.core.events import shipped_ai_sets
+from wf2_servergui.core.export import export
 from wf2_servergui.core.files import JsonFile, SaveRefused
 from wf2_servergui.core.logfile import put_aside, summary
 from wf2_servergui.core.process import find_server
@@ -136,6 +137,11 @@ class MainWindow(QMainWindow):
         self.no_steam_button.setToolTip("Download the server from Valve. No account is needed.")
         self.no_steam_button.clicked.connect(self.install_without_steam)
         self.installing = False
+        self.new_version = ""
+        self.release_button = QPushButton("Open download page")
+        self.release_button.clicked.connect(
+            lambda: QDesktopServices.openUrl(QUrl(update.LATEST))
+        )
         self.notice_bar = QFrame()
         self.notice_bar.setObjectName("notice")
         row = QHBoxLayout(self.notice_bar)
@@ -144,6 +150,7 @@ class MainWindow(QMainWindow):
         row.addWidget(self.names_button)
         row.addWidget(self.install_button)
         row.addWidget(self.no_steam_button)
+        row.addWidget(self.release_button)
 
         self.server = ServerTab()
         self.events = EventsTab()
@@ -155,6 +162,7 @@ class MainWindow(QMainWindow):
         self.log.command.connect(self.send_command)
         self.settings = SettingsTab()
         self.settings.update_server.connect(lambda: self.run_steamcmd(self.server_dir))
+        self.settings.export.connect(self.export_config)
         self.server_page = QScrollArea()
         self.server_page.setWidgetResizable(True)
         self.server_page.setFrameShape(QScrollArea.Shape.NoFrame)
@@ -386,6 +394,9 @@ class MainWindow(QMainWindow):
                 "Some track or car names could not be read from the server's files, so ids are "
                 "shown. A server update may have changed them. The Settings tab shows the build."
             )
+        if self.new_version:
+            notices.append(f"ServerGUI {self.new_version} is out. This is {update.VERSION}.")
+        self.release_button.setVisible(bool(self.new_version))
         self.notice.setText("\n".join(notices))
         self.notice_bar.setVisible(bool(notices))
         old_names = any("AI set path" in error for error in self.start_errors)
@@ -400,6 +411,8 @@ class MainWindow(QMainWindow):
         self.events.set_locked(busy)
         self.roles.set_locked(busy)
         self.settings.set_locked(busy)
+        self.settings.export_button.setEnabled(self.config is not None and not self.dirty)
+        self.settings.export_button.setToolTip("Save or revert first" if self.dirty else "")
         self.names_button.setEnabled(not busy)
         self.names_button.setToolTip("Stop the server first" if busy else "")
 
@@ -459,6 +472,38 @@ class MainWindow(QMainWindow):
             "The server did not find itself reachable from the internet. Forward UDP port "
             f"{net.get('game port', 30100)} on your router to this computer."
         )
+
+    def check_update(self) -> None:
+        self.in_background(update.newer_release, self.show_update)
+
+    def show_update(self, found: str | None, error: str) -> None:
+        self.new_version = found or ""
+        self.refresh()
+
+    def export_config(self) -> None:
+        password = False
+        if self.config.net.get("password"):
+            button = QMessageBox.StandardButton
+            answer = QMessageBox.question(
+                self,
+                "Export",
+                "Include the server password? It is stored as plain text.",
+                button.Yes | button.No | button.Cancel,
+                button.No,
+            )
+            if answer not in (button.Yes, button.No):
+                return
+            password = answer == button.Yes
+        name = Path.home() / f"wreckfest2-server-{date.today()}.zip"
+        target, _ = QFileDialog.getSaveFileName(self, "Export", str(name), "Zip files (*.zip)")
+        if not target:
+            return
+        try:
+            files = export(self.save_dir, Path(target), password)
+        except (OSError, ValueError) as error:
+            self.show_error("Not exported", str(error))
+            return
+        self.statusBar().showMessage(f"Exported {len(files)} files to {target}", 8000)
 
     def install_server(self) -> None:
         """Steam asks the rest. The window goes on by itself when the server is there."""

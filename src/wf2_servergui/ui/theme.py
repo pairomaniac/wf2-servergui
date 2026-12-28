@@ -13,6 +13,7 @@ LIGHT = {
     "muted": "#736c67",
     "disabled": "#a39c97",
     "border": "#cfc8c2",
+    "danger": "#c4554d",
     "highlight": "#386485",
     "link": "#2b5577",
     "bar": "#2b5577",
@@ -28,6 +29,7 @@ DARK = {
     "muted": "#a59f9a",
     "disabled": "#6d7075",
     "border": "#3d454d",
+    "danger": "#b5564f",
     "highlight": "#386485",
     "link": "#7ca9c1",
     "bar": "#1f3d55",
@@ -57,6 +59,14 @@ QPushButton#primary:enabled {{ background: #f2a942; color: #2a1c08; border-color
 QPushButton#primary:enabled:hover {{ background: #f6b75c; }}
 QPushButton#primary:enabled:pressed {{ background: #dd9430; }}
 QPushButton#primary:enabled:focus {{ border: 2px solid #8a5410; padding: 4px 13px; }}
+QPushButton#danger {{
+    background: {button}; color: {disabled}; border: 1px solid {border};
+    border-radius: 3px; padding: 3px 6px; min-width: 66px;
+}}
+QPushButton#danger:enabled {{ color: {text}; border-color: {danger}; }}
+QPushButton#danger:enabled:hover {{ background: {base}; }}
+QPushButton#danger:enabled:pressed {{ background: {border}; }}
+QPushButton#danger:enabled:focus {{ border: 2px solid {danger}; padding: 2px 5px; }}
 """
 
 

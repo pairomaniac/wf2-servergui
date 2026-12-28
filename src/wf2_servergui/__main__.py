@@ -1,5 +1,4 @@
 import sys
-from importlib.metadata import version
 from pathlib import Path
 
 from PySide6.QtGui import QIcon
@@ -7,6 +6,7 @@ from PySide6.QtWidgets import QApplication
 
 from wf2_servergui.core import platform
 from wf2_servergui.core.control import HELPER
+from wf2_servergui.core.update import VERSION
 from wf2_servergui.ui.main_window import LOGO, MainWindow
 from wf2_servergui.ui.theme import follow_system
 
@@ -15,19 +15,20 @@ ICON = Path(__file__).parent / "ui/icon.ico"
 
 def main() -> int:
     if "--version" in sys.argv:
-        print(version("wf2-servergui"))
+        print(VERSION)
         return 0
     platform.set_app_id()
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(str(ICON)))
     follow_system(app)
     window = MainWindow()
-    window.setWindowTitle(f"{window.windowTitle()} {version('wf2-servergui')}")
+    window.setWindowTitle(f"{window.windowTitle()} {VERSION}")
     window.show()
     if "--selfcheck" in sys.argv:  # used by the build: everything loads and the window opens
         app.processEvents()
         icon = app.windowIcon().availableSizes()  # empty without the file or Qt's ico plugin
         return 0 if HELPER.is_file() and LOGO.is_file() and icon else 1
+    window.check_update()
     return app.exec()
 
 

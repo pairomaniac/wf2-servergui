@@ -95,6 +95,12 @@ private and public networks if you are not sure which one yours is.
   <img src="assets/readme/server.png" alt="The Server tab with name, password, port, lobby timers, flags and ban policy" width="80%" />
 </p>
 
+## App updates
+
+The app asks GitHub for the newest release when it opens, and a notice tells
+you if there is one. It sends nothing about you or your server. You download
+and install the new version yourself.
+
 ## Virus warnings
 
 The exe is signed with a Certum open-source code signing certificate
@@ -105,7 +111,7 @@ Every release is built on GitHub from this repository.
 ## Events
 
 The list on the left is laid out like the game's own. It has event loops,
-cups and single races.
+cups, race types and single races.
 
 An event loop is the list of races that the server repeats. **Use this event
 loop** picks the one to run. For each race you can set:
@@ -124,6 +130,9 @@ loop** picks the one to run. For each race you can set:
 
 To add a race, find the layout under **Single races** and press **Add to**.
 It takes its rules from the last race in the loop.
+
+To add many at once, choose one of the **Race types**. It lists every layout
+that allows the type. Select some, or none to add them all, and press **Add**.
 
 **New** makes an empty loop. **Copy** makes a second one from the loop you are
 looking at. **Reset** brings back what comes with the server. You find it on
@@ -201,6 +210,11 @@ does not know are left alone.
 When the log is over 10 MB, **Start server** renames it with the date and the
 server begins a new one. The five newest old logs are kept.
 
+**Export** under **Settings** packs the settings, event loops, cups, roles and
+bans into one zip file. It asks whether to include the server password. The
+Steam IDs of roles and bans are always included. To use the files again, stop
+the server and unpack them into the save folder.
+
 The settings file and its backups hold the server password in plain text.
 Remember that before you send them to anyone.
 
@@ -212,8 +226,6 @@ Remember that before you send them to anyone.
 
 ## Planned
 
-- **Config export** - save the settings, event loops, cups, roles and bans in
-  one go.
 - **Remote servers over SSH** - set up and run a server on another computer.
 
 ## Reporting a bug

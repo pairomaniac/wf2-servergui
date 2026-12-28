@@ -183,7 +183,7 @@ class EventEditor(QGroupBox):
         self.track.setVisible(track is not None)
         allowed = track.modes if track else ()
         self.choices["mode"] = {
-            mode: MODES.get(mode, f"{mode} (unknown)") for mode in allowed or MODES
+            mode: mode_name(mode) for mode in allowed or MODES
         }
         # What the server uses when the file has no value.
         usual = {"mode": allowed[0] if allowed else "", "damage": "normal"}
@@ -269,6 +269,10 @@ class EventEditor(QGroupBox):
             self.loop.set_track(self.index, track, old)
             self.load(self.loop, self.index)
             self.changed.emit()
+
+
+def mode_name(mode: str) -> str:
+    return MODES.get(mode, f"{mode} (unknown)")
 
 
 def side_by_side(*widgets: QWidget) -> QHBoxLayout:

@@ -78,10 +78,15 @@ class EventLoop(CarRules):
         self.set(index, "track", track.id)
         self.set(index, "weather", "")  # the server picks one itself
 
-    def add(self, track: Track) -> int:
-        """Add a race with the last one's rules. Returns its index."""
+    def add(self, track: Track, mode: str = "") -> int:
+        """Add a race with the last one's rules. Without a race type it gets the track's usual one.
+
+        Returns its index.
+        """
         index = self.append()
         self.set_track(index, track, None)
+        if mode:
+            self.set(index, "mode", mode)
         return index
 
     def apply_to_all(self, index: int, field: str) -> None:

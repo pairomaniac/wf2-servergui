@@ -80,7 +80,7 @@ class JsonFile:
         """What the tested build does not accept. Another build might."""
         return []
 
-    def _encode(self) -> bytes:
+    def encoded(self) -> bytes:
         """Follow the loaded file's indent, line endings, BOM and final newline."""
         if not self._raw:
             return (json.dumps(self.data, ensure_ascii=False, indent=4) + "\n").encode("utf-8")
@@ -107,7 +107,7 @@ class JsonFile:
         problems = self.problems()
         if problems:
             raise SaveRefused("\n".join(problems))
-        raw = self._encode()
+        raw = self.encoded()
         if is_running():
             raise SaveRefused("The server is running and can overwrite the file.")
         exists = self.path.exists()

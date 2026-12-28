@@ -20,6 +20,7 @@ from wf2_servergui.core.control import command_line
 from wf2_servergui.core.process import EXECUTABLE
 from wf2_servergui.core.settings import Settings
 from wf2_servergui.core.steam import TESTED_BUILD, is_steams, server_build
+from wf2_servergui.core.update import PROJECT, VERSION
 
 FOLDERS = [
     ("server_dir", "Server", Settings.find_server),
@@ -32,6 +33,7 @@ if sys.platform != "win32":
 class SettingsTab(QWidget):
     changed = Signal()
     update_server = Signal()
+    export = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -77,9 +79,26 @@ class SettingsTab(QWidget):
         form.addRow("Runs", self.runs)
         self.changed.connect(self.show_found)
 
+        copy = QGroupBox("Config export")
+        row = QHBoxLayout(copy)
+        text = QLabel("The settings, event loops, cups, roles and bans in one zip file.")
+        text.setWordWrap(True)
+        row.addWidget(text, 1)
+        self.export_button = QPushButton("Export…")
+        self.export_button.clicked.connect(self.export)
+        row.addWidget(self.export_button)
+
+        about = QGroupBox("About")
+        row = QHBoxLayout(about)
+        self.about = QLabel(f'ServerGUI {VERSION} · <a href="{PROJECT}">Project page on GitHub</a>')
+        self.about.setOpenExternalLinks(True)
+        row.addWidget(self.about)
+
         layout = QVBoxLayout(self)
         layout.addWidget(folders)
         layout.addWidget(launch)
+        layout.addWidget(copy)
+        layout.addWidget(about)
         layout.addStretch()
 
     def load(self, settings: Settings) -> None:

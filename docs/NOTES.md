@@ -49,7 +49,7 @@ shows the progress. *Update server* runs the same command again.
 
 `ui/theme.py` holds them, in a light and a dark set that follow the system. They are picked from the game's
 key art: slate blue for the top bar and selections, dust greys for the background. Orange is only for the
-main action (*Start server*, *Save*) and the open tab. The logo uses the game's
+main action (*Start server*, *Save*) and the open tab. Buttons that remove, delete or reset have a red border. The logo uses the game's
 wordmark and key art. No other game images are shipped.
 
 ## Loading and saving
@@ -67,6 +67,15 @@ wordmark and key art. No other game images are shipped.
   `os.replace`. Backups are never deleted.
 - Mask passwords in the UI and never log them.
 
+- *Export* packs the files as they are on disk, so it waits until changes are saved. The backups and the log are left
+  out. It asks before it includes the password. There is no import.
+
+## App updates
+
+At start the app asks for `releases/latest` on GitHub, which forwards to the newest release. The tag at the end of the
+address is compared with the app's version. No answer means no notice. A release that is replaced under the same
+version is not noticed.
+
 ## Detecting a running server
 
 On Linux, match on argv[0] in `/proc/<pid>/cmdline`. The server and the game client are both named
@@ -75,8 +84,10 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Track names and maps
 
-- The Events tab lists event loops, cups and single races (venues with their layouts) on the left and the
+- The Events tab lists event loops, cups, race types and single races (venues with their layouts) on the left and the
   selected entry on the right. The event loop in use is chosen there. Venues follow the game's own order.
+- A race type lists the layouts that allow it. *Add* adds the selected ones with that type, or all if none is
+  selected.
 - While the server runs, *Play now* sends `level`, *Jump to this race* sends `eventloop select`, *Start this
   cup* sends `cup start` and *End cup* sends `cup abandon`.
   If the server refuses to start a cup, a message says why.

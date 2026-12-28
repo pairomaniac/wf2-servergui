@@ -41,7 +41,7 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     lab.picture(window.server_page, out / "server.png")
     lab.picture(roles, out / "roles-and-bans.png")
     lab.start()
-    venue = events.tree.topLevelItem(2).child(4)  # Dalsbanen: its map has two routes
+    venue = events.tree.topLevelItem(3).child(4)  # Dalsbanen: its map has two routes
     venue.setExpanded(True)
     events.tree.setCurrentItem(venue.child(0))
     lab.picture(events, out / "play-now.png")
