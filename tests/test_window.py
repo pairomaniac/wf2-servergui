@@ -1,6 +1,7 @@
 import copy
 import json
 import shutil
+import sys
 import time
 import zipfile
 from dataclasses import replace
@@ -171,6 +172,12 @@ def test_out_of_range_value_is_shown_and_not_changed(window, save_dir):
 def group(window, index):
     item = window.events.tree.topLevelItem(index)
     return [item.child(row) for row in range(item.childCount())]
+
+
+def add_to(events, name):
+    events.fill_add_menu()  # as when the button is pressed
+    (action,) = [a for a in events.add_menu.actions() if a.text().split(" ")[0] == name]
+    action.trigger()
 
 
 def group_item(window, index):
@@ -681,8 +688,8 @@ def test_remove_all_then_add(window, editing, save_dir):
         editing.edit_buttons["Remove"].click()
     assert editing.editor.isHidden()
     editing.tree.setCurrentItem(group(window, 3)[2].child(0))
-    assert editing.add_button.text() == "Add to default_loop"
-    editing.add_button.click()
+    assert editing.add_button.text() == "Add to"
+    add_to(editing, "default_loop")
     window.save_button.click()
     (event,) = saved_loop(save_dir)
     assert event["level"][0]["level id"] == "track03_1"
@@ -709,8 +716,8 @@ def test_add_all_layouts_of_a_race_type(window, editing, save_dir):
     before = [event.track for event in editing.open("default_loop").rows()]
     editing.tree.setCurrentItem(types[3])
     assert [cells(window, row)[2] for row in range(2)] == ["Main", "Oval"]
-    assert editing.add_button.text() == "Add all to default_loop"
-    editing.add_button.click()
+    assert editing.add_button.text() == "Add all to"
+    add_to(editing, "default_loop")
     rows = editing.loops["default_loop"].rows()
     assert [event.track for event in rows] == [*before, "track01_1", "track02_1"]
     assert [event.mode for event in rows[-2:]] == ["gauntlet", "gauntlet"]
@@ -722,9 +729,9 @@ def test_add_all_layouts_of_a_race_type(window, editing, save_dir):
 def test_add_selected_layouts_of_a_race_type(window, editing):
     editing.tree.setCurrentItem(group(window, 2)[3])
     editing.table.selectRow(1)
-    assert editing.add_button.text() == "Add 1 to default_loop"
+    assert editing.add_button.text() == "Add 1 to"
     assert editing.table.isColumnHidden(4)
-    editing.add_button.click()
+    add_to(editing, "default_loop")
     assert editing.loops["default_loop"].rows()[-1].track == "track02_1"
     editing.tree.setCurrentItem(editing.loop_items["default_loop"])
     assert editing.table.selectionMode() == editing.table.SelectionMode.SingleSelection
@@ -778,7 +785,7 @@ def test_new_and_deleted_loop(window, editing, save_dir, monkeypatch):
     editing.new_loop_button.click()
     assert editing.shown_loop == "mine" and editing.loop().items == []
     editing.tree.setCurrentItem(group(window, 3)[2].child(0))
-    editing.add_button.click()
+    add_to(editing, "mine")
     window.save_button.click()
     data = json.loads((save_dir / "mine.becl").read_text("utf-8"))
     assert data["events"][0]["level"][0]["game mode id"] == "deathmatch"
@@ -1225,10 +1232,10 @@ def test_place_is_kept_after_saving(window, save_dir, monkeypatch):
     assert events.editor.numbers["laps"].value() == 50
 
     events.tree.setCurrentItem(events.find("track t1"))
-    events.add_button.click()
+    add_to(events, "mine")
     window.save_button.click()
     assert not window.dirty
-    assert events.shown_track == track and events.add_button.text() == "Add to mine"
+    assert events.shown_track == track and events.add_button.text() == "Add to"
 
 
 def test_config_vanishes_while_a_cup_is_shown(window, save_dir):
@@ -1922,15 +1929,22 @@ def test_export(window, save_dir, tmp_path, monkeypatch, answer):
     monkeypatch.setattr(QMessageBox, "question", lambda *_: button)
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(target), ""))
     (save_dir / "server_config.scnf.1.bak").write_text("old", "utf-8")
-    before = {path.name: path.read_bytes() for path in save_dir.iterdir()}
+    (save_dir / "telemetry").mkdir()
+    (save_dir / "telemetry/config.json").write_text("{}", "utf-8")
+    read = lambda: {p.name: p.read_bytes() for p in save_dir.rglob("*") if p.is_file()}  # noqa: E731
+    before = read()
     window.settings.export_button.click()
-    assert {path.name: path.read_bytes() for path in save_dir.iterdir()} == before
+    assert read() == before
     if answer == "Cancel":
         assert not target.exists()
         return
     with zipfile.ZipFile(target) as archive:
         files = {name: archive.read(name) for name in archive.namelist()}
-    assert set(files) == {"server_config.scnf", "default_loop.becl", "other.becl"}
+    assert all(name.startswith("Wreckfest 2/") for name in files)
+    files = {name.removeprefix("Wreckfest 2/"): raw for name, raw in files.items()}
+    assert set(files) == {
+        "server_config.scnf", "default_loop.becl", "other.becl", "telemetry/config.json"
+    }
     assert files["default_loop.becl"] == before["default_loop.becl"]
     expected = stored(save_dir)
     if answer == "No":
@@ -1985,3 +1999,34 @@ def test_hidden_buttons_do_not_widen_the_window(window):
     window.tabs.setCurrentWidget(events)
     QApplication.processEvents()
     assert unopened <= row.minimumSize().width()
+
+
+def test_add_menu_lists_the_loop_in_use_first(window, editing):
+    editing.tree.setCurrentItem(editing.loop_items["other"])  # only looked at
+    editing.tree.setCurrentItem(group(window, 2)[3])
+    editing.fill_add_menu()
+    texts = [action.text() for action in editing.add_menu.actions()]
+    assert texts == ["default_loop (in use)", "other"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Proton")
+def test_choose_proton(window, library):
+    folder = library.parent / "steam/compatibilitytools.d/GE"
+    folder.mkdir(parents=True)
+    (folder / "proton").touch()
+    vdf = '// the display_name key\n"display_name" "GE-Proton 10"\n'
+    (folder / "compatibilitytool.vdf").write_text(vdf, "utf-8")
+    window.reload()
+    proton = window.settings.proton
+    assert [proton.itemText(n) for n in range(proton.count())] == [
+        "Automatic: not found", "GE-Proton 10"
+    ]
+    assert not window.dirty
+    proton.setCurrentIndex(1)
+    window.save_button.click()
+    assert load_settings().proton_dir == str(folder) and not window.dirty
+    assert proton.currentText() == "GE-Proton 10"
+    (folder / "proton").unlink()
+    window.reload()
+    assert proton.currentText() == str(folder)
+    assert "Proton: the chosen version is not installed" in window.settings.problems()

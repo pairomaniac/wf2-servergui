@@ -15,6 +15,8 @@ and extra launch parameters.
   server's files are opened after saving.
 - Default save folder. Windows: `%LOCALAPPDATA%/Wreckfest 2` (or `WF2`). Linux: the same inside
   the Proton prefix. Check both names, prefer the one that exists.
+- Proton is chosen from the installed versions, under the names that Steam shows: from `appmanifest_*.acf` for Valve's
+  own and `compatibilitytool.vdf` for others. A saved one that is gone stays in the list and cannot be saved.
 - Extra parameters: parse to a list with `shlex` (on Windows backslashes are literal), pass as a list,
   never `shell=True`. Reject `--server`, `--local-server` and `--save-dir`; the GUI sets those.
   Show the resulting command.
@@ -68,7 +70,8 @@ wordmark and key art. No other game images are shipped.
 - Mask passwords in the UI and never log them.
 
 - *Export* packs the files as they are on disk, so it waits until changes are saved. The backups and the log are left
-  out. It asks before it includes the password. There is no import.
+  out. It asks before it includes the password. There is no import. The zip has the layout of the save folder, in a
+  folder named `Wreckfest 2`. It includes `telemetry/config.json` and the mod list, which the app does not edit.
 
 ## App updates
 
@@ -87,7 +90,7 @@ On Windows, compare the full path of each process. If only the file name is know
 - The Events tab lists event loops, cups, race types and single races (venues with their layouts) on the left and the
   selected entry on the right. The event loop in use is chosen there. Venues follow the game's own order.
 - A race type lists the layouts that allow it. *Add* adds the selected ones with that type, or all if none is
-  selected.
+  selected. The button is a menu of the event loops, the one in use first, so nothing depends on what was opened before.
 - While the server runs, *Play now* sends `level`, *Jump to this race* sends `eventloop select`, *Start this
   cup* sends `cup start` and *End cup* sends `cup abandon`.
   If the server refuses to start a cup, a message says why.
@@ -140,7 +143,7 @@ On Windows, compare the full path of each process. If only the file name is know
 - *Edit races* on a cup opens its event loop. The server's own are in its `data/` folder, so they are copied to
   the save folder first, under a name that the user gives, and the cup is pointed at the copy.
 - The files are read again when the server changes them, also while it runs, unless there are unsaved changes.
-  The selected entry, race and *Add to* loop stay as they were, also after a save.
+  The selected entry and race stay as they were, also after a save.
 - A new cup starts from defaults, not from the last cup. At most 9 cups.
 - A cup's cars are all, only the ticked ones, or all but the ticked ones. Other car rules are kept, and
   cannot be edited.

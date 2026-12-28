@@ -128,11 +128,12 @@ loop** picks the one to run. For each race you can set:
 
 **Apply to all races** copies a setting to the rest of the loop.
 
-To add a race, find the layout under **Single races** and press **Add to**.
-It takes its rules from the last race in the loop.
+To add a race, find the layout under **Single races**, press **Add to** and
+choose the event loop. The race takes its rules from the last one in that loop.
 
 To add many at once, choose one of the **Race types**. It lists every layout
-that allows the type. Select some, or none to add them all, and press **Add**.
+that allows the type. Select some, or none to add them all, and use
+the same button.
 
 **New** makes an empty loop. **Copy** makes a second one from the loop you are
 looking at. **Reset** brings back what comes with the server. You find it on
@@ -212,8 +213,11 @@ server begins a new one. The five newest old logs are kept.
 
 **Export** under **Settings** packs the settings, event loops, cups, roles and
 bans into one zip file. It asks whether to include the server password. The
-Steam IDs of roles and bans are always included. To use the files again, stop
-the server and unpack them into the save folder.
+Steam IDs of roles and bans are always included.
+
+The zip holds a `Wreckfest 2` folder laid out like the server's own. To use it
+again, stop the server and unpack it where that folder is:
+`%LOCALAPPDATA%` on Windows, or `AppData/Local` in the server's Proton prefix.
 
 The settings file and its backups hold the server password in plain text.
 Remember that before you send them to anyone.

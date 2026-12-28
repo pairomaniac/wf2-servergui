@@ -53,3 +53,18 @@ def test_damaged_settings_give_defaults(library, text):
     settings.settings_path().parent.mkdir()
     settings.settings_path().write_text(text, "utf-8")
     assert settings.load_settings() == Settings()
+
+
+def test_proton_names(library):
+    common = library / "steamapps/common"
+    for name in ("Proton - Experimental", "Proton Old", "Proton Runtime"):
+        (common / name).mkdir()
+    (common / "Proton - Experimental/proton").touch()
+    (common / "Proton Old/proton").touch()
+    (library / "steamapps/appmanifest_1493710.acf").write_text(
+        '"name" "Proton Experimental"\n"installdir" "Proton - Experimental"', "utf-8"
+    )
+    assert steam.protons() == {
+        common / "Proton - Experimental": "Proton Experimental",
+        common / "Proton Old": "Proton Old",
+    }

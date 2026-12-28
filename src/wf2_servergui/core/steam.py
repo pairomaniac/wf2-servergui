@@ -41,6 +41,37 @@ def find_install(app_id: str) -> Path | None:
     return None
 
 
+def protons() -> dict[Path, str]:
+    """The installed Proton versions, each with the name that Steam shows. Linux only."""
+    found = {}
+    for library in libraries():
+        names = {}
+        for manifest in (library / "steamapps").glob("appmanifest_*.acf"):
+            text = _read(manifest)
+            folder = re.search(r'"installdir"\s+"([^"]+)"', text)
+            name = re.search(r'"name"\s+"([^"]+)"', text)
+            if folder and name:
+                names[folder[1]] = name[1]
+        for script in (library / "steamapps/common").glob("*/proton"):
+            found[script.parent] = names.get(script.parent.name, script.parent.name)
+    for root in platform.steam_roots():
+        for script in (root / "compatibilitytools.d").glob("*/proton"):
+            text = _read(script.parent / "compatibilitytool.vdf")
+            name = re.search(r'^\s*"display_name"\s+"([^"]+)"', text, re.MULTILINE)
+            found[script.parent] = name[1] if name else script.parent.name
+    unique = {}  # two of Steam's folders can be links to the same one
+    for folder, name in found.items():
+        unique.setdefault(os.path.realpath(folder), (folder, name))
+    return dict(sorted(unique.values(), key=lambda entry: entry[1].lower()))
+
+
+def _read(path: Path) -> str:
+    try:
+        return path.read_text("utf-8", "replace")
+    except OSError:
+        return ""
+
+
 def server_build(server_dir: Path) -> str:
     """Steam's id for the installed version. Empty if it is not known."""
     # Steam keeps the file two folders up, SteamCMD inside the server's folder.

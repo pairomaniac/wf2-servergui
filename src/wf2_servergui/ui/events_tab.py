@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QHeaderView,
     QInputDialog,
     QLabel,
+    QMenu,
     QMessageBox,
     QPushButton,
     QSplitter,
@@ -66,10 +67,10 @@ class EventsTab(QWidget):
         self.ai_sets: dict[str, str] = {}
         self.damage: dict[str, str] = {}
         self.loops: dict[str, EventLoop] = {}  # opened ones, with their unsaved changes
-        self.target = ""  # the loop that tracks are added to
         self.locked = False
         self.can_send = False
         self.changing = False  # a command is on its way
+        self.loop_items: dict[str, QTreeWidgetItem] = {}
         self.shown_loop: str | None = None
         self.shown_track: Track | None = None
         self.shown_mode = ""  # the race type whose layouts are listed
@@ -97,7 +98,10 @@ class EventsTab(QWidget):
         self.jump_button = QPushButton("Jump to this race")
         self.jump_button.clicked.connect(self.jump)
         self.add_button = QPushButton()
-        self.add_button.clicked.connect(self.add_races)
+        self.add_button.setToolTip("Choose the event loop to add to")
+        self.add_menu = QMenu(self)
+        self.add_menu.aboutToShow.connect(self.fill_add_menu)
+        self.add_button.setMenu(self.add_menu)
         self.copy_button = QPushButton("Copy…")
         self.copy_button.setToolTip("Make a new event loop from this one")
         self.copy_button.clicked.connect(
@@ -252,7 +256,7 @@ class EventsTab(QWidget):
     def load(self, config: ServerConfig, save_dir: Path) -> None:
         self.config = config
         self.save_dir = save_dir
-        current, target = self.tree.currentItem(), self.target
+        current = self.tree.currentItem()
         shown = current.data(0, KEY) if current else ""
         row, position = self.table.currentRow(), self.table.verticalScrollBar().value()
         with QSignalBlocker(self.tree):
@@ -268,7 +272,6 @@ class EventsTab(QWidget):
             name: self.loop_entry(name)
             for name in sorted({*event_loops(save_dir), active} - {""})
         }
-        self.target = target if target in self.loop_items else active
         self.mark_loops()
 
         self.cup_group = self.group("Cups")
@@ -434,7 +437,6 @@ class EventsTab(QWidget):
         except (OSError, ValueError) as error:
             self.show_text(name, f"{name}.becl cannot be read: {error}")
             return
-        self.target = name
         self.show_rows(name, self.used_by(name), loop.rows())
         self.table.selectRow(0)
 
@@ -596,17 +598,24 @@ class EventsTab(QWidget):
         self.loop().remove(row)
         self.restructured(row)
 
-    def add_races(self) -> None:
+    def fill_add_menu(self) -> None:
+        """All event loops, the one in use first."""
+        self.add_menu.clear()
+        for name in sorted(self.loop_items, key=lambda name: name != self.active_loop()):
+            text = self.loop_items[name].text(0).replace("&", "&&")
+            self.add_menu.addAction(text, lambda name=name: self.add_races(name))
+
+    def add_races(self, target: str) -> None:
         try:
-            loop = self.open(self.target)
+            loop = self.open(target)
         except (OSError, ValueError) as error:
-            self.message.emit(f"{self.target} cannot be read: {error}")
+            self.message.emit(f"{target} cannot be read: {error}")
             return
         numbers = [loop.add(track, self.shown_mode) + 1 for track in self.chosen_tracks()]
         races = f"race {numbers[0]}"
         if len(numbers) > 1:
             races = f"races {numbers[0]}-{numbers[-1]}"
-        self.message.emit(f"Added to {self.target} as {races}. Not saved yet.")
+        self.message.emit(f"Added to {target} as {races}. Not saved yet.")
         self.edited()
 
     def create(self, source: Path | None, label: str = "Name of the new event loop") -> str:
@@ -643,7 +652,6 @@ class EventsTab(QWidget):
             QMessageBox.critical(self, "Not deleted", str(error))
             return
         self.loops.pop(name, None)
-        self.target = self.active_loop()
         if name == self.active_loop():
             self.show_item(self.loop_items[name])
         else:
@@ -810,12 +818,12 @@ class EventsTab(QWidget):
         cups_running = self.can_send and not (self.cups and self.cups.changed)
         self.start_cup_button.setVisible(cup >= 0 and cups_running)
         self.end_cup_button.setVisible(self.cups_shown and self.can_send)
-        self.add_button.setVisible(bool((self.shown_track or self.shown_mode) and self.target))
+        self.add_button.setVisible(bool(self.shown_track or self.shown_mode))
         what = ""
         if self.shown_mode:
             what = f"{len(self.chosen_tracks())} " if self.table.selectedItems() else "all "
-        self.add_button.setText(f"Add {what}to {self.target}")
-        self.add_button.setEnabled(not self.locked)
+        self.add_button.setText(f"Add {what}to")
+        self.add_button.setEnabled(not self.locked and bool(self.loop_items))
         self.update_loop_buttons()
         self.reset_cups_button.setVisible(
             self.cups_shown and cup < 0 and (self.save_dir / CUPS_FILE).exists()

@@ -4,6 +4,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
+    QComboBox,
     QFileDialog,
     QFormLayout,
     QGroupBox,
@@ -19,15 +20,13 @@ from wf2_servergui.core import steamcmd
 from wf2_servergui.core.control import command_line
 from wf2_servergui.core.process import EXECUTABLE
 from wf2_servergui.core.settings import Settings
-from wf2_servergui.core.steam import TESTED_BUILD, is_steams, server_build
+from wf2_servergui.core.steam import TESTED_BUILD, is_steams, protons, server_build
 from wf2_servergui.core.update import PROJECT, VERSION
 
 FOLDERS = [
     ("server_dir", "Server", Settings.find_server),
     ("save_dir", "Save folder", Settings.find_save_dir),
 ]
-if sys.platform != "win32":
-    FOLDERS.append(("proton_dir", "Proton", Settings.find_proton))
 
 
 class SettingsTab(QWidget):
@@ -53,6 +52,12 @@ class SettingsTab(QWidget):
             form.addRow(label, row)
             self.edits[key] = edit
             self.buttons.append(button)
+
+        self.proton = QComboBox()
+        self.proton.setToolTip("The Proton versions that are installed in Steam")
+        self.proton.currentIndexChanged.connect(self.changed)
+        if sys.platform != "win32":
+            form.addRow("Proton", self.proton)
 
         self.build = QLabel()
         self.build.setWordWrap(True)
@@ -109,7 +114,20 @@ class SettingsTab(QWidget):
         ):
             with QSignalBlocker(edit):
                 edit.setText(text)
+        self.fill_protons()
         self.show_found()
+
+    def fill_protons(self) -> None:
+        self.protons = protons() if sys.platform != "win32" else {}
+        with QSignalBlocker(self.proton):
+            self.proton.clear()
+            self.proton.addItem("", "")  # show_found() names it
+            for folder, name in self.protons.items():
+                self.proton.addItem(name, str(folder))
+            chosen = self.settings.proton_dir
+            if chosen and self.proton.findData(chosen) < 0:
+                self.proton.addItem(self.protons.get(Path(chosen), chosen), chosen)
+            self.proton.setCurrentIndex(self.proton.findData(chosen))
 
     def show_found(self) -> None:
         """What the entered folders lead to, also before they are saved."""
@@ -117,6 +135,9 @@ class SettingsTab(QWidget):
         for key, _, find in FOLDERS:
             found = find(replace(settings, **{key: ""}))
             self.edits[key].setPlaceholderText(f"Automatic: {found or 'not found'}")
+        proton = replace(settings, proton_dir="").find_proton()
+        name = self.protons.get(proton, proton.name) if proton else "not found"
+        self.proton.setItemText(0, f"Automatic: {name}")
         server = settings.find_server()
         by_steamcmd = server is not None and steamcmd.program(server).is_file()
         self.update_button.setVisible(steamcmd.AVAILABLE and by_steamcmd)
@@ -134,7 +155,12 @@ class SettingsTab(QWidget):
 
     def edited(self) -> Settings:
         folders = {key: edit.text() for key, edit in self.edits.items()}
-        return replace(self.settings, **folders, extra_arguments=self.extra.text())
+        return replace(
+            self.settings,
+            **folders,
+            proton_dir=self.proton.currentData() or "",
+            extra_arguments=self.extra.text(),
+        )
 
     def show_command(self) -> None:
         try:
@@ -152,9 +178,9 @@ class SettingsTab(QWidget):
         server = self.edits["server_dir"].text()
         if server and Path(server).is_dir() and not (Path(server) / EXECUTABLE).is_file():
             found.append(f"Server: the folder has no {EXECUTABLE}")
-        proton = self.edits.get("proton_dir")
-        if proton and proton.text() and not (Path(proton.text()) / "proton").is_file():
-            found.append("Proton: the folder has no file named proton")
+        proton = self.proton.currentData()
+        if proton and not (Path(proton) / "proton").is_file():
+            found.append("Proton: the chosen version is not installed")
         try:
             command_line(self.edited())
         except ValueError as error:
@@ -169,5 +195,6 @@ class SettingsTab(QWidget):
     def set_locked(self, locked: bool) -> None:
         for edit in (*self.edits.values(), self.extra):
             edit.setReadOnly(locked)
+        self.proton.setEnabled(not locked)
         for button in self.buttons:
             button.setEnabled(not locked)
