@@ -15,7 +15,9 @@ class PointsBars(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.points: list[int] = []
-        self.setFixedHeight(46 + self.fontMetrics().height())
+        theme.fit(
+            self, lambda: self.setFixedHeight(theme.px(46) + self.fontMetrics().height())
+        )
 
     def show_points(self, points: list[int]) -> None:
         """Without the zeros at the end."""

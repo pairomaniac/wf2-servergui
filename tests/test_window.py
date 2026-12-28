@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
     QAbstractItemView,
     QAbstractSpinBox,
     QApplication,
+    QCheckBox,
     QComboBox,
     QFileDialog,
     QInputDialog,
@@ -3669,3 +3670,40 @@ def test_a_cup_without_races_is_named(window, cups, save_dir):
     cups.cups_page.cup_edited()
     assert "cannot be read" in cups.cups_page.text.text()
     window.revert_button.click()
+
+
+@pytest.mark.parametrize("times", [1.5, 2])
+def test_a_larger_text_size_while_the_app_is_open(window, cups, styled, times):
+    app = QApplication.instance()
+    old, font = app.font(), app.font()
+    page, table = cups.loops_page, cups.loops_page.table
+    window.resize(1080, 760)
+    window.tabs.setCurrentWidget(cups)
+    cups.tree.setCurrentItem(cups.loop_items["default_loop"])
+    QApplication.processEvents()
+
+    def sizes():
+        for _ in range(5):
+            QApplication.processEvents()
+        return {
+            "row": table.rowHeight(0),
+            "plus": cups.new_cup_button.width(),
+            "entry": cups.tree.visualItemRect(cups.cup_group).height(),
+            "title": page.title.fontMetrics().height(),
+            "description": window.server.description.height(),
+            "chooser": page.chooser.width(),
+            "tick box": window.server.findChild(QCheckBox).sizeHint().height(),
+            "logo": window.logo.pixmap().height(),
+        }
+
+    before = sizes()
+    try:
+        font.setPointSizeF(old.pointSizeF() * times)
+        app.setFont(font)
+        after = sizes()
+        assert table.rowHeight(0) >= table.fontMetrics().height() + 16
+        assert all(after[name] > size for name, size in before.items()), (before, after)
+        assert "symbols:check-ffffff-12.png" not in app.styleSheet()
+    finally:
+        app.setFont(old)
+        assert sizes() == before

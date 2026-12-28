@@ -56,6 +56,7 @@ from .section import (
     Section,
     ShortButton,
     SidePanel,
+    fit_rows,
     labelled,
     pairs,
     resize_to,
@@ -125,7 +126,7 @@ class GeneratorDialog(QDialog):
             name = self.names[mode] = "Derby" if mode == DERBY else mode_name(mode)
             box.setAccessibleName(name)
             box.valueChanged.connect(lambda value, mode=mode: self.write_count(mode, value))
-            box.setMinimumWidth(110)
+            box.setMinimumWidth(theme.px(110))
             grid.addWidget(strip, row, 0)
             grid.addWidget(QLabel(name), row, 1)
             grid.addWidget(box, row, 2)
@@ -376,7 +377,7 @@ class GeneratorDialog(QDialog):
         self.table.resizeColumnsToContents()
         for column in (TRACK, LAYOUT, GOOD_FOR):
             self.table.setColumnWidth(column, self.table.columnWidth(column) + 16)
-        self.table.setColumnWidth(LAPS_COLUMN, 92)  # room for the field with its buttons
+        self.table.setColumnWidth(LAPS_COLUMN, theme.px(92))  # room for the field with its buttons
         self.show_own()
 
     def show_tick(self, row: int) -> None:
@@ -526,7 +527,7 @@ def track_table() -> QTableWidget:
         f"From default_loop, or else from the cups that come with the server, or else {LAPS}"
     )
     table.verticalHeader().hide()
-    table.verticalHeader().setDefaultSectionSize(table.fontMetrics().height() + 16)
+    fit_rows(table)
     table.setShowGrid(False)
     table.setTabKeyNavigation(False)
     table.setAlternatingRowColors(True)

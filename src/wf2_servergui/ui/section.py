@@ -19,10 +19,13 @@ from PySide6.QtWidgets import (
     QStyleOptionComboBox,
     QStyleOptionGroupBox,
     QStylePainter,
+    QTableWidget,
     QToolTip,
     QVBoxLayout,
     QWidget,
 )
+
+from . import theme
 
 GAP = 8  # between the heading and its line
 SIDE_WIDTH = 344
@@ -242,6 +245,11 @@ def set_tone(label: QLabel, tone: str) -> None:
         label.style().polish(label)
 
 
+def fit_rows(table: QTableWidget) -> None:
+    header = table.verticalHeader()
+    theme.fit(table, lambda: header.setDefaultSectionSize(table.fontMetrics().height() + 16))
+
+
 def roomy(layout: QLayout) -> None:
     """The edges and gaps of a dialog."""
     layout.setContentsMargins(16, 16, 16, 16)
@@ -249,8 +257,10 @@ def roomy(layout: QLayout) -> None:
 
 
 def resize_to(window: QWidget, width: int, height: int) -> None:
-    """But not higher than the screen has room for."""
-    window.resize(width, min(height, window.screen().availableGeometry().height() - 60))
+    """Larger with larger text, but not beyond what the screen has room for."""
+    room = window.screen().availableGeometry()
+    width = max(width, min(theme.px(width), room.width() - 60))
+    window.resize(width, min(theme.px(height), room.height() - 60))
 
 
 def link(text: str, danger: bool = False) -> QPushButton:

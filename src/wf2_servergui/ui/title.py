@@ -1,6 +1,8 @@
 from PySide6.QtCore import QSize, Qt
 from PySide6.QtGui import QPainter
-from PySide6.QtWidgets import QLabel, QSizePolicy
+from PySide6.QtWidgets import QApplication, QLabel, QSizePolicy
+
+from . import theme
 
 
 class Title(QLabel):
@@ -9,11 +11,14 @@ class Title(QLabel):
     def __init__(self) -> None:
         super().__init__()
         self.setTextFormat(Qt.TextFormat.PlainText)
-        font = self.font()
+        theme.fit(self, self.fit_font)
+        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
+
+    def fit_font(self) -> None:
+        font = QApplication.font()
         font.setPointSizeF(font.pointSizeF() * 1.4)
         font.setBold(True)
         self.setFont(font)
-        self.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Preferred)
 
     def minimumSizeHint(self) -> QSize:
         return QSize(1, super().minimumSizeHint().height())

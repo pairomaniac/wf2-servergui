@@ -3,6 +3,8 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from . import theme
+
 
 class Notice(QFrame):
     """One row. A problem has a red edge. One that can be closed has a cross."""
@@ -22,7 +24,7 @@ class Notice(QFrame):
         if closable:
             cross = QPushButton("×")
             cross.setObjectName("cross")
-            cross.setFixedWidth(28)
+            theme.fit(cross, lambda: cross.setFixedWidth(theme.px(28)))
             cross.setToolTip("Hide for now")
             cross.setAccessibleName("Hide")
             cross.clicked.connect(self.close_row)

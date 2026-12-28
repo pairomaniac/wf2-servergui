@@ -36,7 +36,7 @@ from wf2_servergui.core.server_config import BAN_DURATION
 from .duration import DAY, DurationBox
 from .keys import DELETE, on_key
 from .row_button import RowButton, selected
-from .section import ROWS, Section, labelled, panel
+from .section import ROWS, Section, fit_rows, labelled, panel
 
 NARROW = 120  # digits: below this width the lists are above each other
 
@@ -302,7 +302,7 @@ def table(headers: list[str]) -> QTableWidget:
     widget.setMinimumHeight(150)  # some rows. In a small window the page scrolls.
     widget.setHorizontalHeaderLabels(headers)
     widget.verticalHeader().hide()
-    widget.verticalHeader().setDefaultSectionSize(widget.fontMetrics().height() + 16)
+    fit_rows(widget)
     widget.setShowGrid(False)
     widget.setTabKeyNavigation(False)
     widget.setAlternatingRowColors(True)

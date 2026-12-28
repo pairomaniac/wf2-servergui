@@ -37,6 +37,7 @@ from wf2_servergui.core.generator import Plan, choose, put
 from wf2_servergui.core.server_config import ServerConfig
 from wf2_servergui.core.tracks import Track, weathers
 
+from . import theme
 from .cups_page import CupsPage
 from .generator_dialog import GeneratorDialog
 from .keys import DELETE, ENTER, on_key
@@ -52,6 +53,7 @@ PLUS = 24  # size of the + buttons
 HANDLE = "≡"
 COMPACT = 670, 51  # pixels and digits: a narrower tab has the small window's layout
 SMALLEST = 690
+LIST_WIDTH = 210
 KEY = SHOW + 1  # tells the entries apart, also after the files are read again
 
 
@@ -91,14 +93,11 @@ class EventsTab(QWidget):
         self.tree.setColumnCount(2)  # the second has the + of a heading and a cup's handle
         header = self.tree.header()
         header.setStretchLastSection(False)
-        header.setMinimumSectionSize(EDGE)
         header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(1, EDGE)
         self.tree.setRootIsDecorated(False)
         self.tree.setItemsExpandable(False)
         self.tree.setIndentation(12)
-        self.tree.setMinimumWidth(150)
         self.tree.currentItemChanged.connect(self.show_item)
         on_key(self.tree, ENTER, lambda: self.page.enter())
         on_key(self.tree, DELETE, self.delete_entry)
@@ -120,25 +119,31 @@ class EventsTab(QWidget):
         layout.setContentsMargins(0, 0, 0, 0)
         for page in self.pages:
             layout.addWidget(page)
-        split = QSplitter()
+        self.split = split = QSplitter()
         split.addWidget(self.tree)
         split.addWidget(right)
-        split.setSizes([210, 930])
+        split.setSizes([theme.px(LIST_WIDTH), 930])
         split.setStretchFactor(1, 1)
         split.setChildrenCollapsible(False)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.addWidget(split, 1)
+        self.scale = theme.scale()
+        theme.fit(self.tree, self.fit_list)
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802
         """Of the small window's layout, which a narrower window gets."""
         hint = super().minimumSizeHint()
-        return QSize(min(hint.width(), SMALLEST), hint.height())
+        return QSize(min(hint.width(), theme.px(SMALLEST)), hint.height())
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         super().resizeEvent(event)
+        self.choose_layout()
+
+    def choose_layout(self) -> None:
         pixels, digits = COMPACT
-        compact = self.width() < pixels + digits * self.fontMetrics().horizontalAdvance("0")
+        room = theme.px(pixels) + digits * self.fontMetrics().horizontalAdvance("0")
+        compact = self.width() < room
         if compact != self.compact:
             self.compact = compact
             self.tree.setVisible(not compact)
@@ -155,6 +160,27 @@ class EventsTab(QWidget):
             if self.page is page and action.isVisible() and action.isEnabled():
                 action.trigger()
                 break
+
+    def fit_list(self) -> None:
+        """The list on the left, for the size of the system's text."""
+        header, edge = self.tree.header(), theme.px(EDGE)
+        header.setMinimumSectionSize(edge)
+        header.resizeSection(1, edge)
+        self.tree.setMinimumWidth(theme.px(150))
+        for button in self.tree.findChildren(QPushButton):
+            button.setFixedSize(theme.px(PLUS), theme.px(PLUS))
+        entries = QTreeWidgetItemIterator(self.tree)
+        while item := entries.value():
+            item.setSizeHint(0, self.entry_size())
+            entries += 1
+        self.tree.scheduleDelayedItemsLayout()  # rows are as high as their buttons too
+        if theme.scale() != self.scale:  # else the user may have chosen the width
+            self.scale = theme.scale()
+            self.split.setSizes([theme.px(LIST_WIDTH), max(1, self.split.width())])
+            self.choose_layout()
+
+    def entry_size(self) -> QSize:
+        return QSize(0, max(theme.px(PLUS) + 6, self.fontMetrics().height() + 14))
 
     def fill_entries_menu(self) -> None:
         menu = self.entries_menu
@@ -268,7 +294,7 @@ class EventsTab(QWidget):
         button.setObjectName("plus")
         button.setAccessibleName(name)
         button.setToolTip(name)
-        button.setFixedSize(PLUS, PLUS)
+        button.setFixedSize(theme.px(PLUS), theme.px(PLUS))
         place = QWidget()
         row = QHBoxLayout(place)
         row.setContentsMargins(0, 0, 0, 0)
@@ -282,7 +308,7 @@ class EventsTab(QWidget):
             self.tree.visualItemRect(self.cup_group.child(index))
             for index in range(self.cup_group.childCount())
         ]
-        return [rect.adjusted(0, 0, EDGE, 0) for rect in rects]
+        return [rect.adjusted(0, 0, theme.px(EDGE), 0) for rect in rects]
 
     def open_tracks(self) -> None:
         self.tree.setCurrentItem(self.find("group Tracks"))
@@ -296,7 +322,7 @@ class EventsTab(QWidget):
         key: str,
     ) -> QTreeWidgetItem:
         item = QTreeWidgetItem(parent, [text])
-        item.setSizeHint(0, QSize(0, max(PLUS + 6, self.fontMetrics().height() + 14)))
+        item.setSizeHint(0, self.entry_size())
         item.setData(0, SHOW, lambda: self.open_page(page, show))
         item.setData(0, KEY, key)
         return item

@@ -1,11 +1,12 @@
 """Colours after the game's key art: slate blue sky, dust, and orange for the main action."""
 
+from collections.abc import Callable
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from PySide6.QtCore import QDir, QPointF, Qt
-from PySide6.QtGui import QColor, QImage, QPainter, QPalette, QPen
-from PySide6.QtWidgets import QApplication
+from PySide6.QtCore import QDir, QEvent, QObject, QPointF, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QFontMetrics, QImage, QPainter, QPalette, QPen
+from PySide6.QtWidgets import QApplication, QWidget
 
 LIGHT = {
     "window": "#f0edea",
@@ -63,6 +64,8 @@ DARK = {
     "notice": "#4a3a20",
     "notice_text": "#f5dcb2",
 }
+USUAL_HEIGHT = 18  # of a line of text, in pixels
+SIZES = {"icon": 12, "box": 16, "touch": 24, "step": 26, "heading": 30}  # in the style sheet
 ORANGE = "#e8912d"  # where a dragged row lands, the first three places
 current = LIGHT  # for what is painted by the app itself
 STYLE = """
@@ -82,7 +85,7 @@ QSpinBox[bad="true"] {{ color: {danger}; border-color: {danger}; }}
 QLabel#good {{ color: {good}; font-weight: bold; }}
 #side {{ background: {panel}; }}
 
-QGroupBox {{ border: none; margin-top: 30px; font-weight: bold; }}
+QGroupBox {{ border: none; margin-top: {heading}px; font-weight: bold; }}
 QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: -2px;
     padding: 2px 0;
 }}
@@ -129,26 +132,26 @@ QLineEdit:disabled, QPlainTextEdit:disabled, QAbstractSpinBox:disabled, QComboBo
 QLineEdit[readOnly="true"], QPlainTextEdit#field[readOnly="true"],
 QAbstractSpinBox[readOnly="true"] {{ background: {window}; color: {muted}; }}
 QComboBox {{ combobox-popup: 0; }}  /* a list that scrolls, not one as high as the screen */
-QComboBox::drop-down {{ border: none; width: 24px; }}
-QComboBox::down-arrow {{ image: url({down}); width: 12px; height: 12px; }}
+QComboBox::drop-down {{ border: none; width: {touch}px; }}
+QComboBox::down-arrow {{ image: url({down}); width: {icon}px; height: {icon}px; }}
 QComboBox::down-arrow:disabled {{ image: url({down_off}); }}
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{
     subcontrol-origin: padding; subcontrol-position: center right;
-    width: 26px; height: 24px; border: none; background: transparent;
+    width: {step}px; height: {touch}px; border: none; background: transparent;
 }}
-QAbstractSpinBox::down-button {{ right: 26px; }}
+QAbstractSpinBox::down-button {{ right: {step}px; }}
 QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {{ background: {header}; }}
-QAbstractSpinBox::up-arrow {{ image: url({plus}); width: 12px; height: 12px; }}
-QAbstractSpinBox::down-arrow {{ image: url({minus}); width: 12px; height: 12px; }}
+QAbstractSpinBox::up-arrow {{ image: url({plus}); width: {icon}px; height: {icon}px; }}
+QAbstractSpinBox::down-arrow {{ image: url({minus}); width: {icon}px; height: {icon}px; }}
 QAbstractSpinBox::up-arrow:disabled, QAbstractSpinBox::up-arrow:off {{ image: url({plus_off}); }}
 QAbstractSpinBox::down-arrow:disabled, QAbstractSpinBox::down-arrow:off {{
     image: url({minus_off});
 }}
 
-QCheckBox {{ spacing: 8px; min-height: 24px; }}
+QCheckBox {{ spacing: 8px; min-height: {touch}px; }}
 QCheckBox:focus {{ color: {link}; }}
 QCheckBox::indicator, QAbstractItemView::indicator {{
-    width: 16px; height: 16px; border: 1px solid {muted}; background: {input};
+    width: {box}px; height: {box}px; border: 1px solid {muted}; background: {input};
 }}
 QCheckBox::indicator:checked, QAbstractItemView::indicator:checked {{
     background: {highlight}; border-color: {highlight}; image: url({check});
@@ -169,9 +172,9 @@ QPushButton:hover {{ background: {base}; }}
 QPushButton:pressed {{ background: {border}; }}
 QPushButton:focus, QPushButton:default {{ border-color: {focus}; }}
 QPushButton:disabled {{ background: {window}; color: {disabled}; border-color: {border}; }}
-QPushButton[opensMenu="true"] {{ padding-right: 26px; }}
+QPushButton[opensMenu="true"] {{ padding-right: {step}px; }}
 QPushButton::menu-indicator {{
-    image: url({down}); width: 12px; height: 12px;
+    image: url({down}); width: {icon}px; height: {icon}px;
     subcontrol-origin: padding; subcontrol-position: center right; right: 8px;
 }}
 QPushButton::menu-indicator:disabled {{ image: url({down_off}); }}
@@ -244,6 +247,65 @@ SYMBOLS = {  # name in the style sheet: shape, colour
 folder: TemporaryDirectory | None = None  # of the symbols, removed when the app ends
 
 
+def scale() -> float:
+    """How much larger the system's text is than usual, in quarters. Never below 1.
+
+    The scale of the display is not part of it: Qt sees to that.
+    """
+    height = QFontMetrics(QApplication.font()).height()
+    return max(1.0, round(height / USUAL_HEIGHT * 4) / 4)
+
+
+def px(size: int) -> int:
+    """A size for the usual text, for the text that the system has now."""
+    return round(size * scale())
+
+
+class TextSize(QObject):
+    """Tells when the system's text size has changed while the app is open."""
+
+    changed = Signal()
+
+    def follow(self, window: QWidget) -> None:
+        self.font, self.scale = QApplication.font(), scale()
+        window.installEventFilter(self)
+
+    def eventFilter(self, _watched: QObject, event: QEvent) -> bool:  # noqa: N802
+        if event.type() in (QEvent.Type.FontChange, QEvent.Type.ApplicationFontChange):
+            QTimer.singleShot(0, self, self.check)  # when all widgets have the new font
+        return False
+
+    def check(self) -> None:
+        if QApplication.font() == self.font:
+            return
+        self.font = QApplication.font()
+        if scale() != self.scale:  # the style sheet has sizes too
+            self.scale = scale()
+            apply(QApplication.instance(), current is DARK)
+        self.changed.emit()
+
+
+class Fit(QObject):
+    """Belongs to the widget, so that it ends with it."""
+
+    def __init__(self, widget: QWidget, resize: Callable[[], None]) -> None:
+        super().__init__(widget)
+        self.resize = resize
+        text_size.changed.connect(self.run)
+
+    def run(self) -> None:
+        self.resize()
+
+
+def fit(widget: QWidget, resize: Callable[[], None]) -> None:
+    """Give a size now, and again when the system's text size changes."""
+    resize()
+    Fit(widget, resize)
+
+
+text_size = TextSize()
+
+
 def draw_symbols(colors: dict[str, str]) -> dict[str, str]:
     """Returns the address of each symbol for the style sheet."""
     global folder
@@ -253,13 +315,15 @@ def draw_symbols(colors: dict[str, str]) -> dict[str, str]:
     found = {}
     for symbol, (shape, color) in SYMBOLS.items():
         color = colors.get(color, color)
-        name = f"{shape}-{color[1:]}"
-        for scale, suffix in ((1, ""), (2, "@2x"), (3, "@3x")):
-            image = QImage(12 * scale, 12 * scale, QImage.Format.Format_ARGB32_Premultiplied)
+        size = SIZES["icon"]
+        name = f"{shape}-{color[1:]}-{px(size)}"
+        for ratio, suffix in ((1, ""), (2, "@2x"), (3, "@3x")):
+            pixels = px(size) * ratio
+            image = QImage(pixels, pixels, QImage.Format.Format_ARGB32_Premultiplied)
             image.fill(Qt.GlobalColor.transparent)
             painter = QPainter(image)
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            painter.scale(scale, scale)
+            painter.scale(pixels / size, pixels / size)
             painter.setPen(QPen(QColor(color), 1.5))
             for line in SHAPES[shape]:
                 painter.drawPolyline([QPointF(*point) for point in line])
@@ -299,4 +363,5 @@ def apply(app: QApplication, dark: bool) -> None:
         palette.setColor(QPalette.ColorGroup.Disabled, each, QColor(colors["disabled"]))
     app.setStyle("Fusion")  # the same look on Windows and Linux
     app.setPalette(palette)
-    app.setStyleSheet(STYLE.format(**colors, **draw_symbols(colors)))
+    sizes = {name: px(size) for name, size in SIZES.items()}
+    app.setStyleSheet(STYLE.format(**colors, **sizes, **draw_symbols(colors)))

@@ -5,6 +5,8 @@ import re
 from PySide6.QtGui import QValidator
 from PySide6.QtWidgets import QSpinBox
 
+from . import theme
+
 HOUR, DAY = 60, 1440
 STEP = 10  # minutes, below an hour
 PART = r"\d+(?:[.,]\d+)?"
@@ -48,9 +50,13 @@ class DurationBox(QSpinBox):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setMinimumWidth(self.fontMetrics().horizontalAdvance("364 d 23 h 59 min") + 72)
+        theme.fit(self, self.fit_width)
         self.before = self.value()
         self.editingFinished.connect(lambda: self.setValue(self.value()))
+
+    def fit_width(self) -> None:
+        text = self.fontMetrics().horizontalAdvance("364 d 23 h 59 min")
+        self.setMinimumWidth(text + theme.px(72))
 
     def setValue(self, value: int) -> None:
         super().setValue(value)

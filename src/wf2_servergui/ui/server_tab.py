@@ -34,6 +34,7 @@ from wf2_servergui.core.server_config import (
     split_flags,
 )
 
+from . import theme
 from .duration import DurationBox
 from .event_editor import set_number
 from .section import ROWS, Section, labelled, link, panel
@@ -129,7 +130,12 @@ class ServerTab(QWidget):
         self.name = self.line("net", "name")
         self.description = QPlainTextEdit()
         self.description.setObjectName("field")
-        self.description.setFixedHeight(54)
+        theme.fit(
+            self.description,
+            lambda: self.description.setFixedHeight(
+                max(54, 3 * self.description.fontMetrics().lineSpacing())
+            ),
+        )
         self.description.textChanged.connect(
             lambda: self.write("net", "description", self.description.toPlainText())
         )
@@ -175,7 +181,7 @@ class ServerTab(QWidget):
         self.countdown = self.seconds("countdown time", COUNTDOWN)
         self.voting = self.seconds("voting time", VOTING)
         for text, box in (("Countdown", self.countdown), ("Voting time", self.voting)):
-            box.setFixedWidth(130)
+            theme.fit(box, lambda box=box: box.setFixedWidth(theme.px(130)))
             times.addWidget(labelled(text, box))
         times.addStretch()
         for grid in (fields, line):

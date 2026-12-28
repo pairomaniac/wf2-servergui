@@ -58,6 +58,7 @@ from wf2_servergui.core.tracks import (
     read_tracks,
 )
 
+from . import theme
 from .events_tab import EventsTab
 from .keys import KeysDialog
 from .log_tab import LogTab
@@ -110,12 +111,16 @@ class MainWindow(QMainWindow):
         self.players_dialog: PlayersDialog | None = None
 
         ratio = self.devicePixelRatioF()
-        picture = QPixmap(str(LOGO)).scaledToHeight(
-            round(LOGO_HEIGHT * ratio), Qt.TransformationMode.SmoothTransformation
-        )
-        picture.setDevicePixelRatio(ratio)
-        logo = QLabel()
-        logo.setPixmap(picture)
+        self.logo = logo = QLabel()
+
+        def draw_logo() -> None:
+            picture = QPixmap(str(LOGO)).scaledToHeight(
+                round(theme.px(LOGO_HEIGHT) * ratio), Qt.TransformationMode.SmoothTransformation
+            )
+            picture.setDevicePixelRatio(ratio)
+            logo.setPixmap(picture)
+
+        theme.fit(logo, draw_logo)
         logo.setAccessibleName(update.NAME)
         self.state = QLabel()
         self.state.setTextFormat(Qt.TextFormat.RichText)
@@ -221,7 +226,10 @@ class MainWindow(QMainWindow):
 
         self.changes = QLabel()
         self.changes.setWordWrap(True)
-        self.changes.setMinimumHeight(2 * self.changes.fontMetrics().lineSpacing())
+        theme.fit(
+            self.changes,
+            lambda: self.changes.setMinimumHeight(2 * self.changes.fontMetrics().lineSpacing()),
+        )
         self.revert_button = QPushButton("Revert")
         self.revert_button.clicked.connect(self.reload)
         self.save_button = QPushButton("Save")
@@ -251,6 +259,7 @@ class MainWindow(QMainWindow):
         self.tabs.setFocus()  # else the mode has it, and shows that
         WheelGuard(self)
 
+        theme.text_size.follow(self)
         self.reload()
         self.server.changed.connect(self.refresh)
         self.events.changed.connect(self.refresh)

@@ -81,6 +81,7 @@ class RaceTable(QTableWidget):
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.fit_columns(True)
         self.setMinimumWidth(440)
+        theme.fit(self, self.fit_rows)
 
     def selectRow(self, row: int) -> None:  # noqa: N802
         """Only this one. Qt's own looks at the keys: with Ctrl held, as in Ctrl+S, it deselects."""
@@ -115,7 +116,6 @@ class RaceTable(QTableWidget):
         self.clearSelection()
         self.fit_columns(False)
         self.setRowCount(len(events))
-        line = self.fontMetrics().height()
         for row, event in enumerate(events):
             track = tracks.get(event.track)
             mode = event.mode or (track.modes[0] if track and track.modes else "")
@@ -140,8 +140,15 @@ class RaceTable(QTableWidget):
                     item.setData(Qt.ItemDataRole.AccessibleTextRole, spoken)
                     item.setToolTip("\n".join(filter(None, (event.track, rules))))
                 self.setItem(row, column, item)
-            self.setRowHeight(row, line * 2 + AIR if rules else line + AIR)
+        self.fit_rows()
         self.fit_columns(True)
+
+    def fit_rows(self) -> None:
+        line = self.fontMetrics().height()
+        for row in range(self.rowCount()):
+            item = self.item(row, TRACK)
+            rules = item is not None and item.data(RULES)
+            self.setRowHeight(row, line * 2 + AIR if rules else line + AIR)
 
 
 class RaceDelegate(QStyledItemDelegate):
@@ -152,7 +159,7 @@ class RaceDelegate(QStyledItemDelegate):
         # With a scaled display the painted text can be wider than it is measured here.
         width = round(max(map(metrics.horizontalAdvance, (text, least))) * SLACK) + 2 * PAD
         if index.column() == NUMBER:
-            width += STRIP + HANDLE + PAD
+            width += STRIP + theme.px(HANDLE) + PAD
         return QSize(width, option.fontMetrics.height() + AIR)
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex) -> None:
@@ -206,8 +213,9 @@ def draw(painter: QPainter, area: QRect, text: str, color: str, right: bool = Fa
 def draw_handle(painter: QPainter, area: QRect, color: str) -> None:
     left, middle = area.left() + STRIP + PAD, area.center().y()
     painter.setPen(QColor(color))
-    for y in (middle - 3, middle, middle + 3):
-        painter.drawLine(left, y, left + HANDLE, y)
+    gap = theme.px(3)
+    for y in (middle - gap, middle, middle + gap):
+        painter.drawLine(left, y, left + theme.px(HANDLE), y)
 
 
 def bold(font: QFont) -> QFont:

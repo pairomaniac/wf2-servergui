@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWi
 
 from wf2_servergui.core.events import Event, read_events
 
+from . import theme
 from .race_table import RaceTable
 from .row_button import selected
 from .section import SidePanel, link
@@ -39,7 +40,7 @@ class RacePage(QWidget):
         self.chooser = QPushButton()  # instead of the title and the list on the left
         self.chooser.setMenu(tab.entries_menu)
         self.chooser.setProperty("opensMenu", True)
-        self.chooser.setFixedWidth(CHOOSER_WIDTH + 50)
+        theme.fit(self.chooser, self.fit_chooser)
         self.chooser.hide()
         self.badge = QLabel()
         self.badge.setObjectName("good")
@@ -167,11 +168,17 @@ class RacePage(QWidget):
     def show_heading(self, title: str, text: str) -> None:
         self.title.setText(title)
         self.title.setToolTip(title)
-        short = self.fontMetrics().elidedText(title, Qt.TextElideMode.ElideRight, CHOOSER_WIDTH)
-        self.chooser.setText(short.replace("&", "&&"))
+        self.fit_chooser()
         self.chooser.setToolTip(title)
         self.text.setText(text)
         self.text.setVisible(bool(text))
+
+    def fit_chooser(self) -> None:
+        width = theme.px(CHOOSER_WIDTH)
+        self.chooser.setFixedWidth(width + theme.px(50))
+        metrics = self.chooser.fontMetrics()
+        short = metrics.elidedText(self.title.text(), Qt.TextElideMode.ElideRight, width)
+        self.chooser.setText(short.replace("&", "&&"))
 
     def show_events(self, title: str, text: str, path: Path) -> None:
         try:

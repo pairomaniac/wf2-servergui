@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 from wf2_servergui.core.cars import ALL, EXCEPT, ONLY
 from wf2_servergui.core.presets import CARS
 
+from . import theme
 from .presets import PresetMenu, add_presets
 from .section import roomy
 from .wheel import WheelGuard
@@ -63,7 +64,7 @@ class CarRulesBox(QWidget):
         with QSignalBlocker(self.rule):
             self.rule.setCurrentIndex(self.rule.findData(rule))
         # Qt leaves out the padding of the style sheet until the first click, and then rows move.
-        height = max(self.cars.fontMetrics().height(), 18) + 8
+        height = max(self.cars.fontMetrics().height(), theme.px(18)) + 8
         with QSignalBlocker(self.cars):
             self.cars.clear()
             unknown = {car: car for car in sorted(chosen - names.keys())}
