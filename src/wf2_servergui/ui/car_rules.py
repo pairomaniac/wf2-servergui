@@ -11,7 +11,9 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core.cars import ALL, EXCEPT, ONLY
+from wf2_servergui.core.presets import CARS
 
+from .presets import PresetMenu, add_presets
 from .section import roomy
 from .wheel import WheelGuard
 
@@ -116,6 +118,11 @@ class CarsDialog(QDialog):
         buttons.button(button.Ok).setEnabled(self.box.known)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
+        if self.box.known:
+            self.presets = PresetMenu(
+                self, CARS, self.box.rules, lambda rules: self.box.load(rules, names)
+            )
+            add_presets(buttons, self.presets)
         layout = QVBoxLayout(self)
         roomy(layout)
         layout.addWidget(self.box, 1)

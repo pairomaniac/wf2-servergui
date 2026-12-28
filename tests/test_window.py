@@ -40,6 +40,7 @@ from wf2_servergui.core import (
     steamcmd,
     update,
 )
+from wf2_servergui.core.cars import ALL, ONLY
 from wf2_servergui.core.cups import MAX_CUPS
 from wf2_servergui.core.events import Event, create_loop
 from wf2_servergui.core.generator import Plan
@@ -1136,8 +1137,9 @@ def test_selecting_with_the_mouse_held(window, editing, processes, running):
     for row in (0, 2):
         cell = page.table.visualRect(page.table.model().index(row, 1)).center()
         drag(page.table, QPoint(100, port.height() - 5), cell)
-        assert page.selected_race() == page.editor.index == row
-        assert page.position.text() == f"{row + 1} of 3"
+        rows = page.selected_races()
+        assert rows and page.selected_race() == page.editor.index == rows[0]
+        assert page.position.text() == f"{rows[0] + 1} of 3"
 
 
 def test_escape_ends_a_drag(window, editing):
@@ -1246,7 +1248,6 @@ def test_add_selected_layouts_of_a_race_type(window, editing):
     add_to(editing, "default_loop")
     assert editing.loops["default_loop"].rows()[-1].track == "track02_1"
     editing.tree.setCurrentItem(editing.loop_items["default_loop"])
-    assert editing.page.table.selectionMode() == editing.page.table.SelectionMode.SingleSelection
     assert not editing.page.table.isColumnHidden(4)
     show_tracks(window)
     assert cells(window, 0)[2] == "Banger Racing, Chase"
@@ -1553,7 +1554,7 @@ def test_points_by_position(window, cups, save_dir, monkeypatch):
     window.save_button.click()
     saved = saved_cups(save_dir)[0]["race settings"][0]["point distribution"]
     assert saved == "3;2;1" + ";0" * 21
-    answers.append(lambda dialog: dialog.presets.actions()[0].trigger())
+    answers.append(lambda dialog: dialog.presets.actions()[0].trigger())  # Default
     editor.points_button.click()
     assert editor.points.text().startswith("30, 27")
     cups.cups.set(0, "points", "3;2;1")  # the last number goes on
@@ -3424,3 +3425,171 @@ def test_a_cup_with_too_many_races_is_named(window, cups, save_dir, chosen, monk
     assert page.shown_cup == len(cups.cups.items) - 2 and "45 races" in page.text.text()
     cups.tree.setCurrentItem(cups.cup_group.child(page.shown_cup + 1))
     assert not page.text.text()
+
+
+def key(widget, code, modifier=Qt.KeyboardModifier.NoModifier):
+    """To the widget with the focus, as a real key press."""
+    widget.window().activateWindow()
+    widget.setFocus()
+    QApplication.processEvents()
+    QTest.keyClick(widget, code, modifier)
+    QApplication.processEvents()
+
+
+def test_keys_in_the_list_of_races(window, editing):
+    window.tabs.setCurrentWidget(editing)
+    page, keys, shift = editing.loops_page, Qt.Key, Qt.KeyboardModifier.ShiftModifier
+    loop = editing.loops["default_loop"]
+    tracks = lambda: [event.track for event in loop.rows()]  # noqa: E731
+    first = tracks()
+    key(page.table, keys.Key_End)
+    assert page.selected_races() == [2]
+    key(page.table, keys.Key_Home)
+    key(page.table, keys.Key_Down, shift)
+    assert page.selected_races() == [0, 1]
+    assert page.editor.heading.text() == "2 races" and not page.editor.venue.isEnabled()
+    assert page.editor.remove_button.isEnabled()
+    key(page.table, keys.Key_Down, Qt.KeyboardModifier.AltModifier)
+    assert tracks() == first  # only one race moves
+    page.editor.duplicate_button.click()
+    assert tracks() == [*first[:2], *first[:2], first[2]] and page.selected_races() == [2, 3]
+    key(page.table, keys.Key_Delete)
+    assert tracks() == first and page.selected_races() == [2]
+    assert page.editor.venue.isEnabled() and page.table.hasFocus()
+    key(page.table, keys.Key_Backspace)
+    assert tracks() == first[:2]
+    key(page.table, keys.Key_Return)
+    assert page.editor.venue.hasFocus()
+    key(page.editor.venue, keys.Key_Escape)
+    assert page.table.hasFocus()
+    key(page.table, keys.Key_A, Qt.KeyboardModifier.ControlModifier)
+    key(page.table, keys.Key_Delete)
+    assert not tracks() and page.side.isHidden()
+    key(page.table, keys.Key_Delete)
+    key(page.table, keys.Key_Return)
+    window.revert_button.click()
+
+
+def test_backspace_in_a_field_removes_no_race(window, editing):
+    window.tabs.setCurrentWidget(editing)
+    laps = editing.loops_page.editor.numbers["laps"]
+    laps.setValue(12)
+    laps.selectAll()
+    key(laps, Qt.Key.Key_Backspace)
+    key(laps, Qt.Key.Key_Delete)
+    assert editing.loops_page.table.rowCount() == 3
+
+
+def test_keys_in_the_list_on_the_left(window, cups, monkeypatch):
+    window.tabs.setCurrentWidget(cups)
+    asked = []
+    monkeypatch.setattr(cups, "confirmed", lambda *texts: asked.append(texts))
+    cups.tree.setCurrentItem(cups.loop_items["default_loop"])
+    key(cups.tree, Qt.Key.Key_Return)
+    assert cups.loops_page.table.hasFocus()
+    key(cups.tree, Qt.Key.Key_Delete)
+    assert not asked  # a cup uses it
+    (window.save_dir / "free.becl").write_text('{"events": []}', "utf-8")
+    window.reload()
+    cups.tree.setCurrentItem(cups.loop_items["free"])
+    key(cups.tree, Qt.Key.Key_Delete)
+    assert len(asked) == 1 and "free" in cups.loop_items  # nothing goes without a question
+    cups.tree.setCurrentItem(cups.cup_group)
+    key(cups.tree, Qt.Key.Key_Delete)
+    count = cups.cup_group.childCount()
+    assert len(asked) == 1 and count
+    cups.tree.setCurrentItem(cups.cup_group.child(0))
+    key(cups.tree, Qt.Key.Key_Return)
+    assert cups.cups_page.editor.lines["name"].hasFocus()
+    key(cups.cups_page.editor.lines["name"], Qt.Key.Key_Backspace)
+    assert cups.cup_group.childCount() == count
+    key(cups.cups_page.editor.lines["name"], Qt.Key.Key_Escape)
+    assert cups.tree.hasFocus()
+    key(cups.tree, Qt.Key.Key_Backspace)
+    assert cups.cup_group.childCount() == count - 1
+    window.revert_button.click()
+
+
+def test_list_of_keys(window):
+    key(window.tabs, Qt.Key.Key_F1)
+    assert window.keys_dialog.isVisible()
+    key(window.keys_dialog, Qt.Key.Key_Escape)
+    assert not window.keys_dialog.isVisible()
+    window.settings.keys_button.click()
+    assert window.keys_dialog.isVisible()
+    window.keys_dialog.close()
+
+
+def names(menu):
+    menu.aboutToShow.emit()
+    return [action.text() for action in menu.actions() if not action.isSeparator()]
+
+
+def choose(menu, name):
+    menu.aboutToShow.emit()
+    next(action for action in menu.actions() if action.text() == name).trigger()
+
+
+def test_presets_of_a_race(window, editing, monkeypatch, errors):
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_: (" Hard & fast ", True))
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
+    editor, loop = editing.loops_page.editor, editing.loops["default_loop"]
+    assert names(editor.presets) == ["Default", "Save as preset…"]
+    track, laps = loop.get(0, "track"), loop.get(0, "laps")
+    editor.numbers["bots"].setValue(3)
+    loop.set_cars(0, ONLY, {"bus"})
+    loop.set(0, "flags", "disable tuning | new thing")
+    choose(editor.presets, "Save as preset…")
+    choose(editor.presets, "Default")
+    assert loop.get(0, "bots") == 8 and loop.cars(0) == (ALL, set())
+    assert "new thing" in loop.get(0, "flags") and "tuning" not in loop.get(0, "flags")
+    editing.loops_page.table.selectRow(1)
+    other = loop.get(1, "track")
+    choose(editor.presets, "Hard && fast")
+    assert loop.get(1, "bots") == 3 and loop.cars(1) == (ONLY, {"bus"})
+    assert editor.numbers["bots"].value() == 3 and "disable tuning" in loop.get(1, "flags")
+    assert (loop.get(0, "track"), loop.get(0, "laps"), loop.get(1, "track")) == (track, laps, other)
+    editor.presets.aboutToShow.emit()
+    editor.presets.remove_menu.actions()[0].trigger()
+    assert names(editor.presets) == ["Default", "Save as preset…"] and not errors
+    window.revert_button.click()
+
+
+def test_presets_of_points_and_cars(window, monkeypatch):
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("Mine", True))
+    dialog = PointsDialog(window, [5, 4])
+    choose(dialog.presets, "Save as preset…")
+    choose(dialog.presets, "Default")
+    assert dialog.points()[0] == 30
+    choose(PointsDialog(window, [1]).presets, "Default")
+    choose(dialog.presets, "Mine")
+    assert dialog.points()[:3] == [5, 4, 0]
+    dialog = CarsDialog(window, (ONLY, {"bus"}), {"bus": "Bus", "car01": "Slayer"})
+    assert names(dialog.presets) == ["Default", "Save as preset…"]  # those of the points are apart
+    choose(dialog.presets, "Save as preset…")
+    choose(dialog.presets, "Default")
+    assert dialog.box.rules() == (ALL, set())
+    choose(dialog.presets, "Mine")
+    assert dialog.box.rules() == (ONLY, {"bus"})
+
+
+def test_enter_adds_a_role(window, save_dir):
+    roles = window.roles
+    window.tabs.setCurrentWidget(window.roles_page)
+    roles.role_id.setText(str(ID))
+    key(roles.role_id, Qt.Key.Key_Return)
+    assert roles.roles.rowCount() == 1
+    roles.roles.selectRow(0)
+    key(roles.roles, Qt.Key.Key_Delete)
+    assert roles.roles.rowCount() == 0
+
+
+def test_saving_with_the_keyboard_keeps_the_race(window, editing):
+    window.tabs.setCurrentWidget(editing)
+    page = editing.loops_page
+    page.table.selectRow(1)
+    page.editor.numbers["laps"].setValue(9)
+    key(page.table, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)
+    assert not window.dirty and page.selected_races() == [1] and not page.side.isHidden()
+    key(page.table, Qt.Key.Key_Down, Qt.KeyboardModifier.ShiftModifier)
+    assert page.selected_races() == [1, 2]

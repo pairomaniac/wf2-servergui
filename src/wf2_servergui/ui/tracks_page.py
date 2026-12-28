@@ -21,6 +21,7 @@ from wf2_servergui.core.track_map import read_map
 from wf2_servergui.core.tracks import Track
 
 from .event_editor import MODES, mode_name, short_types
+from .keys import ENTER, on_key
 from .race_page import RacePage, text_label
 from .race_table import HEADERS, MODE, RACE, TRACK
 from .section import PADDING
@@ -68,6 +69,7 @@ class TracksPage(RacePage):
         self.map_button.clicked.connect(lambda: self.open_side())
         for widget in (self.type_filter, self.map_button, self.add_button):
             self.top.addWidget(widget)
+        on_key(self.table, ENTER, self.open_add_menu)
         self.heading = Title()
         self.layout_name = text_label()
         self.layout_name.setObjectName("muted")
@@ -149,6 +151,10 @@ class TracksPage(RacePage):
             self.weather.addItem("Any weather", "")
             for weather, name in self.tab.weathers(track.id).items():
                 self.weather.addItem(name, weather)
+
+    def open_add_menu(self) -> None:
+        if self.selected_tracks() and self.add_button.isEnabled():
+            self.add_button.showMenu()
 
     def fill_add_menu(self) -> None:
         """All event loops, the one in use first."""

@@ -39,6 +39,7 @@ from wf2_servergui.core.tracks import Track, weathers
 
 from .cups_page import CupsPage
 from .generator_dialog import GeneratorDialog
+from .keys import DELETE, ENTER, on_key
 from .loops_page import LoopsPage
 from .race_page import RacePage
 from .reorder import TIP, Reorder
@@ -99,6 +100,8 @@ class EventsTab(QWidget):
         self.tree.setIndentation(12)
         self.tree.setMinimumWidth(150)
         self.tree.currentItemChanged.connect(self.show_item)
+        on_key(self.tree, ENTER, lambda: self.page.enter())
+        on_key(self.tree, DELETE, self.delete_entry)
 
         self.compact = False
         self.entries_menu = QMenu(self)  # what the list on the left has, for a small window
@@ -142,6 +145,16 @@ class EventsTab(QWidget):
             for page in self.pages:
                 page.set_compact(compact)
             self.update_buttons()
+
+    def delete_entry(self) -> None:
+        """The event loop, after a question, or the cup, which is not saved yet."""
+        for page, action in (
+            (self.loops_page, self.loops_page.delete_action),
+            (self.cups_page, self.cups_page.remove_action),
+        ):
+            if self.page is page and action.isVisible() and action.isEnabled():
+                action.trigger()
+                break
 
     def fill_entries_menu(self) -> None:
         menu = self.entries_menu

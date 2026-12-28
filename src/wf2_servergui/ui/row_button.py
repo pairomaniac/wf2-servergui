@@ -34,6 +34,6 @@ class RowButton(QPushButton):
 
 
 def selected(widget: QTableWidget) -> int:
-    """The selected row, or -1. While the mouse drags over the rows, currentRow() is late."""
+    """The first selected row, or -1. While the mouse drags over the rows, currentRow() is late."""
     rows = widget.selectionModel().selectedRows()
-    return rows[0].row() if rows else -1
+    return min((row.row() for row in rows), default=-1)

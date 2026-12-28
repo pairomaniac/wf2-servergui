@@ -1,19 +1,18 @@
-from functools import partial
-
 from PySide6.QtWidgets import (
     QDialog,
     QDialogButtonBox,
     QGridLayout,
     QLabel,
-    QMenu,
     QSpinBox,
     QVBoxLayout,
     QWidget,
 )
 
-from wf2_servergui.core.cups import POSITIONS, PRESETS, parse_points
+from wf2_servergui.core.cups import POSITIONS
+from wf2_servergui.core.presets import POINTS_KIND
 
 from .event_editor import set_number
+from .presets import PresetMenu, add_presets
 from .section import roomy
 from .wheel import WheelGuard
 
@@ -45,13 +44,8 @@ class PointsDialog(QDialog):
         buttons = QDialogButtonBox(button.Ok | button.Cancel)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
-        presets = buttons.addButton("Use a preset", QDialogButtonBox.ButtonRole.ResetRole)
-        presets.setAutoDefault(False)
-        presets.setProperty("opensMenu", True)
-        self.presets = QMenu(self)
-        for name, text in PRESETS.items():
-            self.presets.addAction(name, partial(self.show_points, parse_points(text)))
-        presets.setMenu(self.presets)
+        self.presets = PresetMenu(self, POINTS_KIND, self.points, self.show_points)
+        add_presets(buttons, self.presets)
         layout = QVBoxLayout(self)
         roomy(layout)
         layout.addLayout(grid)

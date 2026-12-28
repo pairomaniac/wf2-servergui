@@ -84,7 +84,14 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   - Updates are on the *Settings* tab, beside their buttons. The tab is then named *Settings (update)*.
 - Text has a contrast of at least 4.5:1 on its background, and the edges of fields and buttons at least 3:1, in both
   themes. Grey text of what cannot be used and hints in empty fields have less.
-- Ctrl+S saves. Ctrl+1 to Ctrl+5 open the tabs.
+- The keys are listed in `ui/keys.py`, which the window behind F1 shows. Keys that change something work only in the
+  list that has the focus, so that Backspace in a field removes nothing.
+- Several races can be selected. *Duplicate* and *Remove* are for all of them. The other settings are for one race.
+- Rows are selected with `RaceTable.selectRow`. Qt's own looks at the keys that are held: with Ctrl+S it took the
+  selection away.
+- Presets are the user's own (`core/presets.py`), in `presets.json` beside the app's settings. The only one that comes
+  with the app is *Default*. They exist for the rules of a race, allowed cars and the points of a cup. A race's preset
+  leaves out the track, the race type and the laps. Do not take values or texts from other tools.
 
 ## Loading and saving
 

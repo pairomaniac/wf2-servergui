@@ -144,14 +144,22 @@ class SettingsTab(QWidget):
         row.addWidget(self.reset_button)
 
         about = Section("About")
-        row = QHBoxLayout(about)
+        rows = QVBoxLayout(about)
+        rows.setSpacing(ROWS)
+        row = QHBoxLayout()
+        rows.addLayout(row)
         self.about = QLabel(f'{NAME} {VERSION} · <a href="{PROJECT}">Project page on GitHub</a>')
         self.about.setOpenExternalLinks(True)
         self.release_text = QLabel()
         set_tone(self.release_text, "new")
         self.release_button = QPushButton("Open download page")
         self.release_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(LATEST)))
-        row.addWidget(self.about)
+        row.addWidget(self.about, 1)
+        self.keys_button = QPushButton("Keyboard shortcuts")
+        self.keys_button.setToolTip("F1")
+        row.addWidget(self.keys_button)
+        row = QHBoxLayout()  # last, so that nothing moves when it comes
+        rows.addLayout(row)
         row.addWidget(self.release_text, 1)
         row.addWidget(self.release_button)
         self.show_release("")
@@ -246,7 +254,8 @@ class SettingsTab(QWidget):
     def show_release(self, version: str) -> None:
         """A newer version of the app."""
         self.release_text.setText(f"Version {version} is out." if version else "")
-        self.release_button.setVisible(bool(version))
+        for widget in (self.release_text, self.release_button):
+            widget.setVisible(bool(version))
 
     def edited(self) -> Settings:
         folders = {key: edit.text() for key, edit in self.edits.items()}

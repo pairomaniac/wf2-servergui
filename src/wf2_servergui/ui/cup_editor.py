@@ -54,6 +54,7 @@ class CupEditor(QWidget):
         self.lines = {name: QLineEdit() for name in ("name", "description")}
         for name, line in self.lines.items():
             line.textEdited.connect(lambda text, name=name: self.write(name, text))
+        self.first = self.lines["name"]  # for the keyboard
         self.loop = Dropdown()
         self.order = QComboBox()
         self.order.setToolTip(

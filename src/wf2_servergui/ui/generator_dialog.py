@@ -45,6 +45,8 @@ from .event_editor import (
     set_number,
     short_types,
 )
+from .keys import on_key
+from .presets import add_presets
 from .race_table import COLORS, rules_text
 from .row_button import RowButton, selected
 from .section import (
@@ -207,6 +209,7 @@ class GeneratorDialog(QDialog):
         self.edit_button.clicked.connect(self.edit_own)
         self.table.itemSelectionChanged.connect(self.edit_button.follow)
         self.table.itemChanged.connect(self.write_cell)
+        on_key(self.table, ("Space",), self.toggle_track)
         self.table.cellDoubleClicked.connect(
             lambda _, column: self.edit_own() if column == OWN else None
         )
@@ -283,6 +286,12 @@ class GeneratorDialog(QDialog):
             self.check()
         elif item.column() == LAPS_COLUMN:
             self.plan.laps[track.id] = item.data(Qt.ItemDataRole.EditRole)
+
+    def toggle_track(self) -> None:
+        if (row := selected(self.table)) >= 0:
+            item, state = self.table.item(row, TRACK), Qt.CheckState
+            on = item.checkState() == state.Checked
+            item.setCheckState(state.Unchecked if on else state.Checked)
 
     def tick_all(self, on: bool) -> None:
         with QSignalBlocker(self.table):
@@ -493,6 +502,7 @@ class RulesDialog(QDialog):
         roomy(layout)
         layout.addWidget(self.editor, 1)
         layout.addWidget(buttons)
+        add_presets(buttons, self.editor.presets)
         self.resize(620, self.sizeHint().height())
         WheelGuard(self)
 
@@ -519,6 +529,7 @@ def track_table() -> QTableWidget:
     table.verticalHeader().hide()
     table.verticalHeader().setDefaultSectionSize(table.fontMetrics().height() + 16)
     table.setShowGrid(False)
+    table.setTabKeyNavigation(False)
     table.setAlternatingRowColors(True)
     table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
     table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)

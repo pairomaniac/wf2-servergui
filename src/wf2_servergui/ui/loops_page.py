@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QSignalBlocker
+from PySide6.QtCore import QItemSelection, QItemSelectionModel, QSignalBlocker
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -23,6 +23,7 @@ from wf2_servergui.core.events import (
 )
 
 from .event_editor import EventEditor
+from .keys import DELETE, ENTER, on_key
 from .race_page import RacePage, more_button
 from .reorder import TIP, Reorder
 from .row_button import selected
@@ -37,6 +38,7 @@ class LoopsPage(RacePage):
         self.shown_loop: str | None = None
         self.table.itemSelectionChanged.connect(self.select_race)
         self.table.setToolTip(TIP)
+        self.table.setSelectionMode(self.table.SelectionMode.ExtendedSelection)
         self.use_button = QPushButton("Use this")
         self.use_button.setToolTip("Make this the event loop that the server runs")
         self.use_button.clicked.connect(self.use_loop)
@@ -93,7 +95,7 @@ class LoopsPage(RacePage):
                 )
                 for row in range(self.table.rowCount())
             ],
-            self.selected_race,
+            lambda: self.selected_race() if len(self.selected_races()) == 1 else -1,
             self.move_race,
         )
 
@@ -104,8 +106,11 @@ class LoopsPage(RacePage):
         self.editor.duplicate_button.clicked.connect(self.duplicate)
         self.editor.remove_button.clicked.connect(self.remove)
         self.add_side(self.editor, "All races", self.jump_button)
-        self.table.cellClicked.connect(lambda *_: self.open_side())
-        self.table.cellActivated.connect(lambda *_: self.open_side())
+        self.table.cellClicked.connect(
+            lambda *_: self.open_side() if len(self.selected_races()) == 1 else None
+        )
+        on_key(self.table, ENTER, self.enter_side)
+        on_key(self.table, DELETE, self.editor.remove_button.click)
 
     def leave(self) -> None:
         self.shown_loop = None
@@ -130,8 +135,10 @@ class LoopsPage(RacePage):
         except (OSError, ValueError) as error:
             self.show_text(name, f"{name}.becl cannot be read: {error}")
             return
-        self.show_rows(name, self.tab.used_by(name), loop.rows())
-        self.table.selectRow(0)
+        with QSignalBlocker(self.table):  # else the settings go away for a moment
+            self.show_rows(name, self.tab.used_by(name), loop.rows())
+            self.table.selectRow(0)
+        self.select_race()
 
     def show_again(self) -> None:
         """After a change. Keeps the selected race."""
@@ -143,19 +150,33 @@ class LoopsPage(RacePage):
                 self.table.selectRow(min(row, self.table.rowCount() - 1))
             bar.setValue(position)
 
-    def restructured(self, row: int) -> None:
+    def restructured(self, first: int, count: int = 1) -> None:
+        """Then these races are selected."""
         self.tab.edited()
-        self.table.selectRow(min(row, self.table.rowCount() - 1))
+        first = min(first, self.table.rowCount() - 1)
+        self.table.selectRow(first)
+        if count > 1:
+            chosen = QItemSelection(
+                self.table.model().index(first, 0),
+                self.table.model().index(first + count - 1, self.table.columnCount() - 1),
+            )
+            self.table.selectionModel().select(
+                chosen, QItemSelectionModel.SelectionFlag.ClearAndSelect
+            )
         self.select_race()
 
     def select_race(self) -> None:
         loop, row = self.loop(), selected(self.table)
         found = loop is not None and 0 <= row < len(loop.items)
         self.editor.load(loop if found else None, row)
+        self.editor.show_many(len(self.selected_races()))
         self.update_buttons()
 
     def selected_race(self) -> int:
         return selected(self.table) if self.loop() else -1
+
+    def selected_races(self) -> list[int]:
+        return sorted(index.row() for index in self.table.selectionModel().selectedRows())
 
     def move_race(self, source: int, target: int) -> None:
         self.loop().move(source, target)
@@ -166,12 +187,19 @@ class LoopsPage(RacePage):
         self.restructured(0)
 
     def duplicate(self) -> None:
-        self.restructured(self.loop().duplicate(selected(self.table)))
+        """The copies go after the last of the selected races, in the same order."""
+        loop, rows = self.loop(), self.selected_races()
+        first = rows[-1] + 1
+        for number, row in enumerate(rows):
+            loop.move(loop.duplicate(row), first + number)
+        self.restructured(first, len(rows))
 
     def remove(self) -> None:
-        row = selected(self.table)
-        self.loop().remove(row)
-        self.restructured(row)
+        rows = self.selected_races()
+        for row in reversed(rows):
+            self.loop().remove(row)
+        if rows:
+            self.restructured(rows[0])
 
     def use_loop(self) -> None:
         if self.tab.running:  # the server also writes the choice to its config
@@ -258,7 +286,8 @@ class LoopsPage(RacePage):
         unsaved = (tab.config and tab.config.changed) or (loop and loop.changed)
         waits = tab.waits("loop", bool(unsaved))
         self.jump_button.setVisible(tab.can_send and active)
-        self.jump_button.setEnabled(not waits and not tab.changing and row >= 0)
+        one = len(self.selected_races()) == 1
+        self.jump_button.setEnabled(not waits and not tab.changing and one)
         self.jump_button.setToolTip(waits)
 
         bad = len(self.bad_ai_sets())

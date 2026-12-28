@@ -59,6 +59,7 @@ from wf2_servergui.core.tracks import (
 )
 
 from .events_tab import EventsTab
+from .keys import KeysDialog
 from .log_tab import LogTab
 from .notice import Notice, NoticeBar
 from .players_dialog import PlayersDialog
@@ -211,6 +212,9 @@ class MainWindow(QMainWindow):
         self.tabs.addTab(self.log, "Log")
         self.settings_page = scrolling(self.settings)
         self.tabs.addTab(self.settings_page, "Settings")
+        self.keys_dialog = KeysDialog(self)
+        self.settings.keys_button.clicked.connect(self.show_keys)
+        QShortcut(QKeySequence("F1"), self).activated.connect(self.show_keys)
         for number in range(self.tabs.count()):
             keys = QShortcut(QKeySequence(f"Ctrl+{number + 1}"), self)
             keys.activated.connect(partial(self.tabs.setCurrentIndex, number))
@@ -968,6 +972,10 @@ class MainWindow(QMainWindow):
             self.show_error("Not changed", f"The server did not take all of it. It has: {text}")
             return
         self.tell("Done. " + ", ".join(self.describe(values, track)))
+
+    def show_keys(self) -> None:
+        self.keys_dialog.show()
+        self.keys_dialog.activateWindow()
 
     def tell(self, text: str) -> None:
         """What just happened, for some seconds in the foot."""

@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from wf2_servergui.core.events import Event, read_events
@@ -103,6 +104,9 @@ class RacePage(QWidget):
         if below:
             layout.addWidget(below)
         self.columns.addWidget(self.side)
+        leave = QShortcut(QKeySequence("Esc"), self.side)
+        leave.setContext(Qt.ShortcutContext.WidgetWithChildrenShortcut)
+        leave.activated.connect(self.leave_side)
 
     def set_compact(self, compact: bool) -> None:
         self.compact = compact
@@ -122,6 +126,21 @@ class RacePage(QWidget):
             self.opened = opened
             self.show_side(self.has_side)
             (self.back_button if opened else self.table).setFocus()
+
+    def enter(self) -> None:
+        """Enter in the list on the left."""
+        if not self.table.isHidden():
+            self.table.setFocus()
+
+    def enter_side(self) -> None:
+        """Enter in the list of races."""
+        if self.has_side and self.editor and self.editor.isEnabled():
+            self.open_side()
+            self.editor.first.setFocus()
+
+    def leave_side(self) -> None:
+        self.open_side(False)
+        self.table.setFocus()
 
     def show_side(self, has_side: bool) -> None:
         """The settings, if something is selected that has them."""

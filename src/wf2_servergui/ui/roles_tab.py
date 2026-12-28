@@ -34,6 +34,7 @@ from wf2_servergui.core.privileges import (
 from wf2_servergui.core.server_config import BAN_DURATION
 
 from .duration import DAY, DurationBox
+from .keys import DELETE, on_key
 from .row_button import RowButton, selected
 from .section import ROWS, Section, labelled, panel
 
@@ -66,6 +67,8 @@ class RolesTab(QWidget):
         self.role_remove.clicked.connect(self.remove_role)
         self.roles.itemSelectionChanged.connect(self.pick_role)
         self.role_id.textChanged.connect(self.name_buttons)
+        self.role_id.returnPressed.connect(self.role_add.click)
+        on_key(self.roles, DELETE, self.role_remove.click)
 
         self.bans = table(["Steam ID", "Type", "Until", "Times", ""])
         self.bans.setAccessibleName("Bans")
@@ -78,6 +81,8 @@ class RolesTab(QWidget):
         self.permanent.setMinimumHeight(self.ban_type.sizeHint().height())
         self.bans.itemSelectionChanged.connect(self.pick_ban)
         self.ban_id.textChanged.connect(self.name_buttons)
+        self.ban_id.returnPressed.connect(self.ban_add.click)
+        on_key(self.bans, DELETE, self.ban_remove.click)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
@@ -299,6 +304,7 @@ def table(headers: list[str]) -> QTableWidget:
     widget.verticalHeader().hide()
     widget.verticalHeader().setDefaultSectionSize(widget.fontMetrics().height() + 16)
     widget.setShowGrid(False)
+    widget.setTabKeyNavigation(False)
     widget.setAlternatingRowColors(True)
     widget.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
     widget.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)

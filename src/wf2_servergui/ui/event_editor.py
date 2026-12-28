@@ -15,10 +15,13 @@ from PySide6.QtWidgets import (
 
 from wf2_servergui.core.cars import ALL
 from wf2_servergui.core.events import FLAGS, EventLoop
+from wf2_servergui.core.generator import SETTINGS
+from wf2_servergui.core.presets import RACE
 from wf2_servergui.core.server_config import set_flag, split_flags
 from wf2_servergui.core.tracks import ALL_CARS, DERBIES, SINGLES, Track
 
 from .car_rules import CarsDialog, summary
+from .presets import PresetMenu
 from .section import (
     PADDING,
     ROWS,
@@ -115,10 +118,13 @@ class EventEditor(QWidget):
         self.more_button.setAccessibleName("More")
         menu = QMenu(self)
         menu.addMenu(self.apply_menu)
+        self.presets = PresetMenu(self, RACE, self.preset, self.use_preset)
+        menu.addMenu(self.presets)
         self.more_button.setMenu(menu)
 
         self.venue = Dropdown()
         self.venue.setMaxVisibleItems(20)
+        self.first = self.venue  # for the keyboard
         self.venue.currentIndexChanged.connect(self.write_venue)
         self.track = Dropdown()
         self.track.currentIndexChanged.connect(self.write_track)
@@ -193,6 +199,7 @@ class EventEditor(QWidget):
         self.venue_field = labelled("Track", self.venue)
         self.mode_field = labelled("Race type", self.mode)
         self.for_many = False
+        self.hidden: tuple[str, ...] = ()  # fields that this window does not have
         self.race_grid = pairs(
             fields["laps"],
             fields["minutes"],
@@ -242,7 +249,7 @@ class EventEditor(QWidget):
 
     def set_for_many(self, hidden: tuple[str, ...]) -> None:
         """Only the rules, for races that are not made yet. Without the fields that are hidden."""
-        self.for_many = True
+        self.for_many, self.hidden = True, hidden
         for widget in (
             self.heading,
             self.duplicate_button,
@@ -304,6 +311,38 @@ class EventEditor(QWidget):
         self.show_teams()
         self.show_flags()
         self.show_cars()
+
+    def show_many(self, count: int) -> None:
+        """With several races selected only *Duplicate* and *Remove* work."""
+        if count > 1:
+            self.heading.setText(f"{count} races")
+        for number in range(self.parts.count()):
+            self.parts.itemAt(number).widget().setEnabled(count <= 1)
+        self.more_button.setEnabled(count <= 1)
+
+    def preset(self) -> dict[str, object]:
+        """Everything but the track, the race type and the laps."""
+        names = SETTINGS.keys() - {"cars_allowed"}
+        values = {name: self.loop.get(self.index, name) for name in names}
+        cars = self.loop.cars(self.index)
+        return values | ({"cars_allowed": cars} if cars else {})
+
+    def use_preset(self, values: dict[str, object]) -> None:
+        for name, value in values.items():
+            if name in self.hidden:
+                continue
+            if name == "cars_allowed":
+                if self.loop.cars(self.index):  # rules that are not known stay
+                    self.loop.set_cars(self.index, *value)
+            elif name == "flags":  # those that are not known stay
+                wanted = split_flags(value, FLAGS)[0]
+                for flag in FLAGS:
+                    flags = self.loop.get(self.index, "flags")
+                    self.loop.set(self.index, "flags", set_flag(flags, flag, flag in wanted, FLAGS))
+            else:
+                self.loop.set(self.index, name, value)
+        self.load(self.loop, self.index)
+        self.changed.emit()
 
     def edit_cars(self) -> None:
         limited = not all(check.isChecked() for check in self.classes.values())

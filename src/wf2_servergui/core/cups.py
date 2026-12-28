@@ -13,9 +13,6 @@ SAFE_RACES = 44  # with 46 to 48 different ones the server took the cup only som
 START_ORDERS = ("random", "points", "points reversed", "last race", "last race reversed")
 FLAGS = ("no points for bots",)
 POINTS = "30;27;25;20;19;18;17;16;15;14;13;12;11;10;9;8;7;6;5;4;3;2;1;0"
-PRESETS = {
-    "Default": POINTS,
-}
 POINTS_FORMAT = r"\d+(;\d+)*"
 POSITIONS = 24
 

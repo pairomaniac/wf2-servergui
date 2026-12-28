@@ -1,6 +1,6 @@
 """The list of races: track and layout, the race type in its colour, and the rules below."""
 
-from PySide6.QtCore import QModelIndex, QRect, QSize, Qt
+from PySide6.QtCore import QItemSelectionModel, QModelIndex, QRect, QSize, Qt
 from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -69,6 +69,7 @@ class RaceTable(QTableWidget):
             )
         self.verticalHeader().hide()
         self.setShowGrid(False)
+        self.setTabKeyNavigation(False)
         self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -79,6 +80,21 @@ class RaceTable(QTableWidget):
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         self.fit_columns(True)
         self.setMinimumWidth(440)
+
+    def selectRow(self, row: int) -> None:  # noqa: N802
+        """Only this one. Qt's own looks at the keys: with Ctrl held, as in Ctrl+S, it deselects."""
+        if 0 <= row < self.rowCount():
+            how = QItemSelectionModel.SelectionFlag
+            self.selectionModel().setCurrentIndex(
+                self.model().index(row, TRACK), how.ClearAndSelect | how.Rows
+            )
+
+    def moveCursor(self, action, modifiers) -> QModelIndex:  # noqa: N802
+        """Home and End go to the first and the last race, not to another column."""
+        ends = {self.CursorAction.MoveHome: 0, self.CursorAction.MoveEnd: self.rowCount() - 1}
+        if action in ends:
+            return self.model().index(ends[action], TRACK)
+        return super().moveCursor(action, modifiers)
 
     def set_handles(self, handles: bool) -> None:
         self.handles = handles

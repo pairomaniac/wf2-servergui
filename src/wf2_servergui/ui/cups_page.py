@@ -78,6 +78,13 @@ class CupsPage(RacePage):
         for widget in (self.previous_button, self.position, self.next_button):
             widget.hide()
 
+    def enter(self) -> None:
+        self.enter_side()
+
+    def leave_side(self) -> None:
+        self.open_side(False)
+        (self.table if self.compact else self.tab.tree).setFocus()
+
     def leave(self) -> None:
         self.shown_cup = -1
         self.opened = False

@@ -7,6 +7,12 @@ from wf2_servergui.core import platform
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 
+@pytest.fixture(autouse=True)
+def own_config(tmp_path, monkeypatch):
+    """No test may touch the real settings and presets."""
+    monkeypatch.setattr(platform, "config_dir", lambda: tmp_path / "config")
+
+
 @pytest.fixture
 def library(tmp_path, monkeypatch):
     """A Steam install whose server is in a second library."""
@@ -21,6 +27,5 @@ def library(tmp_path, monkeypatch):
         '"installdir" "Wreckfest 2 Dedicated Server"', "utf-8"
     )
     monkeypatch.setattr(platform, "steam_roots", lambda: [root])
-    monkeypatch.setattr(platform, "config_dir", lambda: tmp_path / "config")
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path / "Local"))
     return library

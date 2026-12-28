@@ -126,7 +126,10 @@ The list on the left has your event loops, your cups and the tracks.
 
 An event loop is the list of races that the server repeats. **Use this** picks
 the one to run. Drag a race to move it, or press Alt+Up and Alt+Down.
-**Shuffle** puts the races in a random order.
+**Shuffle** puts the races in a random order. Press F1 for all keys.
+
+**Presets** keep settings that you want to use again. They are in a race's **⋯**
+menu and in the windows for cars and points.
 
 Select a race to change it on the right. You can set:
 

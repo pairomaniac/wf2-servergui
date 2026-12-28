@@ -63,7 +63,8 @@ class Reorder(QObject):
             return False
         if kind == QEvent.Type.MouseButtonPress:
             self.stop()
-            if self.enabled and event.button() == Qt.MouseButton.LeftButton:
+            plain = event.modifiers() == Qt.KeyboardModifier.NoModifier  # else it selects several
+            if self.enabled and plain and event.button() == Qt.MouseButton.LeftButton:
                 self.press(event.position().toPoint())
         elif kind == QEvent.Type.MouseMove and self.source >= 0:
             self.drag(event.position().toPoint())
