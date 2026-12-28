@@ -313,7 +313,7 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Planned
 
-The README lists these for users. Only the first is built. The order is a suggestion.
+The README lists 2 and 3 for users. Only the first is built. The user postponed those two on 29 December 2026.
 
 1. **New layout** for the whole app. See *New layout* below. The user has seen it and wants some polish later. What is
    left is a check on Windows.
@@ -335,10 +335,13 @@ To look into:
 - Set aside by the user for now: a memory leak in the server, which the README of `olawton/wreckfest-2-egg` calls known.
   It suggests a restart each day. Measure it first. If it is there, a restart at a set time would help.
 
+Decided against on 29 December 2026: using the app without a server on the computer. The names of tracks, cars and
+weathers come from the server's files, so the app would have to ship its own list and keep it up to date.
+
 Only if users ask: several servers or profiles, translations, telemetry (measured in `FORMATS.md`), switching off a race without removing it.
 
 Not planned: a README section for players who cannot join, defaults that races can override, a web page for remote
-control, an app that updates itself.
+control, an app that updates itself, opening the port in the firewall (it needs administrator rights).
 
 ## New layout
 

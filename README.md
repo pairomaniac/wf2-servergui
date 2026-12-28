@@ -7,9 +7,13 @@
 Sets up and runs a *Wreckfest 2* dedicated server from a window instead of
 four JSON files and a console.
 
-- Pick tracks by name and build event loops and cups.
-- Hand out roles and bans.
-- Start the server and change the track while people are on it.
+- Pick tracks by name and build event loops and cups, or let the app generate them.
+- Keep your own presets for rules, cars and points.
+- Import event loops and cups that others have made.
+- Hand out roles and bans, and kick players.
+- Start the server, and change the track, weather and rules while people are on it.
+- Get told about new versions of the server and the app.
+- Go back to an older version of any file.
 
 Runs on Windows 10 and 11 and on Linux through Steam and Proton. You need
 the free dedicated server but not the game.
@@ -18,7 +22,7 @@ the free dedicated server but not the game.
 
 **Work in progress.** It has been used with real servers on Windows and Linux
 but not with a full lobby yet. [Reporting a bug](#reporting-a-bug) says what
-helps.
+helps. This page is about the newest code. The latest release can lack some of it.
 
 <h4 align="center">
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
@@ -69,7 +73,8 @@ The app then does not start.
 
 The app finds the server and its save folder through Steam. If yours are
 somewhere else, set them under **Settings**. You can also add launch
-parameters there and pick the Proton version on Linux.
+parameters there and pick the Proton version on Linux. The light or dark look
+follows your system.
 
 Then:
 
@@ -110,9 +115,8 @@ it the first time, after asking you. It takes about 260 MB.
 
 From then on the app checks each time it opens. That takes a few seconds in the
 background. The **Settings** tab says when it last checked and whether there is a
-new version. Stop the
-server to update it: Steam does that itself, or press **Update server** if you
-installed it without Steam. The app never opens Steam by itself.
+new version. Stop the server to update it: Steam does that itself, or press
+**Update server** if you installed it without Steam. The app never opens Steam by itself.
 
 ## Virus warnings
 
@@ -126,13 +130,18 @@ Every release is built on GitHub from this repository.
 The list on the left has your event loops, your cups and the tracks.
 
 An event loop is the list of races that the server repeats. **Use this** picks
-the one to run. Drag a race to move it, or press Alt+Up and Alt+Down.
-**Shuffle** puts the races in a random order. Press F1 for all keys.
+the one to run. **+** beside **Event loops** makes an empty one.
 
-**Presets** keep settings that you want to use again. They are in a race's **⋯**
-menu and in the windows for cars and points. A race's preset has all its settings
-but the track, race type and weather. A preset in use has its name on the buttons
-and in the list of races, until you change something.
+### Races
+
+To add races, press **Add races** or open **Tracks**. It lists every layout, and
+you can show only those that allow a race type. Select one or more, press
+**Add to** and choose the event loop. With none selected, all in the list are
+added. New races take their rules from the last one in that loop.
+
+Drag a race to move it, or press Alt+Up and Alt+Down. **Shuffle** puts the races
+in a random order. Hold Shift to select several races, and **Duplicate** or
+**Remove** them together. Press F1 for all keys.
 
 Select a race to change it on the right. You can set:
 
@@ -146,15 +155,29 @@ Select a race to change it on the right. You can set:
 - how many of the cars are runners in Chase
 - the waypoint order in a Waypoint Race: sequential, random or free
 
-**Apply to all races** in the **⋯** menu beside **Remove** copies a setting to the rest of the
-loop.
+**Apply to all races** in the **⋯** menu beside **Remove** copies a setting to
+the rest of the loop.
 
-To add races, press **Add races** or open **Tracks**. It lists every layout, and you can show only
-those that allow a race type. Select one or more, press **Add to** and choose
-the event loop. With none selected, all in the list are added. New races take
-their rules from the last one in that loop.
+If a loop from an older server has bot cars that the server no longer knows, a
+note says so. **Update names** corrects them.
 
-**+** beside **Event loops** makes an empty loop.
+### Presets
+
+<img src="assets/readme/presets.png" alt="An event loop in the dark look, with the names of presets and the rules under the races" width="100%" />
+
+Presets keep settings that you want to use again. There are three kinds:
+
+- **A race's settings** - all but the track, race type and weather. They are in
+  the race's **⋯** menu.
+- **Allowed cars** - in the window for cars.
+- **Points of a cup** - in the window for points.
+
+A preset in use has its name on the buttons and in the list of races, until you
+change something.
+
+### Generate
+
+<img src="assets/readme/generator.png" alt="The window that generates races: how many of each type, the order, the rules and the ticked tracks" width="100%" />
 
 **Generate** makes the races for you. Choose how many of each type you want,
 tick the tracks and pick the order: mixed, random or one race type after
@@ -162,15 +185,18 @@ another. Every track is used before one comes again. The laps are the ones
 from `default_loop` or the server's cups, and you can change them. Nothing is
 saved until you press **Save**.
 
-**Import** takes event loops and cups from files, such as ones from a friend or
-another tool. Select **Event loops** or **Cups** on the left to see the button.
-It opens `.becl` files with event loops, `.ccnl` files with cups and an exported `presets.json`. The event loops of the cups come along if
-they are in the same folder.
+### Import, copy and reset
 
-**Copy** in the **⋯** menu
-makes a second one from the loop you are looking at. **Reset** brings back what
-comes with the server. You find it in the **⋯** menu of `default_loop` and of
-the **Cups** heading.
+**Import** takes files from a friend or another tool. Select **Event loops** or
+**Cups** on the left to see the button. It opens:
+
+- `.becl` files with event loops
+- `.ccnl` files with cups, and their event loops if they are in the same folder
+- `presets.json` from an export of this app
+
+**Copy** in the **⋯** menu makes a second one from the loop you are looking at.
+**Reset** brings back what comes with the server. You find it in the **⋯** menu
+of `default_loop` and of the **Cups** heading.
 
 ## Cups
 
@@ -185,8 +211,8 @@ A cup is an event loop with points. You can set:
 - which cars are allowed or banned
 
 **+** beside **Cups** makes a new cup. Drag the cups to change their order, or
-use **Move up** and **Move down** in the **⋯** menu. The
-server takes nine cups at most.
+use **Move up** and **Move down** in the **⋯** menu. The server takes nine cups
+at most.
 
 **Edit races** opens the cup's races as an event loop. The races of the
 standard cups come with the server and cannot be changed. The app makes a
@@ -220,6 +246,8 @@ role. It can be permanent or end after a set time:
 
 While the server runs, the top bar shows the current track and weather. You
 can use:
+
+<img src="assets/readme/current-race.png" alt="The Current race window with weather, damage, laps, cars and bots" width="290" align="right" />
 
 - **Play now** - switch to any track and pick its weather. The race type
   changes if the track does not allow the current one.
@@ -255,19 +283,28 @@ it. The app finds it again when you open it.
 While the server runs, it writes the settings file itself. The app then sends
 your changes to the server and does not touch the file.
 
-Every save first puts a copy of the old file in the folder `backups`, beside the
-server's files. The newest 20 of each file are kept, and older ones are deleted. **Backups** under **Settings** lists them
-and puts one back while the server is stopped. A deleted event loop can come
-back that way too. Settings that the app
-does not know are left alone, but the server removes the ones that it does not
-know when it writes the file.
+Settings that the app does not know are left alone. The server removes the ones
+that it does not know when it writes the file.
 
 When the log is over 10 MB, **Start server** renames it with the date and the
 server begins a new one. The five newest old logs are kept.
 
+The settings file and its backups hold the server password in plain text.
+Remember that before you send them to anyone.
+
+### Backups
+
+Every save first puts a copy of the old file in the folder `backups`, beside the
+server's files. The newest 20 of each file are kept, and older ones are deleted.
+
+**Backups** under **Settings** lists them and puts one back while the server is
+stopped. A deleted event loop can come back that way too.
+
+### Export
+
 **Export** under **Settings** packs the settings, event loops, cups, roles,
-bans and your presets into one zip file. It asks whether to include the server password. The
-Steam IDs of roles and bans are always included.
+bans and your presets into one zip file. It asks whether to include the server
+password. The Steam IDs of roles and bans are always included.
 
 The zip holds a `Wreckfest 2` folder laid out like the server's own. To use it
 again, stop the server and unpack it where that folder is:
@@ -275,12 +312,11 @@ again, stop the server and unpack it where that folder is:
 Your presets are in `wf2-servergui/presets.json` in the zip. **Import** on the
 **Events** tab adds them to the ones you have.
 
-**Reset server** under **Settings** starts over with the server's own settings,
-`default_loop` and cups. The old files go to the backups. Your other
-event loops, roles and bans stay.
+### Reset
 
-The settings file and its backups hold the server password in plain text.
-Remember that before you send them to anyone.
+**Reset server** under **Settings** starts over with the server's own settings,
+`default_loop` and cups. The old files go to the backups. Your other event
+loops, roles and bans stay.
 
 ## Known issues
 
@@ -288,6 +324,8 @@ Remember that before you send them to anyone.
   one that the track allows. You can change it while the server runs.
 - **Bot difficulty is not in the app.** Set it in the game's lobby. We found no
   way to set it from outside the game.
+- **A cup can have too many races.** The server may refuse one with more than 44.
+  Then no cup can be started. The app warns about it.
 - **Do not allow only class A.** No car fits it at the moment. For bots, the class
   limit and the allowed cars then do nothing.
 - **Not tried with a full lobby yet.**
