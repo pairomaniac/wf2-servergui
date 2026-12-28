@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 from wf2_servergui.core.cups import POSITIONS
 
 from .event_editor import set_number
+from .section import roomy
 from .wheel import WheelGuard
 
 COLUMNS = 3
@@ -25,7 +26,8 @@ class PointsDialog(QDialog):
         self.setWindowTitle("Points by position")
         self.boxes = []
         grid = QGridLayout()
-        grid.setHorizontalSpacing(12)
+        grid.setHorizontalSpacing(14)
+        grid.setVerticalSpacing(10)
         count = max(POSITIONS, len(points))
         rows = -(-count // COLUMNS)
         for position in range(count):
@@ -42,6 +44,7 @@ class PointsDialog(QDialog):
         self.defaults = buttons.button(button.RestoreDefaults)
         self.defaults.clicked.connect(lambda: self.show_points(default))
         layout = QVBoxLayout(self)
+        roomy(layout)
         layout.addLayout(grid)
         layout.addWidget(buttons)
         WheelGuard(self)

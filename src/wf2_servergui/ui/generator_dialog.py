@@ -42,13 +42,23 @@ from .event_editor import (
     EventEditor,
     fill,
     mode_name,
-    note,
     set_number,
     short_types,
 )
 from .race_table import COLORS, rules_text
 from .row_button import RowButton, selected
-from .section import Dropdown, Section, SidePanel, labelled, pairs
+from .section import (
+    PADDING,
+    ROWS,
+    SECTIONS,
+    Dropdown,
+    Section,
+    SidePanel,
+    labelled,
+    pairs,
+    resize_to,
+    roomy,
+)
 from .title import Title
 from .wheel import WheelGuard
 
@@ -59,7 +69,6 @@ TRACK, LAYOUT, GOOD_FOR, LAPS_COLUMN, OWN, EDIT = range(6)
 HEADERS = ["Track", "Layout", "Good for", "Laps", "Own settings", ""]
 END, REPLACE = "end", "replace"
 MOST = 500  # of one race type
-NO_TRACK = "No ticked track allows this."
 
 
 class GeneratorDialog(QDialog):
@@ -69,7 +78,7 @@ class GeneratorDialog(QDialog):
         self.plan = plan = copy.deepcopy(plan)
         self.tracks = list(tab.tracks)  # the tab may read its files again meanwhile
         self.setWindowTitle("Generate an event loop")
-        self.resize(1120, 700)
+        resize_to(self, 1200, 800)
         self.strict = tab.config.strict
         paths = [cup_loop_path(loop, tab.save_dir, tab.server_dir)
                  for loop in cup_loops(tab.save_dir, tab.server_dir)]
@@ -95,13 +104,15 @@ class GeneratorDialog(QDialog):
         many = Section("How many races")
         grid = QGridLayout(many)
         grid.setColumnStretch(1, 1)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(10)
         allowed = {mode for track in self.tracks for mode in track.modes}
         modes = [m for m in MODES if m in allowed and m not in DERBIES]
         modes += sorted(allowed - MODES.keys())
         if allowed.intersection(DERBIES):
             modes.append(DERBY)
         self.counts: dict[str, QSpinBox] = {}
-        self.reasons: dict[str, QLabel] = {}
+        self.names: dict[str, str] = {}
         self.strips: dict[str, QFrame] = {}
         for row, mode in enumerate(modes):
             strip = self.strips[mode] = QFrame()
@@ -109,19 +120,17 @@ class GeneratorDialog(QDialog):
             box = self.counts[mode] = QSpinBox()
             box.setRange(0, MOST)
             box.setValue(plan.counts.get(mode, 0))
-            name = "Derby" if mode == DERBY else mode_name(mode)
+            name = self.names[mode] = "Derby" if mode == DERBY else mode_name(mode)
             box.setAccessibleName(name)
             box.valueChanged.connect(lambda value, mode=mode: self.write_count(mode, value))
-            reason = self.reasons[mode] = note(NO_TRACK)
-            reason.setObjectName("problem")
-            grid.addWidget(strip, 2 * row, 0)
-            grid.addWidget(QLabel(name), 2 * row, 1)
-            grid.addWidget(box, 2 * row, 2)
-            grid.addWidget(reason, 2 * row + 1, 1, 1, 2)
+            box.setMinimumWidth(110)
+            grid.addWidget(strip, row, 0)
+            grid.addWidget(QLabel(name), row, 1)
+            grid.addWidget(box, row, 2)
         self.color_strips()
         kinds = QVBoxLayout()
         kinds.setContentsMargins(0, 0, 0, 0)
-        kinds.setSpacing(4)
+        kinds.setSpacing(8)
         self.derbies: dict[str, QCheckBox] = {}
         for mode in (m for m in DERBIES if m in allowed):
             check = self.derbies[mode] = QCheckBox(mode_name(mode))
@@ -129,11 +138,7 @@ class GeneratorDialog(QDialog):
             check.setToolTip("The derbies are shared out evenly among the ticked types")
             check.toggled.connect(lambda on, mode=mode: self.write_derby(mode, on))
             kinds.addWidget(check)
-        self.total = QLabel()
-        for column, label in ((1, QLabel("In all")), (2, self.total)):
-            label.setStyleSheet("font-weight: bold;")
-            grid.addWidget(label, 2 * len(modes) + 1, column)
-        grid.addLayout(kinds, 2 * len(modes), 1, 1, 2)
+        grid.addLayout(kinds, len(modes), 1, 1, 2)
         self.order = QComboBox()
         fill(self.order, ORDERS, plan.order)
         self.order.currentIndexChanged.connect(self.write_order)
@@ -164,12 +169,15 @@ class GeneratorDialog(QDialog):
         )
         choices = QWidget()
         inside = QVBoxLayout(choices)
-        inside.setContentsMargins(12, 8, 12, 10)
+        inside.setContentsMargins(*PADDING)
+        inside.setSpacing(ROWS)
         for widget in (labelled("Put the races in", self.into), self.name_field, self.how_field):
             inside.addWidget(widget)
         for section in (many, every):
             section.layout().setContentsMargins(0, 0, 0, 0)
         for widget in (many, order, every):
+            if widget is not order:
+                inside.addSpacing(SECTIONS - ROWS)
             inside.addWidget(widget)
         inside.addStretch()
 
@@ -186,6 +194,7 @@ class GeneratorDialog(QDialog):
             button.setToolTip("The tracks that the list shows now")
             button.clicked.connect(lambda _=False, on=on: self.tick_all(on))
         top = QHBoxLayout()
+        top.setSpacing(8)
         top.addWidget(heading)
         top.addWidget(self.ticked)
         top.addStretch(1)
@@ -214,16 +223,18 @@ class GeneratorDialog(QDialog):
         buttons.rejected.connect(self.reject)
 
         right = QVBoxLayout()
+        right.setSpacing(10)
         right.addLayout(top)
         right.addWidget(self.table, 1)
         parts = QHBoxLayout()
-        parts.setSpacing(10)
+        parts.setSpacing(16)
         parts.addWidget(SidePanel(choices))
         parts.addLayout(right, 1)
         bottom = QHBoxLayout()
         bottom.addWidget(self.problem, 1)
         bottom.addWidget(buttons)
         layout = QVBoxLayout(self)
+        roomy(layout)
         layout.addLayout(parts, 1)
         layout.addLayout(bottom)
         WheelGuard(self)
@@ -353,7 +364,9 @@ class GeneratorDialog(QDialog):
                 self.table.setItem(row, LAPS_COLUMN, laps)
                 self.show_tick(row)
         self.table.resizeColumnsToContents()
-        self.table.setColumnWidth(LAPS_COLUMN, 84)  # room for the field with its buttons
+        for column in (TRACK, LAYOUT, GOOD_FOR):
+            self.table.setColumnWidth(column, self.table.columnWidth(column) + 16)
+        self.table.setColumnWidth(LAPS_COLUMN, 92)  # room for the field with its buttons
         self.show_own()
 
     def show_tick(self, row: int) -> None:
@@ -408,20 +421,23 @@ class GeneratorDialog(QDialog):
         """The total, the types that no track allows, and whether races can be made."""
         plan, tracks = self.plan, self.tracks
         impossible = plan.impossible(tracks)
-        for mode, reason in self.reasons.items():
+        reason = ""
+        for mode, box in self.counts.items():
             bad = mode in impossible
-            reason.setVisible(bad)
-            if mode == DERBY:
-                reason.setText(NO_TRACK if plan.derbies else "Tick a type of derby.")
-            box = self.counts[mode]
+            text = f"No ticked track allows {self.names[mode]}." if bad else ""
+            if bad and mode == DERBY and not plan.derbies:
+                text = "Tick a type of derby."
+            reason = reason or text
+            box.setToolTip(text)
             if box.property("bad") != bad:
                 box.setProperty("bad", bad)
                 box.style().unpolish(box)
                 box.style().polish(box)
         off = sum(track.id in plan.unticked for track in tracks)
         self.ticked.setText(f"{off} not ticked" if off else f"{len(tracks)} layouts")
-        self.total.setText(str(plan.total))
-        problem = self.name_problem()
+        for check in self.derbies.values():
+            check.setEnabled(plan.counts.get(DERBY, 0) > 0)
+        problem = reason or self.name_problem()
         old = self.tab.loops.get(plan.target)
         kept = len(old.items) if old and not plan.replace else 0
         if self.strict and plan.total + kept > MAX_EVENTS:
@@ -472,6 +488,7 @@ class RulesDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
+        roomy(layout)
         layout.addWidget(self.editor, 1)
         layout.addWidget(buttons)
         self.resize(620, self.sizeHint().height())
@@ -498,6 +515,7 @@ def track_table() -> QTableWidget:
         f"From default_loop, or else from the cups that come with the server, or else {LAPS}"
     )
     table.verticalHeader().hide()
+    table.verticalHeader().setDefaultSectionSize(table.fontMetrics().height() + 16)
     table.setShowGrid(False)
     table.setAlternatingRowColors(True)
     table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)

@@ -48,7 +48,7 @@ class DurationBox(QSpinBox):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setMinimumWidth(self.fontMetrics().horizontalAdvance("364 d 23 h 59 min") + 64)
+        self.setMinimumWidth(self.fontMetrics().horizontalAdvance("364 d 23 h 59 min") + 72)
         self.before = self.value()
         self.editingFinished.connect(lambda: self.setValue(self.value()))
 

@@ -36,7 +36,7 @@ from wf2_servergui.core.server_config import (
 
 from .duration import DurationBox
 from .event_editor import set_number
-from .section import Section, labelled, link, panel
+from .section import ROWS, Section, labelled, link, panel
 
 OPTIONS = {  # flag: (label, whether a tick means that the flag is not set, tooltip)
     "leader enabled": (
@@ -158,12 +158,15 @@ class ServerTab(QWidget):
         self.log_file = self.line("net", "log file name")
         self.log_file.setPlaceholderText(f"{LOG_FILE} if empty")
         fields = QGridLayout(identity)
+        fields.setVerticalSpacing(ROWS)
         fields.addWidget(labelled("Name", self.name), 0, 0, 1, 2)
         fields.addWidget(labelled("Password", password), 0, 2)
         fields.addWidget(labelled("Description", self.description), 1, 0, 1, 3)
-        fields.addWidget(labelled("Game port (UDP)", self.port), 2, 0)
-        fields.addWidget(labelled("Public address, behind a tunnel", self.address), 2, 1)
-        fields.addWidget(labelled("Log file name", self.log_file), 2, 2)
+        network = Section("Network and log")
+        line = QGridLayout(network)
+        line.addWidget(labelled("Game port (UDP)", self.port), 0, 0)
+        line.addWidget(labelled("Public address, behind a tunnel", self.address), 0, 1)
+        line.addWidget(labelled("Log file name", self.log_file), 0, 2)
         self.password.setAccessibleName("Password")
 
         lobby = Section("Lobby")
@@ -175,12 +178,14 @@ class ServerTab(QWidget):
             box.setFixedWidth(130)
             times.addWidget(labelled(text, box))
         times.addStretch()
-        fields.setHorizontalSpacing(12)
-        for column, stretch in enumerate((2, 4, 3)):
-            fields.setColumnStretch(column, stretch)
+        for grid in (fields, line):
+            grid.setHorizontalSpacing(12)
+            for column, stretch in enumerate((2, 4, 3)):
+                grid.setColumnStretch(column, stretch)
 
         flags = Section("Rules of the server")
         layout = QVBoxLayout(flags)
+        layout.setSpacing(ROWS)
         self.flags: dict[str, QCheckBox] = {}
         for flag, (text, inverted, tip) in OPTIONS.items():
             check = QCheckBox(text)
@@ -197,6 +202,8 @@ class ServerTab(QWidget):
 
         bans = Section("Moderation")
         grid = QGridLayout(bans)
+        grid.setHorizontalSpacing(12)
+        grid.setVerticalSpacing(10)
         for column, kind in enumerate(BAN_KINDS, 1):
             grid.addWidget(label(kind.capitalize(), BAN_TIPS[kind]), 0, column)
             limit = self.number(REPORT_LIMITS, f"{kind} report limit", *REPORT_LIMIT)
@@ -215,7 +222,9 @@ class ServerTab(QWidget):
         self.flag_panel = panel(flags)
         self.narrow = False
         self.page = QGridLayout(self)
-        self.main_panel = panel(identity, lobby)
+        self.page.setContentsMargins(12, 12, 12, 12)
+        self.page.setSpacing(12)
+        self.main_panel = panel(identity, network, lobby)
         self.page.addWidget(self.main_panel, 1, 0)
         self.page.addWidget(self.flag_panel, 1, 1)
         self.page.addWidget(panel(bans), 3, 0, 1, 2)

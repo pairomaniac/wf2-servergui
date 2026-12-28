@@ -6,7 +6,6 @@ from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
-    QFormLayout,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -23,7 +22,7 @@ from wf2_servergui.core.steam import TESTED_BUILD, is_steams, protons, server_bu
 from wf2_servergui.core.steamcmd import is_newer
 from wf2_servergui.core.update import NAME, PROJECT, VERSION
 
-from .section import Section, panel
+from .section import ROWS, Section, labelled, panel
 
 FOLDERS = [
     ("server_dir", "Server", Settings.find_server),
@@ -43,19 +42,24 @@ class SettingsTab(QWidget):
         super().__init__()
         self.edits: dict[str, QLineEdit] = {}
         self.buttons = []
-        folders = Section("Folders (empty = automatic)")
-        form = QFormLayout(folders)
-        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+        folders = Section("Folders")
+        fields = QVBoxLayout(folders)
+        fields.setSpacing(ROWS)
         for key, label, _ in FOLDERS:
             edit = QLineEdit()
             edit.setClearButtonEnabled(True)
+            edit.setToolTip("Leave it empty to let the app find the folder")
             edit.textChanged.connect(self.changed)
             button = QPushButton("Browse…")
             button.clicked.connect(lambda _, key=key: self.browse(key))
-            row = QHBoxLayout()
+            place = QWidget()
+            row = QHBoxLayout(place)
+            row.setContentsMargins(0, 0, 0, 0)
+            row.setSpacing(8)
             row.addWidget(edit)
             row.addWidget(button)
-            form.addRow(label, row)
+            fields.addWidget(labelled(label, place))
+            edit.setAccessibleName(label)
             self.edits[key] = edit
             self.buttons.append(button)
 
@@ -63,7 +67,7 @@ class SettingsTab(QWidget):
         self.proton.setToolTip("The Proton versions that are installed in Steam")
         self.proton.currentIndexChanged.connect(self.changed)
         if sys.platform != "win32":
-            form.addRow("Proton", self.proton)
+            fields.addWidget(labelled("Proton", self.proton))
 
         self.build = QLabel()
         self.build.setWordWrap(True)
@@ -76,15 +80,15 @@ class SettingsTab(QWidget):
         self.check_button = QPushButton("Check for updates")
         self.check_button.setToolTip("Ask Steam for the newest build, with SteamCMD")
         self.check_button.clicked.connect(self.check_server)
-        row = QHBoxLayout()
+        version = Section("Server version")
+        row = QHBoxLayout(version)
         row.addWidget(self.build, 1)
         row.addWidget(self.check_button)
         row.addWidget(self.update_button)
-        form.addRow("Server build", row)
 
         launch = Section("Launch")
-        form = QFormLayout(launch)
-        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
+        fields = QVBoxLayout(launch)
+        fields.setSpacing(ROWS)
         self.extra = QLineEdit()
         self.extra.setPlaceholderText("Example: --disable-eventloop")
         self.extra.textChanged.connect(self.changed)
@@ -92,12 +96,15 @@ class SettingsTab(QWidget):
         self.runs.setWordWrap(True)
         self.runs.setTextFormat(Qt.TextFormat.PlainText)
         self.runs.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        form.addRow("Extra parameters", self.extra)
-        form.addRow("Runs", self.runs)
+        fields.addWidget(labelled("Extra parameters", self.extra))
+        fields.addWidget(labelled("The whole command", self.runs))
         self.changed.connect(self.show_found)
 
-        copy = Section("Config export")
-        row = QHBoxLayout(copy)
+        files = Section("Export and reset")
+        rows = QVBoxLayout(files)
+        rows.setSpacing(ROWS)
+        row = QHBoxLayout()
+        rows.addLayout(row)
         text = QLabel("The settings, event loops, cups, roles and bans in one zip file.")
         text.setWordWrap(True)
         row.addWidget(text, 1)
@@ -105,8 +112,8 @@ class SettingsTab(QWidget):
         self.export_button.clicked.connect(self.export)
         row.addWidget(self.export_button)
 
-        again = Section("Reset")
-        row = QHBoxLayout(again)
+        row = QHBoxLayout()
+        rows.addLayout(row)
         text = QLabel(
             "Start over with the server's own settings, default_loop and cups. The old files are "
             "kept as backups. Your other event loops, roles and bans stay."
@@ -125,7 +132,8 @@ class SettingsTab(QWidget):
         row.addWidget(self.about)
 
         layout = QVBoxLayout(self)
-        layout.addWidget(panel(folders, launch, copy, again, about), 1)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.addWidget(panel(folders, version, launch, files, about), 1)
 
     def load(self, settings: Settings) -> None:
         self.settings = settings
@@ -164,9 +172,10 @@ class SettingsTab(QWidget):
         self.update_button.setVisible(steamcmd.AVAILABLE and by_steamcmd)
         build = server_build(server) if server else ""
         if build == TESTED_BUILD:
-            text = f"{build} (tested with this version of the app)"
+            text = f"Build {build} (tested with this version of the app)"
         else:
-            text = f"{build or 'Not known'} (the app was last tested with {TESTED_BUILD})"
+            known = f"Build {build}" if build else "Not known"
+            text = f"{known} (the app was last tested with {TESTED_BUILD})"
         if self.newest and build:
             newer = is_newer(self.newest, build)
             text += f" · Newest on Steam: {self.newest}" if newer else " · The newest build"

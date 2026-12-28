@@ -57,7 +57,9 @@ wordmark and key art. No other game images are shipped.
 
 - A style sheet takes symbols only from files. The tick, the arrow and − and + are drawn at start, in the colours of
   the set, into a temporary folder that is removed when the app ends.
-- `ui/section.py` has the heading with a line, and the panel with a thin border.
+- `ui/section.py` has the heading with a line, the panel with a thin border, and the gaps: `PADDING`, `ROWS`, `SECTIONS`
+  and `roomy()` for dialogs. Use these instead of own numbers.
+- The windows open at 1200 × 860 and 1200 × 800, but not higher than the screen (`resize_to`).
 - No page may need more than the first window's size, or the window grows when the page opens. A test checks it.
 
 ## Name and notices
@@ -319,7 +321,7 @@ Events:
 Cups: the same three parts. The settings on the right have the points as bars, with *Edit…*, and the cars that are not
 allowed as names that can be removed.
 
-Server: *Identity* with *Lobby*, the flags beside them, *Moderation* below. The flags say what is on, such as *Kick idle
+Server: *Identity*, *Network and log* and *Lobby*, the flags beside them, *Moderation* below. The flags say what is on, such as *Kick idle
 players* instead of *Don't kick idle players*, so most are ticked by default. The flags in the file do not change.
 
 Roles & Bans: the two lists side by side at full height, with the fields to add someone above each. *Remove* is on the
@@ -339,8 +341,10 @@ Build order. Test and commit each step by itself:
 4. Done: Server, and Roles & Bans. *Remove* is a button that lies on the selected row.
    In a narrow window the panels go below each other.
 5. Done: small windows. Tried at 720 × 540.
-   - The Events tab changes below the width of 118 digits (`COMPACT_DIGITS`), so that a larger font changes it earlier.
-   - The dropdown also has *New event loop* and *New cup*. Cups cannot be dragged there.
+   - The Events tab changes below 670 pixels and 51 digits (`COMPACT`), so that a larger font changes it earlier.
+     Measured with four font sizes: from there the buttons of an event loop that is not in use fit.
+   - The dropdown also has *New event loop* and *New cup*. Cups cannot be dragged there, so
+     the cup's **⋯** menu has *Move up* and *Move down*.
    - A click or Enter on a race opens its settings. A cup has a *Settings* button.
 6. The README pictures are new. Not done: a check on Windows.
 
@@ -363,7 +367,8 @@ It is a window of its own. It opens from *Generate…* above the races and from 
 Rules:
 
 - Use every ticked track once before one is repeated. Avoid the same track twice in a row where possible.
-- A race type that no ticked track allows gets a red number and a reason. Nothing is generated until that is corrected.
+- A race type that no ticked track allows gets a red number. The reason is at the bottom of the window, where it moves
+  nothing. Nothing is generated until that is corrected. The button at the bottom has the number of races in all.
 - The result is a normal event loop, open in the Events tab and not saved until *Save*.
 - For a generated event loop the window opens with the same choices and replaces the races. The app forgets them when it
   closes, and the user is fine with that.

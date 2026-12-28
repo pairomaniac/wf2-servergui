@@ -19,7 +19,17 @@ from .car_rules import CarsDialog
 from .event_editor import fill, set_number
 from .points_bars import PointsBars
 from .points_dialog import PointsDialog
-from .section import Dropdown, Section, labelled, link, pairs, set_beside, two_parts
+from .section import (
+    PADDING,
+    ROWS,
+    Dropdown,
+    Section,
+    labelled,
+    link,
+    pairs,
+    set_beside,
+    two_parts,
+)
 from .title import Title
 
 NUMBERS = {
@@ -84,6 +94,7 @@ class CupEditor(QWidget):
         heading.setText("Cup settings")
         points = Section("Points", self.points_button)
         inside = QVBoxLayout(points)
+        inside.setSpacing(ROWS)
         inside.addWidget(self.points)
         numbers = [labelled(NUMBERS[name], box) for name, box in self.numbers.items()]
         inside.addLayout(pairs(*numbers))
@@ -96,7 +107,8 @@ class CupEditor(QWidget):
         self.car_grid.setColumnStretch(2, 1)
         inside.addLayout(self.car_grid)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 8, 12, 10)
+        layout.setContentsMargins(*PADDING)
+        layout.setSpacing(ROWS)
         layout.addWidget(heading)
         for section in (points, cars):
             section.layout().setContentsMargins(0, 0, 0, 0)

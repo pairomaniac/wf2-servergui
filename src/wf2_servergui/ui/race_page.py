@@ -47,6 +47,7 @@ class RacePage(QWidget):
         self.text = text_label()
         self.table = RaceTable()
         self.top = QHBoxLayout()
+        self.top.setSpacing(6)
         self.top.addWidget(self.title)
         self.top.addWidget(self.chooser)
         self.top.addWidget(self.badge)
@@ -55,12 +56,13 @@ class RacePage(QWidget):
         self.list_part = QWidget()
         self.body = QVBoxLayout(self.list_part)
         self.body.setContentsMargins(0, 0, 0, 0)
+        self.body.setSpacing(10)
         self.body.addLayout(self.top)
         self.body.addWidget(self.text)
         self.body.addWidget(self.table, 1)
         self.columns = QHBoxLayout(self)
         self.columns.setContentsMargins(8, 0, 0, 0)
-        self.columns.setSpacing(10)
+        self.columns.setSpacing(12)
         self.columns.addWidget(self.list_part, 1)
         self.badge.hide()
         self.hide()
@@ -94,6 +96,7 @@ class RacePage(QWidget):
         self.side = QWidget()
         layout = QVBoxLayout(self.side)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
         layout.addWidget(self.navigation)
         layout.addWidget(SidePanel(page), 1)
         if below:
@@ -104,6 +107,7 @@ class RacePage(QWidget):
         self.compact = compact
         self.title.setVisible(not compact)
         self.chooser.setVisible(compact)
+        self.columns.setContentsMargins(0 if compact else 8, 0, 0, 0)
         if self.side:
             self.navigation.setVisible(compact)
             if self.editor:

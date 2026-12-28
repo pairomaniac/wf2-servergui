@@ -33,6 +33,7 @@ COLORS = {mode: "derby" for mode in DERBIES} | {
 WIDEST = {NUMBER: "99", RACE: max(MODES.values(), key=len), LAPS: "250", TIME: "99 min"}
 STRIP = 4
 PAD = 8
+AIR = 16  # above and below the text of a row, together
 HANDLE = 10
 SOFT = "#d5e2ec"  # less important text on the selected row
 
@@ -121,7 +122,7 @@ class RaceTable(QTableWidget):
                     item.setData(Qt.ItemDataRole.AccessibleTextRole, spoken)
                     item.setToolTip("\n".join(filter(None, (event.track, rules))))
                 self.setItem(row, column, item)
-            self.setRowHeight(row, line * 2 + 12 if rules else line + 12)
+            self.setRowHeight(row, line * 2 + AIR if rules else line + AIR)
         self.fit_columns(True)
 
 
@@ -133,7 +134,7 @@ class RaceDelegate(QStyledItemDelegate):
         width = max(map(metrics.horizontalAdvance, (text, least))) + 2 * PAD
         if index.column() == NUMBER:
             width += STRIP + HANDLE + PAD
-        return QSize(width, option.fontMetrics.height() + 12)
+        return QSize(width, option.fontMetrics.height() + AIR)
 
     def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex) -> None:
         colors, column = theme.current, index.column()
@@ -145,7 +146,7 @@ class RaceDelegate(QStyledItemDelegate):
         painter.save()
         painter.fillRect(option.rect, QColor(colors["highlight" if selected else stripe]))
         line = QRect(option.rect)
-        line.setHeight(option.fontMetrics.height() + 12)
+        line.setHeight(option.fontMetrics.height() + AIR)
         inside = line.adjusted(PAD, 0, -PAD, 0)
         text = index.data() or ""
         painter.setFont(option.font)

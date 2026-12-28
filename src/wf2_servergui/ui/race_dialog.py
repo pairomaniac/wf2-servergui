@@ -16,6 +16,7 @@ from wf2_servergui.core.events import EventLoop
 from wf2_servergui.core.live import Race
 
 from .event_editor import CHASE, NUMBERS, RUNNERS_TIP, fill, name_auto, set_number
+from .section import roomy
 from .wheel import WheelGuard
 
 
@@ -29,6 +30,7 @@ class RaceDialog(QDialog):
         self.setWindowTitle("Current race")
         self.old: Race | None = None
         form = QFormLayout(self)
+        roomy(form)
         self.title = QLabel("Reading the current race…")
         form.addRow(self.title)
         self.combos = {"weather": QComboBox(), "damage": QComboBox()}

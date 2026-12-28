@@ -70,6 +70,7 @@ class Lab:
         theme.apply(self.app, self.dark)
         self.window = MainWindow()
         self.window.show_error = lambda *text: print("ERROR", *text)  # a dialog would block
+        self.window.resize(1200, 860)  # the virtual screen is lower than a real one
         self.window.show()
 
     def until(self, condition, seconds):

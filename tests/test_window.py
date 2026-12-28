@@ -1048,10 +1048,12 @@ def test_generator_tracks(window, editing, monkeypatch):
     assert [row for row in range(4) if not table.isRowHidden(row)] == [3]
     dialog.untick_button.click()
     assert dialog.plan.unticked == {"track04_1"} and dialog.ticked.text() == "1 not ticked"
-    assert not dialog.reasons["waypointrace"].isHidden()
+    assert dialog.problem.text() == "No ticked track allows Waypoint Race."
+    assert dialog.counts["waypointrace"].property("bad")
     assert not dialog.generate_button.isEnabled()
     table.item(3, 0).setCheckState(Qt.CheckState.Checked)
-    assert dialog.reasons["waypointrace"].isHidden() and dialog.generate_button.isEnabled()
+    assert not dialog.counts["waypointrace"].property("bad")
+    assert "No ticked" not in dialog.problem.text() and dialog.generate_button.isEnabled()
     dialog.search.clear()
     table.item(0, 3).setData(Qt.ItemDataRole.EditRole, 12)
     assert dialog.plan.laps["track01_1"] == 12
@@ -1082,16 +1084,22 @@ def test_generator_tracks(window, editing, monkeypatch):
 def test_generator_derbies_and_order(window, editing):
     dialog = GeneratorDialog(editing, Plan())
     dialog.name.setText("mix")
+    dialog.show()
+    QApplication.processEvents()
+    fields = (*dialog.counts.values(), dialog.order)
+    places = {box: box.mapTo(dialog, QPoint(0, 0)) for box in fields}
+    assert not any(check.isEnabled() for check in dialog.derbies.values())
     dialog.counts["derby"].setValue(4)
     assert dialog.generate_button.isEnabled()
     for check in dialog.derbies.values():
         check.click()
-    assert "type of derby" in dialog.reasons["derby"].text()
-    assert not dialog.reasons["derby"].isHidden() and not dialog.generate_button.isEnabled()
+    assert "type of derby" in dialog.problem.text() and not dialog.generate_button.isEnabled()
+    QApplication.processEvents()
+    assert all(box.mapTo(dialog, QPoint(0, 0)) == place for box, place in places.items())
     dialog.derbies["deathmatch"].click()
     assert dialog.plan.derbies == {"deathmatch"} and dialog.generate_button.isEnabled()
     dialog.untick_button.click()
-    assert "No ticked track" in dialog.reasons["derby"].text()
+    assert dialog.problem.text() == "No ticked track allows Derby."
     dialog.order.setCurrentIndex(dialog.order.findData("types"))
     assert dialog.plan.order == "types"
 
@@ -1840,7 +1848,7 @@ def test_server_build_in_settings(window, library):
     text = manifest.read_text("utf-8")
     manifest.write_text(text + '\n"buildid"\t\t"123"\n', "utf-8")
     window.reload()
-    assert window.settings.build.text().startswith("123 (the app was last tested with")
+    assert window.settings.build.text().startswith("Build 123 (the app was last tested with")
     manifest.write_text(text + f'\n"buildid"\t\t"{steam.TESTED_BUILD}"\n', "utf-8")
     window.reload()
     assert "tested with this version" in window.settings.build.text()
@@ -3120,6 +3128,7 @@ def test_wheel_changes_only_a_clicked_field(window):
         wheel(window.mode, notches)
         assert box.value() == before and window.mode.currentIndex() == mode
     assert not box.hasFocus() and not window.mode.hasFocus()
+    window.server_page.ensureWidgetVisible(box)
     QTest.mouseClick(box.lineEdit(), Qt.MouseButton.LeftButton)
     box.setValue(1111)
     wheel(box.lineEdit(), 1)
@@ -3350,3 +3359,17 @@ def test_a_long_name_in_a_dropdown_ends_in_an_ellipsis(window):
     box.setCurrentIndex(1)
     assert box.shown_text().endswith("…")
     assert not box.grab().isNull()
+
+
+def test_cups_from_the_page_and_its_menu(window, cups):
+    page = window.events.cups_page
+    window.events.tree.setCurrentItem(window.events.cup_group)
+    before = len(window.events.cups.items)
+    page.new_button.click()
+    assert len(window.events.cups.items) == before + 1 and page.shown_cup == before
+    name = window.events.cups.get(before, "name")
+    assert page.move_actions[-1].isEnabled() and not page.move_actions[1].isEnabled()
+    page.move_actions[-1].trigger()
+    assert page.shown_cup == before - 1
+    assert window.events.cups.get(before - 1, "name") == name
+    assert page.move_actions[1].isEnabled()

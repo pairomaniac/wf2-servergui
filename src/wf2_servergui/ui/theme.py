@@ -46,7 +46,7 @@ DARK = {
     "muted": "#a59f9a",
     "disabled": "#6d7075",
     "border": "#3d454d",
-    "danger": "#b5564f",
+    "danger": "#e5837b",
     "highlight": "#386485",
     "link": "#7ca9c1",
     "bar": "#1f3d55",
@@ -75,7 +75,7 @@ QSpinBox[bad="true"] {{ color: {danger}; border-color: {danger}; }}
 QLabel#good {{ color: {good}; font-weight: bold; }}
 #side {{ background: {panel}; }}
 
-QGroupBox {{ border: none; margin-top: 24px; font-weight: bold; }}
+QGroupBox {{ border: none; margin-top: 30px; font-weight: bold; }}
 QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: -2px;
     padding: 2px 0;
 }}
@@ -84,7 +84,7 @@ QGroupBox * {{ font-weight: normal; }}
 QTabWidget::pane {{ border: none; border-top: 1px solid {border}; }}
 QTabWidget::tab-bar {{ left: 4px; }}
 QTabBar::tab {{
-    padding: 8px 12px 6px; color: {muted}; background: transparent;
+    padding: 10px 16px 8px; color: {muted}; background: transparent;
     border: none; border-bottom: 3px solid transparent;
 }}
 QTabBar::tab:hover, QTabBar::tab:focus {{ color: {text}; }}
@@ -92,24 +92,24 @@ QTabBar::tab:selected {{ color: {text}; border-bottom-color: {orange}; }}
 QTabBar::tab:disabled {{ color: {disabled}; }}
 
 #sidebar {{ background: {window}; border: none; outline: none; }}
-#sidebar::item {{ padding: 4px 6px; }}
+#sidebar::item {{ padding: 0 6px; }}
 #sidebar::item:hover:!selected {{ background: {header}; }}
 #sidebar::item:selected {{ background: {highlight}; color: #ffffff; }}
 #sidebar::branch {{ background: {window}; }}
 QTableView, QListView {{ border: 1px solid {border}; outline: none; }}
-QListView::item {{ padding: 2px 0; }}
+QListView::item {{ padding: 4px 0; }}
 QHeaderView {{ background: {header}; border: none; }}
 QHeaderView::section {{
-    background: {header}; color: {muted}; border: none; padding: 4px;
+    background: {header}; color: {muted}; border: none; padding: 7px 4px;
 }}
 
-#races QHeaderView::section {{ padding: 4px 8px; }}
+#races QHeaderView::section {{ padding: 7px 8px; }}
 
 QLineEdit, QPlainTextEdit, QAbstractSpinBox, QComboBox {{
-    background: {input}; color: {text}; border: 1px solid {border}; padding: 4px 6px;
+    background: {input}; color: {text}; border: 1px solid {border}; padding: 5px 6px;
 }}
 QPlainTextEdit {{ padding: 1px 2px; }}
-QAbstractSpinBox {{ padding: 3px 0 3px 4px; }}
+QAbstractSpinBox {{ padding: 4px 0 4px 4px; }}
 QComboBox {{ padding-left: 8px; }}
 QLineEdit:focus, QPlainTextEdit:focus, QAbstractSpinBox:focus, QComboBox:focus {{
     border-color: {focus};
@@ -125,9 +125,9 @@ QComboBox::down-arrow {{ image: url({down}); width: 12px; height: 12px; }}
 QComboBox::down-arrow:disabled {{ image: url({down_off}); }}
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{
     subcontrol-origin: padding; subcontrol-position: center right;
-    width: 22px; height: 18px; border: none; background: transparent;
+    width: 26px; height: 24px; border: none; background: transparent;
 }}
-QAbstractSpinBox::down-button {{ right: 22px; }}
+QAbstractSpinBox::down-button {{ right: 26px; }}
 QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {{ background: {header}; }}
 QAbstractSpinBox::up-arrow {{ image: url({plus}); width: 12px; height: 12px; }}
 QAbstractSpinBox::down-arrow {{ image: url({minus}); width: 12px; height: 12px; }}
@@ -138,7 +138,7 @@ QAbstractSpinBox::down-arrow:disabled, QAbstractSpinBox::down-arrow:off {{
 
 QCheckBox {{ spacing: 8px; }}
 QCheckBox::indicator, QAbstractItemView::indicator {{
-    width: 14px; height: 14px; border: 1px solid {muted}; background: {input};
+    width: 16px; height: 16px; border: 1px solid {muted}; background: {input};
 }}
 QCheckBox::indicator:checked, QAbstractItemView::indicator:checked {{
     background: {highlight}; border-color: {highlight}; image: url({check});
@@ -153,7 +153,7 @@ QCheckBox::indicator:checked:disabled, QAbstractItemView::indicator:checked:disa
 
 /* The same size in every state: a button keeps the width that it was first given. */
 QPushButton {{
-    background: {button}; color: {text}; border: 1px solid {border}; padding: 5px 14px;
+    background: {button}; color: {text}; border: 1px solid {border}; padding: 6px 16px;
 }}
 QPushButton:hover {{ background: {base}; }}
 QPushButton:pressed {{ background: {border}; }}
@@ -167,7 +167,7 @@ QPushButton::menu-indicator {{
 QPushButton::menu-indicator:disabled {{ image: url({down_off}); }}
 QPushButton#link, QPushButton#dangerLink {{
     background: transparent; border: 1px solid transparent; color: {link};
-    padding: 2px 4px;
+    padding: 4px 6px;
 }}
 QPushButton#dangerLink {{ color: {danger}; }}
 QPushButton#link:hover, QPushButton#dangerLink:hover {{ background: {header}; }}
@@ -189,13 +189,13 @@ QPushButton#rowButton {{
 }}
 QPushButton#rowButton:hover, QPushButton#rowButton:focus {{ border-color: #ffffff; }}
 QPushButton#rowButton:disabled {{ color: #a9bccb; }}
-QPushButton#choice {{ background: {input}; padding: 5px 4px; }}
+QPushButton#choice {{ background: {input}; padding: 6px 4px; }}
 QPushButton#choice:checked {{ background: {chosen}; border-color: {focus}; color: {link}; }}
-QPushButton#choice:focus {{ border: 2px solid {focus}; padding: 4px 3px; }}
+QPushButton#choice:focus {{ border: 2px solid {focus}; padding: 5px 3px; }}
 QPushButton#choice:disabled {{ color: {disabled}; border-color: {border}; }}
-QPushButton#cross {{ padding: 5px 0; }}
+QPushButton#cross {{ padding: 6px 0; }}
 QPushButton#danger:enabled {{ border-color: {danger}; }}
-QPushButton#danger:enabled:focus {{ border: 2px solid {danger}; padding: 4px 13px; }}
+QPushButton#danger:enabled:focus {{ border: 2px solid {danger}; padding: 5px 15px; }}
 #bar QPushButton, #bar QComboBox {{
     background: rgba(255, 255, 255, 36); color: #ffffff; border-color: transparent;
 }}
@@ -210,7 +210,7 @@ QPushButton#primary:enabled {{ background: #f2a942; color: #2a1c08; border-color
 QPushButton#primary::menu-indicator:enabled {{ image: url({down_dark}); }}
 QPushButton#primary:enabled:hover {{ background: #f6b75c; }}
 QPushButton#primary:enabled:pressed {{ background: #dd9430; }}
-QPushButton#primary:enabled:focus {{ border: 2px solid #8a5410; padding: 4px 13px; }}
+QPushButton#primary:enabled:focus {{ border: 2px solid #8a5410; padding: 5px 15px; }}
 """
 # Lines on a square of 12 by 12. A style sheet takes its symbols only from files.
 SHAPES = {

@@ -45,10 +45,10 @@ from .row_button import selected
 from .tracks_page import TracksPage
 
 SHOW = Qt.ItemDataRole.UserRole  # function that shows the entry on the right
-EDGE = 34  # width of the second column
-PLUS = 20  # size of the + buttons
+EDGE = 38  # width of the second column
+PLUS = 24  # size of the + buttons
 HANDLE = "≡"
-COMPACT_DIGITS = 118  # a tab narrower than so many digits has the small window's layout
+COMPACT = 670, 51  # pixels and digits: a narrower tab has the small window's layout
 SMALLEST = 690
 KEY = SHOW + 1  # tells the entries apart, also after the files are read again
 
@@ -118,10 +118,11 @@ class EventsTab(QWidget):
         split = QSplitter()
         split.addWidget(self.tree)
         split.addWidget(right)
-        split.setSizes([190, 850])
+        split.setSizes([210, 930])
         split.setStretchFactor(1, 1)
         split.setChildrenCollapsible(False)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 12)
         layout.addWidget(split, 1)
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802
@@ -131,7 +132,8 @@ class EventsTab(QWidget):
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         super().resizeEvent(event)
-        compact = self.width() < COMPACT_DIGITS * self.fontMetrics().horizontalAdvance("0")
+        pixels, digits = COMPACT
+        compact = self.width() < pixels + digits * self.fontMetrics().horizontalAdvance("0")
         if compact != self.compact:
             self.compact = compact
             self.tree.setVisible(not compact)
@@ -279,6 +281,7 @@ class EventsTab(QWidget):
         key: str,
     ) -> QTreeWidgetItem:
         item = QTreeWidgetItem(parent, [text])
+        item.setSizeHint(0, QSize(0, max(PLUS + 6, self.fontMetrics().height() + 14)))
         item.setData(0, SHOW, lambda: self.open_page(page, show))
         item.setData(0, KEY, key)
         return item

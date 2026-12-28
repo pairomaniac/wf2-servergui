@@ -48,6 +48,8 @@ class LogTab(QWidget):
         bottom.addWidget(self.button)
         bottom.addWidget(self.chat_button)
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 12)
+        layout.setSpacing(10)
         layout.addLayout(top)
         layout.addWidget(self.text)
         layout.addLayout(bottom)

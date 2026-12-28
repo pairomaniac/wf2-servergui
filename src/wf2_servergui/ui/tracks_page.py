@@ -23,6 +23,7 @@ from wf2_servergui.core.tracks import Track
 from .event_editor import MODES, mode_name, short_types
 from .race_page import RacePage, text_label
 from .race_table import HEADERS, MODE, RACE, TRACK
+from .section import PADDING
 from .title import Title
 from .track_map import TrackMapView
 
@@ -71,7 +72,8 @@ class TracksPage(RacePage):
         self.about = text_label()
         details = QWidget()
         layout = QVBoxLayout(details)
-        layout.setContentsMargins(12, 8, 12, 10)
+        layout.setContentsMargins(*PADDING)
+        layout.setSpacing(10)
         for widget in (self.heading, self.layout_name, self.map):
             layout.addWidget(widget)
         row = QHBoxLayout()

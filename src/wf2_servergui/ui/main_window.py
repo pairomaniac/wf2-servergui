@@ -58,7 +58,7 @@ from .notice import Notice, NoticeBar
 from .players_dialog import PlayersDialog
 from .race_dialog import RaceDialog
 from .roles_tab import RolesTab
-from .section import Scroll
+from .section import Scroll, resize_to
 from .server_tab import ServerTab
 from .settings_tab import SettingsTab
 from .wheel import WheelGuard
@@ -81,7 +81,7 @@ class MainWindow(QMainWindow):
     def __init__(self) -> None:
         super().__init__()
         self.setWindowTitle(f"{update.NAME} {update.VERSION}")
-        self.resize(1080, 760)
+        resize_to(self, 1200, 860)
         self.setMinimumHeight(460)  # the pages can be lower than is of use, because they scroll
         self.config: ServerConfig | None = None
         self.running = False
@@ -131,7 +131,7 @@ class MainWindow(QMainWindow):
         bar = QFrame()
         bar.setObjectName("bar")
         top = QHBoxLayout(bar)
-        top.setContentsMargins(12, 7, 12, 7)
+        top.setContentsMargins(16, 10, 16, 10)
         top.setSpacing(8)
         top.addWidget(logo)
         top.addSpacing(10)
@@ -227,8 +227,8 @@ class MainWindow(QMainWindow):
         foot = QFrame()
         foot.setObjectName("bottom")
         bottom = QHBoxLayout(foot)
-        bottom.setContentsMargins(12, 8, 12, 8)
-        bottom.setSpacing(6)
+        bottom.setContentsMargins(16, 10, 16, 10)
+        bottom.setSpacing(8)
         bottom.addWidget(self.changes, 1)
         bottom.addWidget(self.apply_button)
         bottom.addWidget(self.revert_button)

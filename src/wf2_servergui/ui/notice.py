@@ -14,7 +14,7 @@ class Notice(QFrame):
         self.label.setWordWrap(True)
         self.label.setTextFormat(Qt.TextFormat.PlainText)
         row = QHBoxLayout(self)
-        row.setContentsMargins(8, 5, 12, 5)
+        row.setContentsMargins(12, 7, 16, 7)
         row.addWidget(self.label, 1)
         for button in buttons:
             row.addWidget(button)

@@ -17,6 +17,7 @@ from wf2_servergui.core.privileges import ROLES
 from .duration import duration_text
 from .roles_tab import ban_fields, name, show, table
 from .row_button import selected
+from .section import roomy
 from .wheel import WheelGuard
 
 
@@ -31,7 +32,7 @@ class PlayersDialog(QDialog):
     def __init__(self, parent: QWidget) -> None:
         super().__init__(parent)
         self.setWindowTitle("Players")
-        self.resize(780, 420)
+        self.resize(860, 480)
         self.players: list[Player] = []
         self.ready = False
         self.note = QLabel()
@@ -67,6 +68,7 @@ class PlayersDialog(QDialog):
         for widget in (self.ban_type, self.minutes, self.permanent, self.ban_button):
             row.addWidget(widget)
         layout = QVBoxLayout(self)
+        roomy(layout)
         layout.addLayout(top)
         layout.addWidget(self.table, 1)
         layout.addLayout(row)

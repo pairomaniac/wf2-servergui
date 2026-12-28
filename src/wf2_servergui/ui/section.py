@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (
     QGridLayout,
     QGroupBox,
     QLabel,
+    QLayout,
     QPushButton,
     QScrollArea,
     QScrollBar,
@@ -23,7 +24,10 @@ from PySide6.QtWidgets import (
 )
 
 GAP = 8  # between the heading and its line
-SIDE_WIDTH = 322
+SIDE_WIDTH = 344
+PADDING = (16, 12, 16, 16)  # inside a panel
+ROWS = 12  # between fields below each other
+SECTIONS = 18  # between groups of fields
 
 
 class Dropdown(QComboBox):
@@ -99,8 +103,8 @@ def panel(*sections: Section) -> QFrame:
     frame = QFrame()
     frame.setObjectName("panel")
     layout = QVBoxLayout(frame)
-    layout.setContentsMargins(12, 6, 12, 10)
-    layout.setSpacing(8)
+    layout.setContentsMargins(*PADDING)
+    layout.setSpacing(SECTIONS)
     for section in sections:
         layout.addWidget(section)
         section.layout().setContentsMargins(0, 0, 0, 0)  # in line with the heading
@@ -157,7 +161,7 @@ def labelled(label: str, *widgets: QWidget) -> QWidget:
     box = QWidget()
     layout = QVBoxLayout(box)
     layout.setContentsMargins(0, 0, 0, 0)
-    layout.setSpacing(2)
+    layout.setSpacing(4)
     text = QLabel(label)
     text.setObjectName("muted")
     text.setBuddy(widgets[0])
@@ -172,8 +176,8 @@ def pairs(*fields: QWidget) -> QGridLayout:
     """Two columns of the same width."""
     grid = QGridLayout()
     grid.setContentsMargins(0, 0, 0, 0)
-    grid.setHorizontalSpacing(10)
-    grid.setVerticalSpacing(6)
+    grid.setHorizontalSpacing(12)
+    grid.setVerticalSpacing(ROWS)
     for number, each in enumerate(fields):
         grid.addWidget(each, number // 2, number % 2, Qt.AlignmentFlag.AlignTop)
     grid.setColumnStretch(0, 1)
@@ -187,11 +191,12 @@ def two_parts(first: list, second: list) -> QBoxLayout:
     A direction from left to right puts the two beside each other.
     """
     parts = QBoxLayout(QBoxLayout.Direction.TopToBottom)
-    parts.setSpacing(8)
+    parts.setSpacing(SECTIONS)
     for contents in (first, second):
         part = QWidget()
         layout = QVBoxLayout(part)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(ROWS)
         for each in contents:
             if isinstance(each, QWidget):
                 layout.addWidget(each)
@@ -204,7 +209,18 @@ def two_parts(first: list, second: list) -> QBoxLayout:
 def set_beside(parts: QBoxLayout, beside: bool) -> None:
     ways = QBoxLayout.Direction
     parts.setDirection(ways.LeftToRight if beside else ways.TopToBottom)
-    parts.setSpacing(24 if beside else 8)
+    parts.setSpacing(28 if beside else SECTIONS)
+
+
+def roomy(layout: QLayout) -> None:
+    """The edges and gaps of a dialog."""
+    layout.setContentsMargins(16, 16, 16, 16)
+    layout.setSpacing(ROWS)
+
+
+def resize_to(window: QWidget, width: int, height: int) -> None:
+    """But not higher than the screen has room for."""
+    window.resize(width, min(height, window.screen().availableGeometry().height() - 60))
 
 
 def link(text: str, danger: bool = False) -> QPushButton:

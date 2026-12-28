@@ -21,6 +21,8 @@ from PySide6.QtWidgets import (
 from wf2_servergui.core.errors import details
 from wf2_servergui.core.update import PROJECT
 
+from .section import roomy
+
 
 class ErrorWindow(QDialog):
     def __init__(self, parent: QWidget | None, text: str) -> None:
@@ -54,6 +56,7 @@ class ErrorWindow(QDialog):
         row.addStretch()
         row.addWidget(close)
         layout = QVBoxLayout(self)
+        roomy(layout)
         layout.addWidget(note)
         layout.addWidget(self.text, 1)
         layout.addLayout(row)

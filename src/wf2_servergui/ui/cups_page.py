@@ -26,6 +26,8 @@ class CupsPage(RacePage):
         self.end_button = QPushButton("End cup")
         self.end_button.setToolTip("Ends the cup that is being played, whichever it is")
         self.end_button.clicked.connect(lambda: tab.change.emit(["cup abandon"], {}))
+        self.new_button = QPushButton("New cup")
+        self.new_button.clicked.connect(self.new_cup)
         self.import_button = QPushButton("Import…")
         self.import_button.setToolTip("Copy cups or event loops from files")
         self.import_button.clicked.connect(tab.import_files)
@@ -34,6 +36,12 @@ class CupsPage(RacePage):
         menu.setToolTipsVisible(True)
         self.duplicate_action = menu.addAction("Duplicate cup")
         self.duplicate_action.triggered.connect(self.duplicate)
+        self.move_actions = {}
+        for text, step in (("Move up", -1), ("Move down", 1)):  # a small window has no list
+            self.move_actions[step] = action = menu.addAction(text)
+            action.triggered.connect(
+                lambda _=False, step=step: self.move_cup(self.shown_cup, self.shown_cup + step)
+            )
         self.remove_action = menu.addAction("Remove cup")
         self.remove_action.triggered.connect(self.remove)
         self.reset_action = menu.addAction("Reset cups…")
@@ -48,6 +56,7 @@ class CupsPage(RacePage):
         for button in (
             self.start_button,
             self.end_button,
+            self.new_button,
             self.import_button,
             self.more_button,
             self.edit_races_button,
@@ -158,6 +167,10 @@ class CupsPage(RacePage):
             action.setEnabled(not tab.locked)
         if cups and cups.full:
             self.duplicate_action.setEnabled(False)
+        for step, action in self.move_actions.items():
+            action.setVisible(cup >= 0)
+            there = cups is not None and 0 <= cup + step < len(cups.items)
+            action.setEnabled(there and not tab.locked)
         self.reset_action.setVisible(cup < 0 and (tab.save_dir / FILE_NAME).exists())
         self.reset_action.setEnabled(not (tab.locked or tab.running))
         self.more_button.setVisible(cup >= 0 or self.reset_action.isVisible())
@@ -165,6 +178,8 @@ class CupsPage(RacePage):
         self.start_button.setVisible(cup >= 0 and tab.can_send)
         self.start_button.setEnabled(ready and not waits)
         self.start_button.setToolTip(waits)
+        self.new_button.setVisible(cup < 0)
+        self.new_button.setEnabled(tab.new_cup_button.isEnabled())
         self.import_button.setVisible(cup < 0)
         self.import_button.setEnabled(not tab.locked)
         self.end_button.setVisible(tab.can_send)

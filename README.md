@@ -176,7 +176,8 @@ A cup is an event loop with points. You can set:
 - whether bots score
 - which cars are allowed or banned
 
-**+** beside **Cups** makes a new cup. Drag the cups to change their order. The
+**+** beside **Cups** makes a new cup. Drag the cups to change their order, or
+use **Move up** and **Move down** in the **⋯** menu. The
 server takes nine cups at most.
 
 **Edit races** opens the cup's races as an event loop. The races of the

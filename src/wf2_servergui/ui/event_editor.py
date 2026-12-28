@@ -2,6 +2,7 @@ from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
+    QGridLayout,
     QHBoxLayout,
     QLabel,
     QMenu,
@@ -18,7 +19,17 @@ from wf2_servergui.core.server_config import set_flag, split_flags
 from wf2_servergui.core.tracks import ALL_CARS, DERBIES, SINGLES, Track
 
 from .car_rules import CarsDialog, summary
-from .section import Dropdown, Section, labelled, link, pairs, set_beside, two_parts
+from .section import (
+    PADDING,
+    ROWS,
+    Dropdown,
+    Section,
+    labelled,
+    link,
+    pairs,
+    set_beside,
+    two_parts,
+)
 from .title import Title
 
 MODES = {  # as the game shows them: no readable file has these names
@@ -192,6 +203,7 @@ class EventEditor(QWidget):
         )
         race.setLayout(self.race_grid)
         cars_layout = QVBoxLayout(cars)
+        cars_layout.setSpacing(ROWS)
         cars_layout.addLayout(
             pairs(
                 labelled("Bots drive", self.car_set, self.car),
@@ -208,12 +220,17 @@ class EventEditor(QWidget):
             row.addWidget(button)
         cars_layout.addLayout(row)
         cars_layout.addWidget(self.class_note)
-        checks = QVBoxLayout(allowed)
-        for check in self.flags.values():
-            checks.addWidget(check)
-        checks.addWidget(self.flag_note)
+        checks = QGridLayout(allowed)
+        checks.setHorizontalSpacing(12)
+        checks.setVerticalSpacing(10)
+        for number, check in enumerate(self.flags.values()):
+            checks.addWidget(check, number // 2, number % 2)
+        checks.addWidget(self.flag_note, len(self.flags), 0, 1, 2)
+        for column in (0, 1):
+            checks.setColumnStretch(column, 1)
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(12, 8, 12, 10)
+        layout.setContentsMargins(*PADDING)
+        layout.setSpacing(ROWS)
         layout.addLayout(head)
         for section in (race, cars, allowed):
             section.layout().setContentsMargins(0, 0, 0, 0)

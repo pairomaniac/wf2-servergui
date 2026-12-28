@@ -35,7 +35,7 @@ from wf2_servergui.core.server_config import BAN_DURATION
 
 from .duration import DAY, DurationBox
 from .row_button import RowButton, selected
-from .section import Section, labelled, panel
+from .section import ROWS, Section, labelled, panel
 
 NARROW = 120  # digits: below this width the lists are above each other
 
@@ -78,9 +78,10 @@ class RolesTab(QWidget):
         self.ban_id.textChanged.connect(self.name_buttons)
 
         layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 12, 12, 12)
         layout.addWidget(self.error)
         self.lists = QBoxLayout(QBoxLayout.Direction.LeftToRight)
-        self.lists.setSpacing(10)
+        self.lists.setSpacing(12)
         layout.addLayout(self.lists, 1)
         for title, entries, fields, stretch in (
             (
@@ -104,9 +105,11 @@ class RolesTab(QWidget):
         ):
             section = Section(title)
             row = QHBoxLayout()
+            row.setSpacing(10)
             for number, field in enumerate(fields):
                 row.addWidget(field, 0 if number else 1, Qt.AlignmentFlag.AlignBottom)
             inside = QVBoxLayout(section)
+            inside.setSpacing(ROWS)
             inside.addLayout(row)
             inside.addWidget(entries, 1)
             frame = panel(section)
@@ -291,6 +294,7 @@ def table(headers: list[str]) -> QTableWidget:
     widget.setMinimumHeight(150)  # some rows. In a small window the page scrolls.
     widget.setHorizontalHeaderLabels(headers)
     widget.verticalHeader().hide()
+    widget.verticalHeader().setDefaultSectionSize(widget.fontMetrics().height() + 16)
     widget.setShowGrid(False)
     widget.setAlternatingRowColors(True)
     widget.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)

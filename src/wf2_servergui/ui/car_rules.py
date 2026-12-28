@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
 
 from wf2_servergui.core.cars import ALL, EXCEPT, ONLY
 
+from .section import roomy
 from .wheel import WheelGuard
 
 LABELS = {ALL: "All cars", ONLY: "Only the ticked cars", EXCEPT: "All but the ticked cars"}
@@ -47,6 +48,7 @@ class CarRulesBox(QWidget):
         self.note.setWordWrap(True)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
+        layout.setSpacing(10)
         layout.addWidget(self.rule)
         layout.addWidget(self.cars, 1)
         layout.addWidget(self.note)
@@ -104,7 +106,7 @@ class CarsDialog(QDialog):
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Allowed cars")
-        self.resize(320, 480)
+        self.resize(380, 540)
         self.box = CarRulesBox()
         self.box.load(rules, names)
         button = QDialogButtonBox.StandardButton
@@ -113,6 +115,7 @@ class CarsDialog(QDialog):
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
+        roomy(layout)
         layout.addWidget(self.box, 1)
         if note:
             label = QLabel(note)

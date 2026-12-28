@@ -40,6 +40,8 @@ class LoopsPage(RacePage):
         self.use_button = QPushButton("Use this")
         self.use_button.setToolTip("Make this the event loop that the server runs")
         self.use_button.clicked.connect(self.use_loop)
+        self.new_button = QPushButton("New event loop…")
+        self.new_button.clicked.connect(lambda: tab.create(None))
         self.shuffle_button = QPushButton("Shuffle")
         self.shuffle_button.setToolTip("Put the races in a random order")
         self.shuffle_button.clicked.connect(self.shuffle)
@@ -66,6 +68,7 @@ class LoopsPage(RacePage):
         self.add_button.clicked.connect(tab.open_tracks)
         for button in (
             self.use_button,
+            self.new_button,
             self.shuffle_button,
             self.generate_button,
             self.import_button,
@@ -234,6 +237,8 @@ class LoopsPage(RacePage):
         self.update_use_button(count)
         self.generate_button.setVisible(loop is not None or name is None)
         self.generate_button.setEnabled(not tab.locked and bool(tab.tracks))
+        self.new_button.setVisible(name is None)
+        self.new_button.setEnabled(tab.new_loop_action.isEnabled())
         self.import_button.setVisible(name is None)
         self.import_button.setEnabled(not tab.locked)
         self.shuffle_button.setVisible(loop is not None)
