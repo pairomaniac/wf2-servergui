@@ -22,7 +22,6 @@ def main() -> int:
     app.setWindowIcon(QIcon(str(ICON)))
     follow_system(app)
     window = MainWindow()
-    window.setWindowTitle(f"{window.windowTitle()} {VERSION}")
     window.show()
     if "--selfcheck" in sys.argv:  # used by the build: everything loads and the window opens
         app.processEvents()

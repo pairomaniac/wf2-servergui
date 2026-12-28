@@ -1,6 +1,6 @@
 # Notes
 
-This document says how the GUI is meant to work.
+This document says how the app is meant to work.
 [FORMATS.md](FORMATS.md) has the facts about the server that these choices rest on.
 
 ## Settings
@@ -18,7 +18,7 @@ and extra launch parameters.
 - Proton is chosen from the installed versions, under the names that Steam shows: from `appmanifest_*.acf` for Valve's
   own and `compatibilitytool.vdf` for others. A saved one that is gone stays in the list and cannot be saved.
 - Extra parameters: parse to a list with `shlex` (on Windows backslashes are literal), pass as a list,
-  never `shell=True`. Reject `--server`, `--local-server` and `--save-dir`; the GUI sets those.
+  never `shell=True`. Reject `--server`, `--local-server` and `--save-dir`; the app sets those.
   Show the resulting command.
 - `--save-dir` only when it differs from the default. Under Proton convert it to `Z:\...`.
   Warn about spaces.
@@ -53,6 +53,15 @@ shows the progress. *Update server* runs the same command again.
 key art: slate blue for the top bar and selections, dust greys for the background. Orange is only for the
 main action (*Start server*, *Save*) and the open tab. Buttons that remove, delete or reset have a red border. The logo uses the game's
 wordmark and key art. No other game images are shipped.
+
+## Name and notices
+
+The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only for the command, files and repository.
+
+- Notices are under the top bar, one row each with its own buttons (`ui/notice.py`). Problems come first and have a red
+  edge. The one about a new version can be hidden until the next start.
+- A page that is locked while the server runs says so itself, in grey at its top.
+- Results of an action are in the status bar for some seconds.
 
 ## Loading and saving
 
@@ -163,12 +172,12 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Console control
 
-- `core/console/console.exe` types a command into the server's console. The GUI runs it directly on Windows
+- `core/console/console.exe` types a command into the server's console. The app runs it directly on Windows
   and in the server's Proton prefix on Linux (FORMATS.md, *Console control on Linux*).
-- The GUI starts the server with the chosen Proton, or with the one that last used the prefix. Commands
+- The app starts the server with the chosen Proton, or with the one that last used the prefix. Commands
   always use the one that last used the prefix: that is the one the running server uses.
-- The server runs in a session of its own and stays up when the GUI is closed.
-- The server's window is hidden when the GUI starts it. The helper then returns the answer to a command, and the
+- The server runs in a session of its own and stays up when the app is closed.
+- The server's window is hidden when the app starts it. The helper then returns the answer to a command, and the
   Log tab shows it. If the window is visible, as when Steam started the server, its text is left alone.
 - The password is masked in the answers to `print_config` and `password`.
 - *Stop server* sends `shutdown` again, for up to 15 seconds, until the server answers that it is stopping: a server

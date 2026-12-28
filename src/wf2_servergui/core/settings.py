@@ -66,5 +66,5 @@ def parse_extra_arguments(text: str) -> list[str]:
     arguments = platform.split_arguments(text)
     for argument in arguments:
         if argument.split("=")[0].lower() in RESERVED:
-            raise ValueError(f"{argument.split('=')[0]} is set by the GUI")
+            raise ValueError(f"{argument.split('=')[0]} is set by the app")
     return arguments

@@ -1,4 +1,4 @@
-# wf2-servergui
+# Wreckfest 2 ServerGUI (wf2-servergui)
 
 PySide6 desktop GUI for configuring and running a Wreckfest 2 dedicated server.
 Must work on both Windows and Linux (Steam/Proton). It is a small app: keep code, docs and
@@ -12,7 +12,7 @@ and the open questions. Ask about an open question, do not guess.
 
 - Run `.venv/bin/ruff check .` and `.venv/bin/pytest` before proposing a commit.
   A skipped test tested nothing; say which skipped.
-- The checks do not prove that the GUI works with a real server. Say what was not tried.
+- The checks do not prove that the app works with a real server. Say what was not tried.
 
 ## Changes
 

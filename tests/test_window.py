@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QFileDialog,
     QInputDialog,
     QMessageBox,
+    QPushButton,
     QScrollArea,
 )
 
@@ -505,7 +506,7 @@ def set_build(library, build):
 def test_untested_build_warns(window, library, save_dir):
     set_build(library, "5")
     window.reload()
-    assert "GUI was tested" not in window.notice.text()
+    assert "app was tested" not in window.notice.text()
     window.server.countdown.setValue(900)
     assert window.server.countdown.value() == 900
     assert "this is 5" in window.notice.text() and "countdown time" in window.notice.text()
@@ -536,7 +537,7 @@ def test_extra_parameters(window):
     assert window.settings.runs.text() == "Wreckfest2.exe --local-server --disable-eventloop"
     assert window.save_button.isEnabled()
     window.settings.extra.setText("--server")
-    assert "set by the GUI" in window.changes.text()
+    assert "set by the app" in window.changes.text()
     assert not window.save_button.isEnabled()
 
 
@@ -1186,7 +1187,6 @@ def test_notice_when_names_are_missing(window, processes):
     assert "could not be read" in window.notice.text()  # the fixture has no game data
     processes.append((5, [SERVER]))
     window.poll()
-    assert "Stop it to edit" in window.notice.text()
     assert "could not be read" in window.notice.text()
     window.names_missing = False
     window.refresh()
@@ -1199,7 +1199,7 @@ def test_server_build_in_settings(window, library):
     text = manifest.read_text("utf-8")
     manifest.write_text(text + '\n"buildid"\t\t"123"\n', "utf-8")
     window.reload()
-    assert window.settings.build.text().startswith("123 (the GUI was last tested with")
+    assert window.settings.build.text().startswith("123 (the app was last tested with")
     manifest.write_text(text + f'\n"buildid"\t\t"{steam.TESTED_BUILD}"\n', "utf-8")
     window.reload()
     assert "tested with this version" in window.settings.build.text()
@@ -1982,12 +1982,36 @@ def test_export_waits_for_saving(window):
 
 
 def test_new_version_notice(window):
-    assert window.release_button.isHidden()
+    assert window.release.isHidden()
     window.show_update("9.0", "")
     assert "ServerGUI 9.0 is out" in window.notice.text()
-    assert not window.release_button.isHidden() and not window.notice_bar.isHidden()
-    window.show_update("", "")
-    assert window.release_button.isHidden()
+    assert not window.release.isHidden()
+    (hide,) = [b for b in window.release.findChildren(QPushButton) if b.text() == "×"]
+    hide.click()
+    assert window.release.isHidden()
+
+
+def test_each_notice_has_its_own_row_and_problems_come_first(window):
+    window.show_update("9.0", "")
+    window.start_errors = ["Problem 1"]
+    window.refresh()
+    shown = [row for row in window.notice.rows if not row.isHidden()]
+    assert [row.objectName() for row in shown] == ["problem", "notice", "notice"]
+    assert "Problem 1" in shown[0].label.text() and "9.0" in shown[2].label.text()
+    assert shown[2].isAncestorOf(window.release_button)
+
+
+def test_locked_pages_say_why(window, processes):
+    notes = [page.running_note for page in (window.server, window.events, window.settings)]
+    assert all(note.isHidden() for note in notes)
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert not any(note.isHidden() for note in notes)
+    assert "running" not in window.notice.text()
+
+
+def test_window_has_the_name_of_the_app(window):
+    assert window.windowTitle() == f"Wreckfest 2 ServerGUI {update.VERSION}"
 
 
 @pytest.mark.parametrize(

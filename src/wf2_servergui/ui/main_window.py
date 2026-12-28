@@ -44,6 +44,7 @@ from wf2_servergui.core.tracks import (
 
 from .events_tab import EventsTab
 from .log_tab import LogTab
+from .notice import Notice, NoticeBar
 from .players_dialog import PlayersDialog
 from .race_dialog import RaceDialog
 from .roles_tab import RolesTab
@@ -67,7 +68,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle("Wreckfest 2 Server")
+        self.setWindowTitle(f"{update.NAME} {update.VERSION}")
         self.resize(1080, 760)
         self.config: ServerConfig | None = None
         self.running = False
@@ -91,7 +92,7 @@ class MainWindow(QMainWindow):
         picture.setDevicePixelRatio(ratio)
         logo = QLabel()
         logo.setPixmap(picture)
-        logo.setAccessibleName("Wreckfest 2 ServerGUI")
+        logo.setAccessibleName(update.NAME)
         self.state = QLabel()
         self.state.setTextFormat(Qt.TextFormat.RichText)
         self.state.setMinimumWidth(1)  # a long track name must not widen the window
@@ -128,8 +129,6 @@ class MainWindow(QMainWindow):
             self.kill_button,
         ):
             top.addWidget(widget)
-        self.notice = QLabel()
-        self.notice.setWordWrap(True)
         self.names_button = QPushButton("Update names")
         self.names_button.clicked.connect(self.update_names)
         self.install_button = QPushButton("Install in Steam")
@@ -143,15 +142,33 @@ class MainWindow(QMainWindow):
         self.release_button.clicked.connect(
             lambda: QDesktopServices.openUrl(QUrl(update.LATEST))
         )
-        self.notice_bar = QFrame()
-        self.notice_bar.setObjectName("notice")
-        row = QHBoxLayout(self.notice_bar)
-        row.setContentsMargins(12, 7, 12, 7)
-        row.addWidget(self.notice, 1)
-        row.addWidget(self.names_button)
-        row.addWidget(self.install_button)
-        row.addWidget(self.no_steam_button)
-        row.addWidget(self.release_button)
+        hide_button = QPushButton("×")
+        hide_button.setFixedWidth(28)
+        hide_button.setToolTip("Hide until the next start")
+        hide_button.setAccessibleName("Hide")
+        hide_button.clicked.connect(lambda: self.show_update("", ""))
+        self.missing = Notice(self.install_button, self.no_steam_button, problem=True)
+        self.config_notice = Notice(problem=True)
+        self.no_start = Notice(problem=True)
+        self.reported = Notice(self.names_button, problem=True)
+        self.unreachable = Notice()
+        self.found = Notice()
+        self.downloading = Notice()
+        self.untested = Notice()
+        self.ids_shown = Notice()
+        self.release = Notice(self.release_button, hide_button)
+        self.notice = NoticeBar(
+            self.missing,
+            self.config_notice,
+            self.no_start,
+            self.reported,
+            self.unreachable,
+            self.found,
+            self.downloading,
+            self.untested,
+            self.ids_shown,
+            self.release,
+        )
 
         self.server = ServerTab()
         self.events = EventsTab()
@@ -192,7 +209,7 @@ class MainWindow(QMainWindow):
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(0)
         layout.addWidget(bar)
-        layout.addWidget(self.notice_bar)
+        layout.addWidget(self.notice)
         content = QVBoxLayout()
         content.setContentsMargins(10, 8, 10, 10)
         content.setSpacing(8)
@@ -356,56 +373,56 @@ class MainWindow(QMainWindow):
         if self.running and (race := self.race_text()):
             text += f"<br>{escape(race)}"
         self.state.setText(text)
-        notices = []
         settings = self.settings.edited()
         missing = settings.find_server() is None
         in_steam = replace(settings, server_dir="").find_server() is not None
-        if self.installing:
-            notices.append("SteamCMD is downloading the server. Its own window shows the progress.")
-        elif missing:
-            notices.append(self.missing_text(bool(settings.server_dir), in_steam))
-        if self.config_error and self.new_save_dir():
-            notices.append("The server's files were found in the chosen folder. Save to open them.")
-        elif self.config_error:
-            if not (missing and self.save_dir is None):  # the server comes first
-                notices.append(self.config_error)
-        elif self.running:
-            notices.append(
-                "The server is running. Stop it to edit its settings and events: it reads those "
-                "only when it starts."
-            )
-        for file in self.roles.files():
-            notices += [f"The server will not start: {problem}." for problem in file.problems()]
-        if self.running and self.log.reachable() is False:
-            notices.append(self.unreachable_text())
-        if self.start_errors:
-            notices.append(f"The server reported: {summary(self.start_errors)}")
+        self.downloading.say(
+            "SteamCMD is downloading the server. Its own window shows the progress.",
+            self.installing,
+        )
+        self.missing.say(
+            self.missing_text(bool(settings.server_dir), in_steam), missing and not self.installing
+        )
+        found = bool(self.config_error) and self.new_save_dir()
+        self.found.say(
+            "The server's files were found in the chosen folder. Save to open them.", found
+        )
+        server_first = missing and self.save_dir is None
+        self.config_notice.say(self.config_error, not found and not server_first)
+        problems = [problem for file in self.roles.files() for problem in file.problems()]
+        self.no_start.say("\n".join(f"The server will not start: {each}." for each in problems))
+        self.unreachable.say(
+            self.unreachable_text(), self.running and self.log.reachable() is False
+        )
+        self.reported.say(
+            f"The server reported: {summary(self.start_errors)}", bool(self.start_errors)
+        )
         warnings = [
             f"{file.path.name}: {warning}"
             for file in {id(f): f for f in (*self.changed_files(), *self.roles.files())}.values()
             for warning in file.warnings()
         ]
-        if warnings:
-            notices.append(
-                f"The GUI was tested with server build {TESTED_BUILD}, and this is "
-                f"{self.build}. These can be saved, but the server may not accept them:\n"
-                + "\n".join(warnings)
-            )
-        if self.names_missing:
-            notices.append(
-                "Some track or car names could not be read from the server's files, so ids are "
-                "shown. A server update may have changed them. The Settings tab shows the build."
-            )
-        if self.new_version:
-            notices.append(f"ServerGUI {self.new_version} is out. This is {update.VERSION}.")
-        self.release_button.setVisible(bool(self.new_version))
-        self.notice.setText("\n".join(notices))
-        self.notice_bar.setVisible(bool(notices))
+        self.untested.say(
+            f"The app was tested with server build {TESTED_BUILD}, and this is {self.build}. "
+            "These can be saved, but the server may not accept them:\n" + "\n".join(warnings),
+            bool(warnings),
+        )
+        self.ids_shown.say(
+            "Some track or car names could not be read, so ids are shown. A server update may be "
+            "the cause.",
+            self.names_missing,
+        )
+        self.release.say(
+            f"{update.NAME} {self.new_version} is out. You have {update.VERSION}.",
+            bool(self.new_version),
+        )
         old_names = any("AI set path" in error for error in self.start_errors)
         self.names_button.setVisible(old_names and self.events.old_names_in_use())
         can_install = missing and not in_steam and not self.installing
         self.install_button.setVisible(can_install)
         self.no_steam_button.setVisible(can_install and steamcmd.AVAILABLE)
+        for page in (self.server, self.events, self.settings):
+            page.running_note.setVisible(self.running)
         for page in (self.server_page, self.events, self.roles):
             self.tabs.setTabEnabled(self.tabs.indexOf(page), self.config is not None)
         busy = self.running or self.starting_since is not None or self.installing
@@ -469,12 +486,12 @@ class MainWindow(QMainWindow):
         net = self.config.net if self.config else {}
         if net.get("public address"):
             return (
-                "The server did not find itself reachable from the internet. That may not "
-                "matter if players join through the public address."
+                "Not reachable from the internet. That may not matter if players join through "
+                "the public address."
             )
         return (
-            "The server did not find itself reachable from the internet. Forward UDP port "
-            f"{net.get('game port', 30100)} on your router to this computer."
+            f"Not reachable from the internet. Forward UDP port {net.get('game port', 30100)} on "
+            "your router to this computer."
         )
 
     def check_update(self) -> None:

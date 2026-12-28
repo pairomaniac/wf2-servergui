@@ -44,6 +44,7 @@ from wf2_servergui.core.tracks import DERBIES, Track, weathers
 
 from .cup_editor import CupEditor
 from .event_editor import MODES, EventEditor, mode_name
+from .notice import running_note
 from .track_map import TrackMapView
 
 HEADERS = ["#", "Track", "Layout", "Race", "Laps", "Time", "Bots"]
@@ -259,7 +260,10 @@ class EventsTab(QWidget):
         split.setSizes([260, 780])
         split.setStretchFactor(1, 1)
         split.setChildrenCollapsible(False)
-        QVBoxLayout(self).addWidget(split)
+        self.running_note = running_note("event loops and cups")
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.running_note)
+        layout.addWidget(split, 1)
 
     def set_game_data(
         self,

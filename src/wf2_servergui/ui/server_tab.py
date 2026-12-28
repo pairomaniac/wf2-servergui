@@ -36,6 +36,7 @@ from wf2_servergui.core.server_config import (
 
 from .duration import DurationBox
 from .event_editor import set_number
+from .notice import running_note
 
 OPTIONS = {  # flag: (label, tooltip)
     "leader enabled": (
@@ -190,11 +191,13 @@ class ServerTab(QWidget):
         grid.setColumnStretch(4, 1)
 
         layout = QGridLayout(self)
-        layout.addWidget(identity, 0, 0)
-        layout.addWidget(rotation, 1, 0)
-        layout.addWidget(flags, 0, 1, 2, 1)
-        layout.addWidget(bans, 2, 0, 1, 2)
-        layout.setRowStretch(3, 1)
+        self.running_note = running_note("these settings")
+        layout.addWidget(self.running_note, 0, 0, 1, 2)
+        layout.addWidget(identity, 1, 0)
+        layout.addWidget(rotation, 2, 0)
+        layout.addWidget(flags, 1, 1, 2, 1)
+        layout.addWidget(bans, 3, 0, 1, 2)
+        layout.setRowStretch(4, 1)
         layout.setColumnStretch(0, 3)
         layout.setColumnStretch(1, 2)
 

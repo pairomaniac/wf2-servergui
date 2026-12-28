@@ -21,7 +21,9 @@ from wf2_servergui.core.control import command_line
 from wf2_servergui.core.process import EXECUTABLE
 from wf2_servergui.core.settings import Settings
 from wf2_servergui.core.steam import TESTED_BUILD, is_steams, protons, server_build
-from wf2_servergui.core.update import PROJECT, VERSION
+from wf2_servergui.core.update import NAME, PROJECT, VERSION
+
+from .notice import running_note
 
 FOLDERS = [
     ("server_dir", "Server", Settings.find_server),
@@ -95,11 +97,13 @@ class SettingsTab(QWidget):
 
         about = QGroupBox("About")
         row = QHBoxLayout(about)
-        self.about = QLabel(f'ServerGUI {VERSION} · <a href="{PROJECT}">Project page on GitHub</a>')
+        self.about = QLabel(f'{NAME} {VERSION} · <a href="{PROJECT}">Project page on GitHub</a>')
         self.about.setOpenExternalLinks(True)
         row.addWidget(self.about)
 
+        self.running_note = running_note("these settings")
         layout = QVBoxLayout(self)
+        layout.addWidget(self.running_note)
         layout.addWidget(folders)
         layout.addWidget(launch)
         layout.addWidget(copy)
@@ -143,9 +147,9 @@ class SettingsTab(QWidget):
         self.update_button.setVisible(steamcmd.AVAILABLE and by_steamcmd)
         build = server_build(server) if server else ""
         if build == TESTED_BUILD:
-            text = f"{build} (tested with this version of the GUI)"
+            text = f"{build} (tested with this version of the app)"
         else:
-            text = f"{build or 'Not known'} (the GUI was last tested with {TESTED_BUILD})"
+            text = f"{build or 'Not known'} (the app was last tested with {TESTED_BUILD})"
         if server and is_steams(server):
             text += "\nUpdated by Steam"
         elif server and self.update_button.isHidden():

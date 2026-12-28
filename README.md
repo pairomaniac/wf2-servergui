@@ -2,7 +2,7 @@
   <img src="assets/servergui-logo.png" alt="Wreckfest 2 ServerGUI" width="640" />
 </p>
 
-# wf2-servergui
+# Wreckfest 2 ServerGUI
 
 Sets up and runs a *Wreckfest 2* dedicated server from a window instead of
 four JSON files and a console.

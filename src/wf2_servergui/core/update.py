@@ -5,6 +5,7 @@ from http.client import HTTPException
 from importlib.metadata import version
 from urllib.request import Request, urlopen
 
+NAME = "Wreckfest 2 ServerGUI"
 VERSION = version("wf2-servergui")
 PROJECT = "https://github.com/pairomaniac/wf2-servergui"
 LATEST = f"{PROJECT}/releases/latest"

@@ -39,8 +39,10 @@ DARK = {
 STYLE = """
 #bar {{ background: {bar}; }}
 #bar QLabel {{ color: #ffffff; }}
-#notice {{ background: {notice}; }}
-#notice QLabel {{ color: {notice_text}; }}
+#notice, #problem {{ background: {notice}; border-left: 4px solid {notice}; }}
+#problem {{ border-left-color: {danger}; }}
+#notice QLabel, #problem QLabel {{ color: {notice_text}; }}
+QLabel#muted {{ color: {muted}; }}
 #sidebar {{ background: {window}; border: none; outline: none; }}
 #sidebar::item {{ padding: 4px 6px; border-radius: 3px; }}
 #sidebar::item:hover:!selected {{ background: {alternate}; }}

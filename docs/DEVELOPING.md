@@ -1,6 +1,6 @@
-# Developing wf2-servergui
+# Developing Wreckfest 2 ServerGUI
 
-[NOTES.md](NOTES.md) says how the GUI is meant to work. [FORMATS.md](FORMATS.md) describes the
+[NOTES.md](NOTES.md) says how the app is meant to work. [FORMATS.md](FORMATS.md) describes the
 server: files, limits, game data, launch options and console.
 
 ## Setup
@@ -13,7 +13,7 @@ On Windows use `py -m venv .venv` and `.venv\Scripts\` instead of `.venv/bin/`.
 
 ## Commands
 
-    .venv/bin/wf2-servergui                     # run the GUI
+    .venv/bin/wf2-servergui                     # run the app
     .venv/bin/ruff check .                      # lint
     .venv/bin/pytest                            # tests
     .venv/bin/python tools/check_server.py      # compare the server with the code, after a server update
@@ -40,8 +40,8 @@ The Windows CI job tests it on a real console, with a copy of `cmd.exe` in place
 
 It is built like sr2-patcher and v-on-patcher, without PyInstaller, whose bootloader virus scanners flag:
 
-- `_internal/` is Python as python.org ships it, with the GUI and the parts of PySide6 it uses.
-  `tools/bundle.py` puts it together. If the GUI starts to use another Qt module, add it there.
+- `_internal/` is Python as python.org ships it, with the app and the parts of PySide6 it uses.
+  `tools/bundle.py` puts it together. If the app starts to use another Qt module, add it there.
 - `wf2-servergui.exe` is a small launcher, `launcher/launcher.c`. It runs
   `_internal\pythonw.exe -m wf2_servergui` and shows Python's error in a message box if that fails.
 - `licenses/` goes along, because the build includes Qt (LGPL).

@@ -13,7 +13,7 @@ The game changes between builds. When a source conflicts with the installed game
 
 ## Where the sources disagree
 
-| Topic | Sources | What the GUI does |
+| Topic | Sources | What the app does |
 |---|---|---|
 | Separator for multiple **event rule** flags | G: spaces. T: only `\|` works; spaces, commas or upper case drop ALL flags silently | Write ` \| ` |
 | Separator for multiple **server** flags | G and W: spaces. U, build 385103: ` \| ` keeps two flags through `print_config` and shutdown; with spaces the server dropped them all | Write ` \| ` |
@@ -392,7 +392,7 @@ Seen by one player on a local server, and in its log (U, 2026-12-28):
 
 `cup reload` takes an edited cup file, but not during a cup. `eventloop reload` takes an edited loop, and loads its first
 race at once. The server left edited cup and loop files alone, also at shutdown, but wrote over an edited
-`server_config.scnf`. The guide says to stop the server before any edit, and the GUI does that.
+`server_config.scnf`. The guide says to stop the server before any edit, and the app does that.
 
 During a race with a player, `eventloop select` changes nothing and is answered with "Level change not currently
 allowed!" (U, 2026-12-28).
@@ -426,7 +426,7 @@ Tested on 2026-12-27 with build 385103 and Proton-CachyOS 11.0-100, `--local-ser
   window stays hidden, and commands and reading work the same.
 - `print_config` was seen to print the config as JSON. Treat its output as holding the password.
 
-Not tested: a server that Steam started, other Proton versions. The author has run the GUI with the real server on
+Not tested: a server that Steam started, other Proton versions. The author has run the app with the real server on
 Windows (December 2026).
 
 With `--server` under Proton the log has "PlayFab: Failed to register for app state change notifications
