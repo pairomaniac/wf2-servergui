@@ -20,11 +20,14 @@ otherwise. Take a new first seed each time, such as 5000: the same seeds do the 
 - `test_spam.py` clicks, types, drags, resizes, saves, and starts and stops a pretended server at random. After each step
   it fails on any error in a button's code, if the list and the settings are about different races, or if a file could
   not be saved as JSON. It uses the fixtures of `tests/test_window.py`, so all files are in a temporary folder.
+- It also imports good and broken files at random.
 - `test_text.py` opens every page at three window sizes and four font sizes and names text that does not fit.
 
 A failure prints the seed, the step and the last actions. To see it again:
 
     SEED=5012 SESSIONS=1 .claude/skills/hard-test/spam.sh
+
+That nothing moves when the server starts, a notice comes or a change is saved is in `tests/`: `test_nothing_moves`.
 
 ## With real servers
 

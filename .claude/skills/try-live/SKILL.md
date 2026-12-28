@@ -15,6 +15,8 @@ virtual screen and stops after 100 seconds:
     .claude/skills/try-live/run.sh .claude/skills/try-live/screenshots.py OUTPUT_FOLDER [dark]
 
 - `smoke.py` takes about 20 seconds: start, answers to commands, Play now, reopen the window, stop.
+- `running.py` takes about 40 seconds: changes the settings and an event loop and imports a cup while the server runs,
+  then stops it, compares its files and starts it again.
 - `restore.py` exports the config and starts a server from the zip.
 - `protons.py` starts a server with each installed Proton.
 - `speed.py [big]` times common actions. Run it after a change to lists, loading or the poll, and compare with the

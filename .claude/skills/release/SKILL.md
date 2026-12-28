@@ -10,10 +10,11 @@ Only when the user asks for it. A yes to committing or pushing is not a yes to a
 1. `git fetch`, and look at `git log origin/main` and `gh run list`. Another conversation may be releasing: if a
    run is in progress, wait for it.
 2. Run ruff and pytest. If starting, saving, events or the console changed, run the `try-live` skill too.
-   If the look changed, retake the screenshots. Before a new version run its `restore.py` and `protons.py` as well.
+   If the look changed, retake the screenshots. Before a new version run its `running.py`, `restore.py` and
+   `protons.py` as well, and the `hard-test` skill with new seeds.
 3. Commit and push to `main`, if the user has approved that.
-4. Which version: ask. The user has replaced `v0.1` in place so far, but the app's update notice compares numbers and does
-   not notice a replaced release. Suggest a new number. The commands below use `v0.1` as an example.
+4. Which version: ask. Suggest a new number, because the app's update notice does not notice a replaced release. The
+   user decided this with 0.2. The commands below use `v0.1` as an example.
 5. Run in the background, outside the sandbox. It takes about 5 minutes:
 
        .claude/skills/release/release.sh ship v0.1
