@@ -128,6 +128,7 @@ class EventEditor(QWidget):
             self, RACE, self.preset, self.use_preset, PRESET_CONTENT, self.preset_text
         )
         menu.addMenu(self.presets)
+        menu.aboutToShow.connect(self.presets.show_name)
         self.more_button.setMenu(menu)
 
         self.venue = Dropdown()
@@ -257,6 +258,7 @@ class EventEditor(QWidget):
     def set_for_many(self, hidden: tuple[str, ...]) -> None:
         """Only the rules, for races that are not made yet. Without the fields that are hidden."""
         self.for_many, self.hidden = True, hidden
+        self.presets.skip = hidden
         for widget in (
             self.heading,
             self.duplicate_button,
@@ -330,6 +332,8 @@ class EventEditor(QWidget):
 
     def preset(self) -> dict[str, object]:
         """Everything but the track, the race type and the weather."""
+        if self.loop is None or not 0 <= self.index < len(self.loop.items):
+            return {}
         names = RULES.keys() - {"cars_allowed"}
         values = {name: self.loop.get(self.index, name) for name in names}
         cars = self.loop.cars(self.index)

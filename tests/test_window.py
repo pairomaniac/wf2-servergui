@@ -23,6 +23,7 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QInputDialog,
+    QLabel,
     QLineEdit,
     QMessageBox,
     QPushButton,
@@ -38,11 +39,12 @@ from wf2_servergui.core import (
     network,
     platform,
     players,
+    presets,
     steam,
     steamcmd,
     update,
 )
-from wf2_servergui.core.cars import ALL, ONLY
+from wf2_servergui.core.cars import ALL, EXCEPT, ONLY
 from wf2_servergui.core.cups import MAX_CUPS
 from wf2_servergui.core.events import Event, create_loop
 from wf2_servergui.core.generator import Plan
@@ -3626,6 +3628,66 @@ def test_presets_of_points_and_cars(window, monkeypatch):
     assert dialog.box.rules() == (ALL, set())
     choose(dialog.presets, "Mine")
     assert dialog.box.rules() == (ONLY, {"bus"})
+
+
+def test_the_preset_in_use_is_named(window, editing, monkeypatch):
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("Mine & yours", True))
+    dialog = PointsDialog(window, [50, 20])
+    button = next(each for each in dialog.findChildren(QPushButton) if each.menu())
+    width = button.width()
+    assert button.text() == "Presets"
+    choose(dialog.presets, "Save as preset…")
+    assert button.text() == "Preset: Mine && yours" and button.toolTip() == "Mine & yours"
+    dialog.presets.aboutToShow.emit()
+    ticked = [action.text() for action in dialog.presets.actions() if action.isChecked()]
+    assert ticked == ["Mine && yours"]
+    dialog.boxes[1].setValue(21)
+    assert button.text() == "Presets"
+    choose(dialog.presets, "Default")
+    assert button.text() == "Preset: Default" and button.width() == width
+    dialog = CarsDialog(window, (ALL, set()), {"bus": "Bus"})
+    button = next(each for each in dialog.findChildren(QPushButton) if each.menu())
+    assert button.text() == "Preset: Default"
+    dialog.box.rule.setCurrentIndex(dialog.box.rule.findData(ONLY))
+    dialog.box.cars.item(0).setCheckState(Qt.CheckState.Checked)
+    assert button.text() == "Presets"
+
+    editor = editing.loops_page.editor
+    choose(editor.presets, "Default")
+    editor.more_button.menu().aboutToShow.emit()
+    assert editor.presets.title() == "Preset: Default"
+    editor.numbers["bots"].setValue(3)
+    editor.more_button.menu().aboutToShow.emit()
+    assert editor.presets.title() == "Presets"
+    window.revert_button.click()
+
+
+@pytest.mark.parametrize(
+    "kind, preset, now, found",
+    [
+        ("points", [5, 4], [5, 4, 0, 0], True),
+        ("points", [5, 4], [5, 0, 4], False),
+        ("cars", (ALL, set()), (ALL, {"bus"}), True),
+        ("cars", (ONLY, {"bus"}), (EXCEPT, {"bus"}), False),
+        ("race", {"damage": ""}, {"damage": "normal", "bots": 1}, True),
+        ("race", {"flags": ""}, {"flags": "new thing"}, True),
+        ("race", {"flags": ""}, {"flags": "disable tuning"}, False),
+        ("race", {"bots": 1}, {}, False),
+    ],
+)
+def test_same_preset(kind, preset, now, found):
+    assert presets.same(kind, preset, now) == found
+
+
+def test_the_note_of_the_current_race_is_whole(window, styled):
+    """Also if the window needs more than two thirds of the screen, as here with a long note."""
+    dialog = RaceDialog(window)
+    note = next(label for label in dialog.findChildren(QLabel) if label.wordWrap())
+    note.setText("word " * 300)
+    assert dialog.layout().totalSizeHint().height() > window.screen().size().height() * 2 / 3
+    dialog.show()
+    QApplication.processEvents()
+    assert note.height() >= note.heightForWidth(note.width())
 
 
 def test_enter_adds_a_role(window, save_dir):

@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from PySide6.QtCore import Signal
+from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -68,6 +69,11 @@ class RaceDialog(QDialog):
         form.addRow(self.buttons)
         self.set_ready(False)
         WheelGuard(self)
+
+    def showEvent(self, event: QShowEvent) -> None:  # noqa: N802
+        """Qt stops at two thirds of the screen's height. On a small screen that cuts the note."""
+        self.resize(self.layout().totalSizeHint())
+        super().showEvent(event)
 
     def ask_end(self) -> None:
         button = QMessageBox.StandardButton

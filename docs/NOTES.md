@@ -94,7 +94,9 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   selection away.
 - Presets are the user's own (`core/presets.py`), in `presets.json` beside the app's settings. The only one that comes
   with the app is *Default*. They exist for the rules of a race, allowed cars and the points of a cup. A race's preset
-  leaves out the track, the race type and the weather. The window for its name says so. Do not take values or texts from other tools.
+  leaves out the track, the race type and the weather. The window for its name says so.
+  The button has the name of the preset that the values are the same as, and the menu ticks it. It is compared each time and
+  not remembered, so the name goes when a value changes. For a race it is in the **⋯** menu. Do not take values or texts from other tools.
 
 ## Loading and saving
 

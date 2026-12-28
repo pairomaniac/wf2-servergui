@@ -134,6 +134,7 @@ class CarsDialog(QDialog):
                 self, CARS, self.box.rules, lambda rules: self.box.load(rules, names)
             )
             add_presets(buttons, self.presets)
+            self.box.changed.connect(self.presets.show_name)
         layout = QVBoxLayout(self)
         roomy(layout)
         layout.addWidget(self.box, 1)

@@ -6,8 +6,11 @@ from pathlib import Path
 from . import platform
 from .cars import ALL, EXCEPT, ONLY
 from .cups import POINTS, parse_points
+from .events import FLAGS
 from .files import write_atomic
 from .generator import LAPS, SETTINGS
+from .server_config import split_flags
+from .tracks import ALL_CARS
 
 DEFAULT = "Default"
 MAX_NAME = 64
@@ -53,6 +56,32 @@ def delete(kind: str, name: str) -> None:
     data = _load()
     if isinstance(data.get(kind), dict) and data[kind].pop(name, None) is not None:
         _write(data)
+
+
+def same(kind: str, value: object, now: object, skip: tuple[str, ...] = ()) -> bool:
+    """Whether `now` has all that the preset sets. For a race, `skip` names what does not count."""
+    if kind == RACE:
+        names = value.keys() - set(skip)
+        return bool(names) and all(
+            name in now and _plain(name, value[name]) == _plain(name, now[name]) for name in names
+        )
+    return _plain(kind, value) == _plain(kind, now)
+
+
+def _plain(name: str, value: object) -> object:
+    """The same for all ways to write one thing."""
+    if name == POINTS_KIND:  # positions without points can be left out
+        used = [place for place, points in enumerate(value, 1) if points]
+        return value[: max(used, default=0)]
+    if name in (CARS, "cars_allowed") and isinstance(value, tuple):
+        return value if value[0] != ALL and value[1] else (ALL, set())
+    if name == "flags":  # a preset leaves unknown ones alone
+        return set(split_flags(value or "", FLAGS)[0])
+    if name == "damage":
+        return value or "normal"
+    if name == "ai_set":
+        return value or ALL_CARS
+    return value
 
 
 def _load() -> dict:

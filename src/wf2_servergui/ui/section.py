@@ -65,6 +65,9 @@ class Dropdown(QComboBox):
         return super().event(event)
 
 
+ARROW = 14  # what the arrow of a menu takes from the text
+
+
 class ShortButton(QPushButton):
     """For a text of any length: it never widens its place, and ends in an ellipsis if it is cut."""
 
@@ -77,6 +80,8 @@ class ShortButton(QPushButton):
         self.initStyleOption(option)
         part = QStyle.SubElement.SE_PushButtonContents
         room = self.style().subElementRect(part, option, self).width()
+        if self.menu():
+            room -= theme.px(ARROW)
         return self.fontMetrics().elidedText(self.text(), Qt.TextElideMode.ElideRight, room)
 
     def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802

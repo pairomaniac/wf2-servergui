@@ -48,6 +48,8 @@ class PointsDialog(QDialog):
         buttons.rejected.connect(self.reject)
         self.presets = PresetMenu(self, POINTS_KIND, self.points, self.show_points)
         add_presets(buttons, self.presets)
+        for box in self.boxes:
+            box.valueChanged.connect(self.presets.show_name)
         layout = QVBoxLayout(self)
         roomy(layout)
         layout.addLayout(grid)

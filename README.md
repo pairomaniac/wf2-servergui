@@ -130,7 +130,8 @@ the one to run. Drag a race to move it, or press Alt+Up and Alt+Down.
 
 **Presets** keep settings that you want to use again. They are in a race's **⋯**
 menu and in the windows for cars and points. A race's preset has all its settings
-but the track, race type and weather.
+but the track, race type and weather. The button or menu names the preset that is
+in use, until you change something.
 
 Select a race to change it on the right. You can set:
 

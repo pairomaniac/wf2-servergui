@@ -507,6 +507,7 @@ class RulesDialog(QDialog):
         layout.addWidget(self.editor, 1)
         layout.addWidget(buttons)
         add_presets(buttons, self.editor.presets)
+        self.editor.changed.connect(self.editor.presets.show_name)
         self.resize(620, self.sizeHint().height())
         WheelGuard(self)
 
