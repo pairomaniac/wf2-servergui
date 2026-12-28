@@ -19,13 +19,13 @@ from wf2_servergui.core.tracks import ALL_CARS, SINGLES, Track
 
 from .car_rules import CarsDialog, summary
 
-MODES = {
-    "bangerrace": "Banger Race",
+MODES = {  # as the game shows them: no readable file has these names
+    "bangerrace": "Banger Racing",
     "deathmatch": "Deathmatch",
     "demolitionderby": "Demolition Derby",
-    "gauntlet": "Gauntlet",
+    "gauntlet": "Chase",
     "lastmanstanding": "Last Man Standing",
-    "suiciderace": "Suicide Race",
+    "suiciderace": "Suicide Racing",
     "waypointrace": "Waypoint Race",
 }
 NUMBERS = {

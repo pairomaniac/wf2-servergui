@@ -170,10 +170,12 @@ A race as the server saves it with `eventloop save` (U, build 385103):
 - With a player on the server (U, one player, 2026-12-28): in a race that allowed only `car25`, the player's Buggy
   was replaced by a Blade, and in the next race without the rule the Buggy was back. `level` kept the rule on
   another track. The game did not let the player pick another car.
-- `number of teams` and `team split (%)` are kept by the server and printed by `rules` and `team_split`, but no sign
-  of teams was found: `players` was the same with 1 and 2 teams (U, 2026-12-28). The exe has texts for team rules
-  inside a race type (R), and none of the seven race types on the tracks is a team one by name. Nine likely names,
-  such as `teamderby`, were rejected as "Invalid game mode id" (U, more in *Values without a file*). A player saw no teams in a banger race and a deathmatch set to 2 teams (U).
+- `gauntlet` is the only team race type on the tracks: runners against chasers. The game calls it Chase (U). `team split (%)` is the runners' share
+  of the cars, and 0 is the mode's own split. Seen by a player among 12 cars (U, 2026-12-28): 0 gave 6 runners and 6
+  chasers, 25 gave 3 and 9. The exe says "Custom events and multiplayer only" about it (R).
+- `number of teams` made no difference in `gauntlet`: with 1, 2 and 3 there were 6 runners and 6 chasers (U, 2026-12-28).
+- A player saw no teams in a banger race and a deathmatch set to 2 teams (U). `players` does not show teams, not even in
+  `gauntlet` (U). `rules` and `team_split` print the settings.
 - How car rules add up, seen with bots (U): a cup's car rule overrules the race's bot cars, and the race's own
   `car restriction` is dropped ("Event 0 car restrictions ignored"). Class flags on the race also overrule the bot
   cars. A cup's rule and class flags both apply. If no car is left, bots drive any car.
@@ -235,6 +237,9 @@ All readable files of the server were searched for the lists that the app still 
 have been noticed.
 
 - No file lists the flags, start orders, collecting orders, roles, ban types or limits.
+- No readable file has the names that players see for the race types. Bugbear's telemetry header says Gauntlet where the
+  game says Chase. The lobby shows Banger Racing, Chase, Deathmatch, Demolition Derby, Last Man Standing, Suicide Racing
+  and Waypoint Race (U, 2026-12-28, all seven seen by a player).
 - No file lists the ids of the race types. The files of single tracks and `default_event_rotation.becl` name some.
 - `telemetry/TelemetryDataFormatPino.h` lists the game's race types by number (R). Besides the seven on the tracks it has
   folk race, time trial, team derby and team deathmatch. Their ids are not known. 26 guesses, such as `folkrace`,

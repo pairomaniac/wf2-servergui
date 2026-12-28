@@ -104,7 +104,8 @@ On Windows, compare the full path of each process. If only the file name is know
 - *Allowed cars* of a race is the same rule as on a cup (`core/cars.py`). The app cannot tell when the list and the
   classes leave no car: no class was found in the files, and bots drove some cars in classes A, B and C. The
   dialog says what happens then.
-- There is no setting for teams: `number of teams` showed no effect (FORMATS.md, *Event*).
+- There is no setting for teams yet. `team split (%)` works in Chase (`gauntlet`), and `number of teams` showed no effect
+  (FORMATS.md, *Event*).
 - *Apply to all races* copies one field, or all but the track and race type. Unknown flags stay in their race.
 - The race types on offer are the ones that the track's file allows (FORMATS.md, *Event*).
 - Bot cars that the server does not know are pointed out. *Update names* gives them today's names, or all cars.
