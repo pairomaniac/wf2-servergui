@@ -2140,13 +2140,15 @@ def test_decimal_seconds(window, text, language):
     assert box.value() == 45.5
 
 
-def test_long_name_does_not_widen_the_window(window):
-    window.tabs.setCurrentWidget(window.events)
+def test_long_name_does_not_widen_the_window(window, editing):
+    window.tabs.setCurrentWidget(editing)
     QApplication.processEvents()
-    before = window.minimumSizeHint().width()
-    window.events.title.setText("long name " * 50)
-    QApplication.processEvents()
-    assert window.minimumSizeHint().width() == before and window.width() == 1080
+    before = window.minimumSizeHint().width(), window.width()
+    editing.title.setText("long name " * 50)
+    assert editing.title.isVisible()
+    for _ in range(5):  # the layouts pass the new size on one by one
+        QApplication.processEvents()
+    assert (window.minimumSizeHint().width(), window.width()) == before
 
 
 def test_nothing_is_selected_when_tracks_open(window, editing):
