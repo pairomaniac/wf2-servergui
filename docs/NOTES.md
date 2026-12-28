@@ -228,7 +228,7 @@ Not planned: defaults that races can override, a web page for remote control, an
 
 ## New layout
 
-The user chose this on 28 December 2026 from drawn mockups. None of it is built. The mockups are in
+The user chose this on 28 December 2026 from drawn mockups. The build order below says what is built. The mockups are in
 `docs/reference/mockups/`, which git ignores, so they are only on the author's computer. `plain.py` there draws them.
 They are drawings, not screenshots. Where they differ from this text, the text is right.
 
@@ -270,7 +270,7 @@ fill the window, with *All races* to go back and arrows to the next race.
 
 Build order. Test and commit each step by itself:
 
-1. Split `ui/events_tab.py` into event loops, cups and tracks. Nothing visible changes.
+1. Done: `ui/events_tab.py` is split into event loops, cups and tracks. Nothing visible changed.
 2. The style for the whole app. Then show the user the real app before going on.
 3. The new Events tab with cups: list, settings on the right, rules, dragging, *Shuffle*.
 4. Server, and Roles & Bans.

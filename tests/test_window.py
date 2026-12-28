@@ -35,7 +35,7 @@ from wf2_servergui.core.events import create_loop
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import TrackMap
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, SINGLES, Track
-from wf2_servergui.ui import events_tab, main_window, theme
+from wf2_servergui.ui import events_tab, main_window, theme, tracks_page
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.duration import DurationBox, duration_text, parse_duration
 from wf2_servergui.ui.main_window import MainWindow
@@ -188,19 +188,24 @@ def group(window, index):
     return [item.child(row) for row in range(item.childCount())]
 
 
+def shown(widget, tab):
+    """Whether it shows when the tab does. isHidden() does not know about a hidden page."""
+    return widget.isVisibleTo(tab)
+
+
 def show_tracks(window, mode="", *rows):
     """Open the Tracks page with a race type chosen, and select rows."""
     events = window.events
     events.tree.setCurrentItem(events.find("group Tracks"))
-    events.type_filter.setCurrentIndex(events.type_filter.findData(mode))
-    events.table.clearSelection()
+    events.tracks_page.type_filter.setCurrentIndex(events.tracks_page.type_filter.findData(mode))
+    events.page.table.clearSelection()
     for row in rows:
-        events.table.selectRow(row)
+        events.page.table.selectRow(row)
 
 
 def add_to(events, name):
-    events.fill_add_menu()  # as when the button is pressed
-    (action,) = [a for a in events.add_menu.actions() if a.text().split(" ")[0] == name]
+    events.tracks_page.fill_add_menu()  # as when the button is pressed
+    (action,) = [a for a in events.tracks_page.add_menu.actions() if a.text().split(" ")[0] == name]
     action.trigger()
 
 
@@ -209,7 +214,7 @@ def group_item(window, index):
 
 
 def cells(window, row):
-    return [window.events.table.item(row, column).text() for column in range(7)]
+    return [window.events.page.table.item(row, column).text() for column in range(7)]
 
 
 def test_event_loops(window, save_dir):
@@ -221,10 +226,10 @@ def test_event_loops(window, save_dir):
     assert cells(window, 0) == [
         "1", "Crash Canyon", "Waypoint Race", "", "", "", "–"
     ]
-    assert not window.events.use_button.isEnabled()
+    assert not window.events.loops_page.use_button.isEnabled()
     window.events.tree.setCurrentItem(other)
-    assert "cannot be read" in window.events.text.text()
-    window.events.use_button.click()
+    assert "cannot be read" in window.events.page.text.text()
+    window.events.loops_page.use_button.click()
     assert other.text(0) == "other (in use)"
     window.save_button.click()
     assert stored(save_dir)["game server config"][0]["event loop name"] == "other"
@@ -238,21 +243,21 @@ def test_cups_and_tracks(window, save_dir):
     window.events.load(window.config, save_dir)
     (item,) = group(window, 1)
     window.events.tree.setCurrentItem(item)
-    assert window.events.title.text() == "Test Cup"
-    assert window.events.cup_editor.lines["description"].text() == "Text"
+    assert window.events.page.title.text() == "Test Cup"
+    assert window.events.cups_page.editor.lines["description"].text() == "Text"
     assert cells(window, 0)[2] == "L1"
-    assert window.events.use_button.isHidden()
+    assert not shown(window.events.loops_page.use_button, window.events)
     show_tracks(window, "", 1)
-    assert window.events.table.rowCount() == 2
-    assert window.events.shown_track == tracks[1]
-    assert "Id: track10_2" in window.events.about.text()
+    assert window.events.page.table.rowCount() == 2
+    assert window.events.tracks_page.shown_track == tracks[1]
+    assert "Id: track10_2" in window.events.tracks_page.about.text()
 
 
 def test_event_loop_is_locked_while_running(window, processes):
     window.events.tree.setCurrentItem(group(window, 0)[1])
     processes.append((5, [SERVER]))
     window.poll()
-    assert not window.events.use_button.isEnabled()
+    assert not window.events.loops_page.use_button.isEnabled()
 
 
 def test_settings(window, tmp_path):
@@ -548,22 +553,23 @@ def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
     track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
     events.set_game_data(None, [track], {}, {}, {})
     events.load(window.config, save_dir)
-    assert events.jump_button.isHidden()
+    assert events.loops_page.jump_button.isHidden()
     processes.append((5, [SERVER]))
     window.poll()
-    assert not events.jump_button.isHidden()
-    events.table.selectRow(0)
-    events.jump_button.click()
+    assert not events.loops_page.jump_button.isHidden()
+    events.page.table.selectRow(0)
+    events.loops_page.jump_button.click()
     wait_until(lambda: commands == ["cup", "eventloop select 0"])
     wait_until(lambda: not window.changing)
     show_tracks(window, "", 0)
-    assert events.jump_button.isHidden()
-    events.play_button.click()
+    assert not shown(events.loops_page.jump_button, events)
+    events.tracks_page.play_button.click()
     wait_until(lambda: commands[2:] == ["level track10_1"])
     wait_until(lambda: not window.changing)
     assert "own window" in window.state.text()
     events.tree.setCurrentItem(group(window, 0)[1])  # a loop that is not in use
-    assert events.jump_button.isHidden() and events.play_button.isHidden()
+    assert events.loops_page.jump_button.isHidden()
+    assert not shown(events.tracks_page.play_button, events)
 
 
 def test_play_now_needs_a_running_server(window, save_dir):
@@ -571,8 +577,8 @@ def test_play_now_needs_a_running_server(window, save_dir):
     window.events.set_game_data(None, [track], {}, {}, {})
     window.events.load(window.config, save_dir)
     show_tracks(window, "", 0)
-    assert not window.events.play_button.isHidden()
-    assert not window.events.play_button.isEnabled()
+    assert not window.events.tracks_page.play_button.isHidden()
+    assert not window.events.tracks_page.play_button.isEnabled()
 
 
 RACES = [("track01_1", "bangerrace"), ("track02_1", "bangerrace"), ("track03_1", "deathmatch")]
@@ -611,15 +617,15 @@ def saved_loop(save_dir):
 
 def test_edit_race(window, editing, save_dir):
     expected = saved_loop(save_dir)
-    editing.table.selectRow(1)
-    editor = editing.editor
+    editing.page.table.selectRow(1)
+    editor = editing.loops_page.editor
     assert editor.title() == "Race 2"
     editor.numbers["laps"].setValue(9)
     editor.flags["disable tuning"].setChecked(True)
     editor.flags["disable upgrades"].setChecked(True)
     editor.car_set.setCurrentIndex(editor.car_set.findData("good.aist"))
     assert cells(window, 1)[4] == "9"
-    assert editing.table.currentRow() == 1
+    assert editing.page.table.currentRow() == 1
     assert editing.loop_items["default_loop"].text(0) == "default_loop (in use) *"
     window.save_button.click()
     expected[1]["rules"][0].update({"laps": 9, "flags": "disable tuning | disable upgrades"})
@@ -629,16 +635,16 @@ def test_edit_race(window, editing, save_dir):
 
 
 def test_change_track(editing):
-    editing.table.selectRow(0)
-    combo = editing.editor.venue  # each has one layout here
+    editing.page.table.selectRow(0)
+    combo = editing.loops_page.editor.venue  # each has one layout here
     combo.setCurrentIndex(combo.findData("track04"))
-    loop = editing.loop()
+    loop = editing.loops_page.loop()
     assert [loop.get(0, field) for field in ("track", "mode", "weather")] == [
         "track04_1", "waypointrace", ""
     ]
-    types = editing.editor.combos["mode"]
+    types = editing.loops_page.editor.combos["mode"]
     assert [types.itemData(index) for index in range(types.count())] == ["waypointrace"]
-    editing.table.selectRow(1)
+    editing.page.table.selectRow(1)
     types.setCurrentIndex(types.findData("gauntlet"))
     combo.setCurrentIndex(combo.findData("track01"))
     assert loop.get(1, "mode") == "gauntlet"  # not the usual one, so it is kept if possible
@@ -647,36 +653,36 @@ def test_change_track(editing):
 
 
 def test_runners_only_in_chase(editing):
-    editing.table.selectRow(1)
-    loop, runners = editing.loop(), editing.editor.numbers["runners"]
-    types = editing.editor.combos["mode"]
+    editing.page.table.selectRow(1)
+    loop, runners = editing.loops_page.loop(), editing.loops_page.editor.numbers["runners"]
+    types = editing.loops_page.editor.combos["mode"]
     types.setCurrentIndex(types.findData("bangerrace"))
     assert not runners.isEnabled()
     types.setCurrentIndex(types.findData("gauntlet"))
     assert runners.isEnabled() and runners.text() == "Auto"
     runners.setValue(25)
     assert loop.get(1, "runners") == 25 and runners.text() == "25 %"
-    editing.editor.apply_to_all(("runners",))
+    editing.loops_page.editor.apply_to_all(("runners",))
     assert loop.get(0, "runners") == 25
     loop.set(1, "runners", -5)
-    editing.editor.load(loop, 1)
+    editing.loops_page.editor.load(loop, 1)
     assert runners.value() == -5 and "Auto" not in runners.text()
     assert any("team split (%)" in problem for problem in loop.outside_limits())
 
 
 def test_race_type_of_another_track_is_kept(editing):
-    editing.loop().set(0, "mode", "deathmatch")
-    editing.table.selectRow(1)
-    editing.table.selectRow(0)
-    assert editing.editor.combos["mode"].currentText() == "Deathmatch (not here)"
-    assert editing.loop().get(0, "mode") == "deathmatch"
+    editing.loops_page.loop().set(0, "mode", "deathmatch")
+    editing.page.table.selectRow(1)
+    editing.page.table.selectRow(0)
+    assert editing.loops_page.editor.combos["mode"].currentText() == "Deathmatch (not here)"
+    assert editing.loops_page.loop().get(0, "mode") == "deathmatch"
 
 
 def test_new_race_type_of_a_track_is_offered(editing):
-    editor = editing.editor
+    editor = editing.loops_page.editor
     track = editor.tracks["track01_1"]
     editor.tracks["track01_1"] = replace(track, modes=("bangerrace", "newrace"))
-    editor.load(editing.loop(), 0)
+    editor.load(editing.loops_page.loop(), 0)
     types = editor.combos["mode"]
     assert [types.itemText(i) for i in range(types.count())] == [
         "Banger Racing", "newrace (unknown)"
@@ -684,22 +690,22 @@ def test_new_race_type_of_a_track_is_offered(editing):
 
 
 def order(editing):
-    return [event.track for event in editing.loop().rows()]
+    return [event.track for event in editing.loops_page.loop().rows()]
 
 
 def test_reorder_duplicate_remove(window, editing, save_dir):
-    editing.table.selectRow(0)
-    assert not editing.edit_buttons["Move up"].isEnabled()
-    editing.edit_buttons["Move down"].click()
+    editing.page.table.selectRow(0)
+    assert not editing.loops_page.edit_buttons["Move up"].isEnabled()
+    editing.loops_page.edit_buttons["Move down"].click()
     assert order(editing) == ["track02_1", "track01_1", "track03_1"]
-    assert editing.table.currentRow() == 1 and editing.editor.title() == "Race 2"
-    editing.edit_buttons["Duplicate"].click()
+    assert editing.page.table.currentRow() == 1 and editing.loops_page.editor.title() == "Race 2"
+    editing.loops_page.edit_buttons["Duplicate"].click()
     assert order(editing) == ["track02_1", "track01_1", "track01_1", "track03_1"]
-    editing.editor.numbers["laps"].setValue(7)
-    assert [event.laps for event in editing.loop().rows()] == ["3", "3", "7", "3"]
+    editing.loops_page.editor.numbers["laps"].setValue(7)
+    assert [event.laps for event in editing.loops_page.loop().rows()] == ["3", "3", "7", "3"]
     for _ in range(3):
-        editing.table.selectRow(editing.table.rowCount() - 1)
-        editing.edit_buttons["Remove"].click()
+        editing.page.table.selectRow(editing.page.table.rowCount() - 1)
+        editing.loops_page.edit_buttons["Remove"].click()
     assert order(editing) == ["track02_1"]
     window.save_button.click()
     assert [list(event) for event in saved_loop(save_dir)] == [["level", "rules", "bot count"]]
@@ -707,10 +713,10 @@ def test_reorder_duplicate_remove(window, editing, save_dir):
 
 def test_remove_all_then_add(window, editing, save_dir):
     for _ in range(3):
-        editing.edit_buttons["Remove"].click()
-    assert editing.editor.isHidden()
+        editing.loops_page.edit_buttons["Remove"].click()
+    assert editing.loops_page.editor.isHidden()
     show_tracks(window, "", 2)
-    assert editing.add_button.text() == "Add to"
+    assert editing.tracks_page.add_button.text() == "Add to"
     add_to(editing, "default_loop")
     window.save_button.click()
     (event,) = saved_loop(save_dir)
@@ -720,17 +726,17 @@ def test_remove_all_then_add(window, editing, save_dir):
 
 
 def test_unknown_ai_sets_can_be_updated(editing):
-    editing.loop().set(1, "ai_set", "career/ai-class-b.aist")
-    assert "3 of 3" in editing.ai_note.text()
-    editing.ai_button.click()
-    assert [editing.loop().get(index, "ai_set") for index in range(3)] == [
+    editing.loops_page.loop().set(1, "ai_set", "career/ai-class-b.aist")
+    assert "3 of 3" in editing.loops_page.ai_note.text()
+    editing.loops_page.ai_button.click()
+    assert [editing.loops_page.loop().get(index, "ai_set") for index in range(3)] == [
         ALL_CARS, "runtime/career/ai-class-b.aist", ALL_CARS
     ]
-    assert editing.ai_note.isHidden()
+    assert editing.loops_page.ai_note.isHidden()
 
 
 def test_add_all_layouts_of_a_race_type(window, editing, save_dir):
-    types = editing.type_filter
+    types = editing.tracks_page.type_filter
     assert [types.itemText(index) for index in range(types.count())] == [
         "All race types", "Banger Racing", "Deathmatch", "Demolition Derby", "Chase",
         "Last Man Standing", "Waypoint Race",
@@ -738,31 +744,32 @@ def test_add_all_layouts_of_a_race_type(window, editing, save_dir):
     before = [event.track for event in editing.open("default_loop").rows()]
     show_tracks(window, "gauntlet")
     assert [cells(window, row)[2] for row in range(2)] == ["Main", "Oval"]
-    assert editing.add_button.text() == "Add all to"
+    assert editing.tracks_page.add_button.text() == "Add all to"
     add_to(editing, "default_loop")
     rows = editing.loops["default_loop"].rows()
     assert [event.track for event in rows] == [*before, "track01_1", "track02_1"]
     assert [event.mode for event in rows[-2:]] == ["gauntlet", "gauntlet"]
-    assert editing.tracks_shown and types.currentData() == "gauntlet"  # to add more
+    assert editing.page is editing.tracks_page and types.currentData() == "gauntlet"  # to add more
     window.save_button.click()
     assert len(saved_loop(save_dir)) == len(rows) and not window.dirty
 
 
 def test_add_selected_layouts_of_a_race_type(window, editing):
     show_tracks(window, "gauntlet")
-    editing.table.selectAll()
-    assert editing.add_button.text() == "Add 2 to" and editing.about.isHidden()
-    editing.table.selectRow(1)
-    assert editing.add_button.text() == "Add to" and not editing.about.isHidden()
-    assert editing.table.isColumnHidden(4)
+    page = editing.tracks_page
+    page.table.selectAll()
+    assert page.add_button.text() == "Add 2 to" and page.about.isHidden()
+    editing.page.table.selectRow(1)
+    assert page.add_button.text() == "Add to" and not page.about.isHidden()
+    assert editing.page.table.isColumnHidden(4)
     add_to(editing, "default_loop")
     assert editing.loops["default_loop"].rows()[-1].track == "track02_1"
     editing.tree.setCurrentItem(editing.loop_items["default_loop"])
-    assert editing.table.selectionMode() == editing.table.SelectionMode.SingleSelection
-    assert not editing.table.isColumnHidden(4)
+    assert editing.page.table.selectionMode() == editing.page.table.SelectionMode.SingleSelection
+    assert not editing.page.table.isColumnHidden(4)
     show_tracks(window)
     assert cells(window, 0)[3] == "Banger Racing, Chase"
-    assert not editing.table.isColumnHidden(3)
+    assert not editing.page.table.isColumnHidden(3)
 
 
 def test_names_can_be_updated_from_the_notice(window, editing, processes, save_dir):
@@ -777,7 +784,8 @@ def test_names_can_be_updated_from_the_notice(window, editing, processes, save_d
     window.check_server()
     window.refresh()
     window.names_button.click()
-    assert window.tabs.currentWidget() is editing and editing.shown_loop == "default_loop"
+    assert window.tabs.currentWidget() is editing
+    assert editing.loops_page.shown_loop == "default_loop"
     assert window.names_button.isHidden() and window.save_button.isEnabled()
     window.save_button.click()
     assert saved_loop(save_dir)[0]["level"][0]["ai set path"] == ALL_CARS
@@ -790,9 +798,9 @@ def test_copy_loop(window, editing, save_dir, monkeypatch):
     monkeypatch.setattr(QInputDialog, "getText", lambda *_: next(names))
     monkeypatch.setattr(QMessageBox, "critical", lambda *args: errors.append(args[2]))
     for _ in range(3):
-        editing.copy_button.click()
+        editing.loops_page.copy_button.click()
     assert len(errors) == 2
-    assert editing.shown_loop == "mine"
+    assert editing.loops_page.shown_loop == "mine"
     assert (save_dir / "mine.becl").read_bytes() == (save_dir / "default_loop.becl").read_bytes()
     assert not window.dirty
 
@@ -807,21 +815,21 @@ def test_new_and_deleted_loop(window, editing, save_dir, monkeypatch):
     answers = [button.Cancel, button.Yes]
     monkeypatch.setattr(QMessageBox, "question", lambda *_: answers.pop(0))
     editing.tree.setCurrentItem(group_item(window, 0))
-    editing.new_loop_button.click()
-    assert editing.shown_loop == "mine" and editing.loop().items == []
+    editing.loops_page.new_button.click()
+    assert editing.loops_page.shown_loop == "mine" and editing.loops_page.loop().items == []
     show_tracks(window, "", 2)
     add_to(editing, "mine")
     window.save_button.click()
     data = json.loads((save_dir / "mine.becl").read_text("utf-8"))
     assert data["events"][0]["level"][0]["game mode id"] == "deathmatch"
     editing.tree.setCurrentItem(editing.loop_items["mine"])
-    editing.use_button.click()
-    assert not editing.delete_button.isEnabled()  # in use
+    editing.loops_page.use_button.click()
+    assert not editing.loops_page.delete_button.isEnabled()  # in use
     window.revert_button.click()
     editing.tree.setCurrentItem(editing.loop_items["mine"])
-    editing.delete_button.click()
+    editing.loops_page.delete_button.click()
     assert (save_dir / "mine.becl").exists()
-    editing.delete_button.click()
+    editing.loops_page.delete_button.click()
     assert not (save_dir / "mine.becl").exists() and "mine" not in editing.loop_items
     assert len(backups(save_dir, "mine.becl")) == 2  # one from saving
     assert not window.dirty
@@ -831,7 +839,7 @@ def test_missing_files(window, cups, save_dir):
     (save_dir / "default_loop.becl").unlink()
     window.poll()
     cups.tree.setCurrentItem(group(window, 1)[0])
-    assert "default_loop.becl is missing" in cups.text.text()
+    assert "default_loop.becl is missing" in cups.page.text.text()
     (save_dir / "server_cup_config.ccnl").unlink()
     window.poll()
     assert cups.cup_group.childCount() == 0
@@ -844,39 +852,39 @@ def test_missing_files(window, cups, save_dir):
 def test_reset_to_the_servers_own(window, cups, save_dir, monkeypatch, processes):
     monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
     cups.tree.setCurrentItem(cups.loop_items["other"])
-    assert not cups.delete_button.isEnabled()  # a cup uses it
+    assert not cups.loops_page.delete_button.isEnabled()  # a cup uses it
     cups.tree.setCurrentItem(cups.loop_items["default_loop"])
-    assert not cups.delete_button.isEnabled()
+    assert not cups.loops_page.delete_button.isEnabled()
     cups.tree.setCurrentItem(cups.cup_group)
-    cups.reset_cups_button.click()
+    cups.cups_page.reset_button.click()
     assert cups.cups.items == [] and cups.cup_group.childCount() == 0
-    assert cups.reset_cups_button.isHidden() and "its own cups" in cups.text.text()
+    assert cups.cups_page.reset_button.isHidden() and "its own cups" in cups.page.text.text()
     assert len(backups(save_dir, "server_cup_config.ccnl")) == 1
     cups.tree.setCurrentItem(cups.loop_items["default_loop"])
-    assert cups.delete_button.text() == "Reset…"
-    cups.delete_button.click()
-    assert "when it starts" in cups.text.text()
+    assert cups.loops_page.delete_button.text() == "Reset…"
+    cups.loops_page.delete_button.click()
+    assert "when it starts" in cups.page.text.text()
     assert not (save_dir / "default_loop.becl").exists()
     assert not window.dirty and window.start_button.isEnabled()
     window.reload()
     processes.append((5, [SERVER]))
     window.poll()
-    assert not cups.new_loop_button.isEnabled()
+    assert not cups.loops_page.new_button.isEnabled()
 
 
 def test_revert_and_lock(window, editing, processes):
-    editing.edit_buttons["Remove"].click()
+    editing.loops_page.edit_buttons["Remove"].click()
     assert window.dirty
     window.revert_button.click()
-    assert len(editing.loop().items) == 3 and not window.dirty
+    assert len(editing.loops_page.loop().items) == 3 and not window.dirty
     processes.append((5, [SERVER]))
     window.poll()
-    assert not editing.editor.isEnabled()
-    assert not editing.edit_buttons["Remove"].isEnabled()
+    assert not editing.loops_page.editor.isEnabled()
+    assert not editing.loops_page.edit_buttons["Remove"].isEnabled()
 
 
 def test_bad_number_blocks_saving(window, editing):
-    editing.loop().set(1, "laps", 501)
+    editing.loops_page.loop().set(1, "laps", 501)
     window.refresh()
     assert "race 2: laps must be 1-250" in window.changes.text()
     assert not window.save_button.isEnabled()
@@ -912,7 +920,7 @@ def cups(window, save_dir):
 
 
 def test_points_by_position(window, cups, save_dir, monkeypatch):
-    editor = cups.cup_editor
+    editor = cups.cups_page.editor
     assert editor.points.text() == "30, 27, 25, 20, 19 … (23 positions)"
     answers = []
 
@@ -951,12 +959,12 @@ def test_points_by_position(window, cups, save_dir, monkeypatch):
 
 
 def test_edit_the_races_of_a_cup(window, cups, save_dir, monkeypatch):
-    race_button, cup_button = cups.edit_buttons["Remove"], cups.cup_buttons["Remove cup"]
-    assert race_button.isHidden() and not cup_button.isHidden()
-    cups.edit_races_button.click()
-    assert cups.shown_loop == "default_loop" and not window.dirty
-    assert not race_button.isHidden()
-    assert cup_button.isHidden() and cups.edit_races_button.isHidden()
+    race_button = cups.loops_page.edit_buttons["Remove"]
+    cup_button = cups.cups_page.edit_buttons["Remove cup"]
+    assert not shown(race_button, cups) and shown(cup_button, cups)
+    cups.cups_page.edit_races_button.click()
+    assert cups.loops_page.shown_loop == "default_loop" and not window.dirty
+    assert shown(race_button, cups) and not shown(cup_button, cups)
     race = {"level": [{"level id": "track05_1"}], "rules": [{"laps": 7}], "bot count": 0}
     shipped = save_dir / "server/data/property/settings/cup"
     shipped.mkdir(parents=True)
@@ -965,15 +973,15 @@ def test_edit_the_races_of_a_cup(window, cups, save_dir, monkeypatch):
     cups.cups.set(1, "loop", "data/property/settings/cup/speed.becl")
     monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("", False))
     cups.tree.setCurrentItem(group(window, 1)[1])
-    cups.edit_races_button.click()
-    assert cups.shown_cup == 1 and len(cups.cups.items) == 2  # cancelled
+    cups.cups_page.edit_races_button.click()
+    assert cups.cups_page.shown_cup == 1 and len(cups.cups.items) == 2  # cancelled
     monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("fast", True))
-    cups.edit_races_button.click()
-    assert cups.shown_loop == "fast" and cups.table.rowCount() == 2
-    cups.table.selectRow(0)
-    cups.edit_buttons["Remove"].click()
+    cups.cups_page.edit_races_button.click()
+    assert cups.loops_page.shown_loop == "fast" and cups.page.table.rowCount() == 2
+    cups.page.table.selectRow(0)
+    cups.loops_page.edit_buttons["Remove"].click()
     cups.tree.setCurrentItem(group(window, 1)[1])
-    assert cups.table.rowCount() == 1  # not saved yet
+    assert cups.page.table.rowCount() == 1  # not saved yet
     window.save_button.click()
     assert saved_cups(save_dir)[1]["event loop"] == "fast.becl"
     assert len(json.loads((save_dir / "fast.becl").read_text("utf-8"))["events"]) == 1
@@ -999,7 +1007,7 @@ def saved_cups(save_dir):
 
 def test_edit_cup(window, cups, save_dir):
     expected = saved_cups(save_dir)
-    editor = cups.cup_editor
+    editor = cups.cups_page.editor
     assert editor.car_rules.rule.currentText() == "All but the ticked cars"
     assert editor.car_rules.rules()[1] == {"bus", "car01"}
     assert not window.dirty
@@ -1020,32 +1028,32 @@ def test_edit_cup(window, cups, save_dir):
         {"allowed car type": "car02", "flags": "reverse rule"},
     ]
     assert saved_cups(save_dir) == expected
-    assert window.events.shown_cup == 0
+    assert window.events.cups_page.shown_cup == 0
 
 
 def test_unknown_car_rules_are_kept(window, cups):
     rules = cups.cups.items[0]["car restriction"]
     rules[0]["flags"] = "disallow class a"
-    cups.show_cup(0)
-    assert not cups.cup_editor.car_rules.rule.isEnabled()
-    cups.cup_editor.numbers["best_lap"].setValue(3)
+    cups.cups_page.show_cup(0)
+    assert not cups.cups_page.editor.car_rules.rule.isEnabled()
+    cups.cups_page.editor.numbers["best_lap"].setValue(3)
     assert cups.cups.items[0]["car restriction"] is rules
 
 
 def test_reorder_add_remove_cups(window, cups, save_dir):
     names = lambda: [item.text(0) for item in group(window, 1)]  # noqa: E731
-    assert not cups.cup_buttons["Move cup up"].isEnabled()
-    cups.cup_buttons["Move cup down"].click()
-    assert names() == ["Two", "One"] and cups.shown_cup == 1
-    cups.new_cup_button.click()
-    assert names() == ["Two", "One", "New cup"] and cups.shown_cup == 2
+    assert not cups.cups_page.edit_buttons["Move cup up"].isEnabled()
+    cups.cups_page.edit_buttons["Move cup down"].click()
+    assert names() == ["Two", "One"] and cups.cups_page.shown_cup == 1
+    cups.cups_page.new_button.click()
+    assert names() == ["Two", "One", "New cup"] and cups.cups_page.shown_cup == 2
     for _ in range(3):
-        cups.cup_buttons["Remove cup"].click()
-    assert names() == [] and cups.cup_editor.isHidden()
-    cups.new_cup_button.click()
+        cups.cups_page.edit_buttons["Remove cup"].click()
+    assert names() == [] and cups.cups_page.editor.isHidden()
+    cups.cups_page.new_button.click()
     assert cups.cups.cars(0) == ("all", set())
     assert "no event loop" in window.changes.text()
-    loop = cups.cup_editor.loop
+    loop = cups.cups_page.editor.loop
     loop.setCurrentIndex(loop.findData("default_loop.becl"))
     window.save_button.click()
     (cup,) = saved_cups(save_dir)
@@ -1054,24 +1062,24 @@ def test_reorder_add_remove_cups(window, cups, save_dir):
 
 def test_at_most_nine_cups(window, cups):
     for _ in range(7):
-        cups.new_cup_button.click()
+        cups.cups_page.new_button.click()
     assert len(group(window, 1)) == 9
-    assert not cups.new_cup_button.isEnabled()
-    assert not cups.cup_buttons["Duplicate cup"].isEnabled()
+    assert not cups.cups_page.new_button.isEnabled()
+    assert not cups.cups_page.edit_buttons["Duplicate cup"].isEnabled()
 
 
 def test_start_and_end_cup(window, cups, processes, monkeypatch):
     commands = []
     monkeypatch.setattr(control, "send", lambda folder, text: commands.append(text))
-    assert cups.start_cup_button.isHidden()
+    assert cups.cups_page.start_button.isHidden()
     processes.append((5, [SERVER]))
     window.poll()
     cups.tree.setCurrentItem(group(window, 1)[1])
-    assert not cups.cup_editor.isEnabled()
-    cups.start_cup_button.click()
+    assert not cups.cups_page.editor.isEnabled()
+    cups.cups_page.start_button.click()
     wait_until(lambda: commands == ["cup start 2"])
     wait_until(lambda: not window.changing)
-    cups.end_cup_button.click()
+    cups.cups_page.end_button.click()
     wait_until(lambda: commands[1:] == ["cup abandon"])
     wait_until(lambda: not window.changing)
 
@@ -1249,17 +1257,18 @@ def test_place_is_kept_after_saving(window, save_dir, monkeypatch):
     window.reload()
     events = window.events
     events.tree.setCurrentItem(events.loop_items["mine"])
-    events.table.selectRow(3)
-    events.editor.numbers["laps"].setValue(50)
+    events.page.table.selectRow(3)
+    events.loops_page.editor.numbers["laps"].setValue(50)
     window.save_button.click()
-    assert events.shown_loop == "mine" and events.table.currentRow() == 3
-    assert events.editor.numbers["laps"].value() == 50
+    assert events.loops_page.shown_loop == "mine" and events.page.table.currentRow() == 3
+    assert events.loops_page.editor.numbers["laps"].value() == 50
 
     show_tracks(window, "", 0)
     add_to(events, "mine")
     window.save_button.click()
     assert not window.dirty
-    assert events.shown_track == track and events.add_button.text() == "Add to"
+    assert events.tracks_page.shown_track == track
+    assert events.tracks_page.add_button.text() == "Add to"
 
 
 def test_config_vanishes_while_a_cup_is_shown(window, save_dir):
@@ -1273,7 +1282,7 @@ def test_config_vanishes_while_a_cup_is_shown(window, save_dir):
     assert "is missing" in window.notice.text()
     (save_dir / FIXTURE.name).write_text(text, "utf-8")
     window.poll()
-    assert window.events.shown_cup == 0 and "is missing" not in window.notice.text()
+    assert window.events.cups_page.shown_cup == 0 and "is missing" not in window.notice.text()
 
 
 def test_values_that_the_window_cannot_show(window, save_dir):
@@ -1285,7 +1294,7 @@ def test_values_that_the_window_cannot_show(window, save_dir):
     (save_dir / "big.becl").write_text(json.dumps({"events": [race]}), "utf-8")
     window.reload()
     window.events.tree.setCurrentItem(window.events.loop_items["big"])
-    assert window.events.editor.numbers["laps"].value() == 2**31 - 1
+    assert window.events.loops_page.editor.numbers["laps"].value() == 2**31 - 1
     assert window.config.data == data and not window.dirty
 
 
@@ -1336,16 +1345,16 @@ def test_refused_cup_is_shown(window, errors, monkeypatch, reason, shown):
 
 def test_new_cup_asks_for_an_event_loop(window, cups):
     cups.tree.setCurrentItem(group(window, 1)[0].parent())
-    cups.new_cup_button.click()
-    combo = cups.cup_editor.loop
+    cups.cups_page.new_button.click()
+    combo = cups.cups_page.editor.loop
     assert combo.currentIndex() == -1 and combo.placeholderText() == "Choose…"
     assert all("not here" not in combo.itemText(row) for row in range(combo.count()))
-    assert "Choose an event loop" in cups.text.text()
-    assert cups.edit_races_button.isHidden()
+    assert "Choose an event loop" in cups.page.text.text()
+    assert cups.cups_page.edit_races_button.isHidden()
     assert not window.save_button.isEnabled()
     combo.setCurrentIndex(0)
-    assert cups.cups.get(cups.shown_cup, "loop") == combo.currentData()
-    assert not cups.edit_races_button.isHidden()
+    assert cups.cups.get(cups.cups_page.shown_cup, "loop") == combo.currentData()
+    assert not cups.cups_page.edit_races_button.isHidden()
     assert window.save_button.isEnabled()
 
 
@@ -1355,27 +1364,28 @@ def test_track_map(window, save_dir, monkeypatch):
         "Arena": TrackMap([(0, 0), (90, 0), (90, 90)], is_arena=True),
         "Unreadable": None,
     }
-    monkeypatch.setattr(events_tab, "read_map", lambda folder, track: shapes[track.layout])
+    monkeypatch.setattr(tracks_page, "read_map", lambda folder, track: shapes[track.layout])
     tab = window.events
     tab.set_game_data(save_dir, [Track(n, "v", "Venue", n, "", "", "") for n in shapes], {}, {}, {})
     tab.load(window.config, save_dir)
     show_tracks(window)
     for index, shape in enumerate(shapes.values()):
-        tab.table.selectRow(index)
-        assert tab.map.isHidden() == (shape is None)
-        tab.map.grab()  # draws it
-    tab.table.selectRow(0)
+        tab.page.table.selectRow(index)
+        assert tab.tracks_page.map.isHidden() == (shape is None)
+        tab.tracks_page.map.grab()  # draws it
+    tab.page.table.selectRow(0)
     tab.tree.setCurrentItem(group(window, 0)[0])
-    assert tab.map.isHidden()
+    assert not shown(tab.tracks_page.map, tab)
 
 
 def test_apply_to_all_races(editing):
-    loop = editing.loop()
+    loop = editing.loops_page.loop()
     loop.set(2, "flags", "disable car resets | new flag")
-    editing.table.selectRow(1)
-    editing.editor.numbers["laps"].setValue(9)
-    editing.editor.flags["disable off-board camera"].setChecked(True)
-    actions = {action.text(): action for action in editing.editor.apply_button.menu().actions()}
+    editing.page.table.selectRow(1)
+    editing.loops_page.editor.numbers["laps"].setValue(9)
+    editing.loops_page.editor.flags["disable off-board camera"].setChecked(True)
+    menu = editing.loops_page.editor.apply_button.menu()
+    actions = {action.text(): action for action in menu.actions()}
     tracks = [loop.get(index, "track") for index in range(3)]
     actions["Laps"].trigger()
     assert [loop.get(index, "laps") for index in range(3)] == [9, 9, 9]
@@ -1415,11 +1425,11 @@ def test_play_now_with_weather(window, processes, save_dir, monkeypatch):
     events.set_game_data(save_dir, [track], {}, {}, {})
     events.load(window.config, save_dir)
     show_tracks(window, "", 0)
-    assert events.weather.isHidden()
+    assert events.tracks_page.weather.isHidden()
     processes.append((5, [SERVER]))
     window.poll()
-    events.weather.setCurrentIndex(1)
-    events.play_button.click()
+    events.tracks_page.weather.setCurrentIndex(1)
+    events.tracks_page.play_button.click()
     wait_until(lambda: commands == ["level track10_1", "weather dry"])
 
 
@@ -1517,22 +1527,22 @@ def test_choose_layout(window, editing, save_dir):
         Track(f"track01_{n}", "track01", "Venue 1", f"Layout {n}", "", "", "", ("bangerrace",))
         for n in (1, 2)
     ]
-    editing.editor.set_game_data(tracks, {}, DAMAGE)
-    editing.table.selectRow(1)
-    editing.table.selectRow(0)
-    layouts = editing.editor.track
+    editing.loops_page.editor.set_game_data(tracks, {}, DAMAGE)
+    editing.page.table.selectRow(1)
+    editing.page.table.selectRow(0)
+    layouts = editing.loops_page.editor.track
     assert [layouts.itemText(index) for index in range(layouts.count())] == ["Layout 1", "Layout 2"]
     layouts.setCurrentIndex(1)
-    assert editing.loop().get(0, "track") == "track01_2"
+    assert editing.loops_page.loop().get(0, "track") == "track01_2"
 
 
 def test_values_the_file_lacks_are_shown_as_the_server_reads_them(editing):
-    loop = editing.loop()
+    loop = editing.loops_page.loop()
     for field in ("mode", "ai_set", "damage"):
         loop.set(1, field, "")
     before = copy.deepcopy(loop.data)
-    editing.table.selectRow(1)
-    editor = editing.editor
+    editing.page.table.selectRow(1)
+    editor = editing.loops_page.editor
     assert editor.combos["mode"].currentText() == "Banger Racing"
     assert editor.combos["damage"].currentText() == "Normal"
     assert editor.car_set.currentText() == "All Cars"
@@ -1541,19 +1551,19 @@ def test_values_the_file_lacks_are_shown_as_the_server_reads_them(editing):
 
 
 def test_one_bot_car(editing):
-    editor, loop = editing.editor, editing.loop()
+    editor, loop = editing.loops_page.editor, editing.loops_page.loop()
     blade, bus = f"{SINGLES}/car25.aist", f"{SINGLES}/school_bus.aist"
     editor.set_game_data(
         editing.tracks, {**BUILT_IN_AI_SETS, blade: "Blade", bus: "School Bus"}, DAMAGE
     )
-    editing.table.selectRow(1)
+    editing.page.table.selectRow(1)
     editor.car_set.setCurrentIndex(editor.car_set.findText("One car"))
     assert not editor.car.isHidden()
     assert loop.get(1, "ai_set") == blade
     editor.car.setCurrentIndex(1)
     assert loop.get(1, "ai_set") == bus
-    editing.table.selectRow(0)
-    editing.table.selectRow(1)
+    editing.page.table.selectRow(0)
+    editing.page.table.selectRow(1)
     assert (editor.car_set.currentText(), editor.car.currentText()) == ("One car", "School Bus")
     editor.car_set.setCurrentIndex(0)
     assert loop.get(1, "ai_set") == ALL_CARS
@@ -1561,16 +1571,17 @@ def test_one_bot_car(editing):
 
 
 def test_car_classes(editing):
-    editing.table.selectRow(1)
-    a, b, c, d = editing.editor.classes.values()
+    editing.page.table.selectRow(1)
+    a, b, c, d = editing.loops_page.editor.classes.values()
     assert all(check.isChecked() for check in (a, b, c, d))
     for check in (a, b, c):
         check.setChecked(False)
-    assert editing.loop().get(1, "flags") == "disable class a | disable class b | disable class c"
+    loop = editing.loops_page.loop()
+    assert loop.get(1, "flags") == "disable class a | disable class b | disable class c"
     assert not d.isEnabled()  # one has to stay
     a.setChecked(True)
     assert d.isEnabled()
-    assert editing.loop().get(1, "flags") == "disable class b | disable class c"
+    assert loop.get(1, "flags") == "disable class b | disable class c"
 
 
 def test_event_loop_names_the_cups_that_use_it(editing):
@@ -1585,9 +1596,9 @@ def test_event_loop_names_the_cups_that_use_it(editing):
     editing.cups.set(index, "loop", "default_loop.becl")
     editing.tree.setCurrentItem(editing.cup_group)
     editing.tree.setCurrentItem(editing.loop_items["default_loop"])
-    assert "Used by the cup Folk Tour" in editing.text.text()
-    assert not editing.delete_button.isEnabled()
-    assert editing.delete_button.toolTip() == "Used by the cup Folk Tour"
+    assert "Used by the cup Folk Tour" in editing.page.text.text()
+    assert not editing.loops_page.delete_button.isEnabled()
+    assert editing.loops_page.delete_button.toolTip() == "Used by the cup Folk Tour"
 
 
 def test_result_of_a_change_is_shown(window, processes, errors, monkeypatch):
@@ -1659,11 +1670,11 @@ def test_allowed_cars_of_a_race(window, editing, save_dir, monkeypatch):
             return True
 
         monkeypatch.setattr(CarsDialog, "exec", run)
-        editing.editor.cars_button.click()
+        editing.loops_page.editor.cars_button.click()
 
-    editing.editor.car_names = {"car25": "Blade", "car01": "RoadSlayer"}
-    editing.table.selectRow(1)
-    button, loop = editing.editor.cars_button, editing.loop()
+    editing.loops_page.editor.car_names = {"car25": "Blade", "car01": "RoadSlayer"}
+    editing.page.table.selectRow(1)
+    button, loop = editing.loops_page.editor.cars_button, editing.loops_page.loop()
     assert button.text() == "All cars…"
     choose("All cars")
     choose("Only the ticked cars")  # none ticked is the same as all
@@ -1672,7 +1683,8 @@ def test_allowed_cars_of_a_race(window, editing, save_dir, monkeypatch):
     assert button.text() == "Only RoadSlayer…"
     choose("All but the ticked cars", "RoadSlayer", "Blade")
     assert button.text() == "All but 2 cars…"
-    actions = {action.text(): action for action in editing.editor.apply_button.menu().actions()}
+    menu = editing.loops_page.editor.apply_button.menu()
+    actions = {action.text(): action for action in menu.actions()}
     actions["Allowed cars"].trigger()
     assert loop.cars(0) == loop.cars(1) == loop.cars(2) == ("except", {"car01", "car25"})
     choose("Only the ticked cars", "Blade")
@@ -1685,11 +1697,11 @@ def test_allowed_cars_of_a_race(window, editing, save_dir, monkeypatch):
 
 def test_unknown_car_rules_of_a_race_are_kept(editing):
     rules = [{"allowed car type": "car01", "flags": "new flag"}]
-    editing.loop().items[1]["car restriction"] = rules
-    editing.table.selectRow(1)
-    assert editing.editor.cars_button.text() == "Own rules…"
-    editing.loop().apply_to_all(0, "cars_allowed")
-    assert editing.loop().items[1]["car restriction"] is rules
+    editing.loops_page.loop().items[1]["car restriction"] = rules
+    editing.page.table.selectRow(1)
+    assert editing.loops_page.editor.cars_button.text() == "Own rules…"
+    editing.loops_page.loop().apply_to_all(0, "cars_allowed")
+    assert editing.loops_page.loop().items[1]["car restriction"] is rules
 
 
 def test_players(window, processes, errors, monkeypatch):
@@ -1806,7 +1818,7 @@ def test_roles_and_bans_while_running(window, processes, save_dir, errors, monke
 
 
 def test_tooltips_say_what_an_option_does(window, editing):
-    checks = [*window.server.flags.values(), *editing.editor.flags.values()]
+    checks = [*window.server.flags.values(), *editing.loops_page.editor.flags.values()]
     assert all(check.toolTip() and "flag" not in check.toolTip() for check in checks)
     assert "vote" in window.server.voting.toolTip()
 
@@ -2073,8 +2085,8 @@ def test_newer_release_offline(monkeypatch):
 
 def test_hidden_buttons_do_not_widen_the_window(window):
     events = window.events
-    row = events.title.parentWidget().layout().itemAt(0)
-    assert events.play_button.isHidden() and events.new_cup_button.isHidden()
+    row = events.page.top
+    assert events.tracks_page.isHidden() and events.cups_page.isHidden()
     unopened = row.minimumSize().width()
     window.tabs.setCurrentWidget(events)
     QApplication.processEvents()
@@ -2084,8 +2096,8 @@ def test_hidden_buttons_do_not_widen_the_window(window):
 def test_add_menu_lists_the_loop_in_use_first(window, editing):
     editing.tree.setCurrentItem(editing.loop_items["other"])  # only looked at
     show_tracks(window)
-    editing.fill_add_menu()
-    texts = [action.text() for action in editing.add_menu.actions()]
+    editing.tracks_page.fill_add_menu()
+    texts = [action.text() for action in editing.tracks_page.add_menu.actions()]
     assert texts == ["default_loop (in use)", "other"]
 
 
@@ -2209,18 +2221,19 @@ def test_long_name_does_not_widen_the_window(window, editing, points):
     window.setStyleSheet(f"* {{ font-size: {points}pt }}")
     window.tabs.setCurrentWidget(editing)
     before = width()
-    editing.title.setText("long name " * 50)
-    assert editing.title.isVisible() and width() == before
+    editing.page.title.setText("long name " * 50)
+    assert editing.page.title.isVisible() and width() == before
 
 
 def test_nothing_is_selected_when_tracks_open(window, editing):
-    loop = editing.loop()
+    loop = editing.loops_page.loop()
     for _ in range(10):
         loop.duplicate(0)
     editing.edited()
-    editing.table.selectRow(12)
+    editing.page.table.selectRow(12)
     editing.tree.setCurrentItem(editing.find("group Tracks"))
-    assert editing.selected_tracks() == [] and editing.add_button.text() == "Add all to"
+    assert editing.tracks_page.selected_tracks() == []
+    assert editing.tracks_page.add_button.text() == "Add all to"
 
 
 def test_loop_name_that_windows_refuses(tmp_path):
@@ -2280,12 +2293,12 @@ def test_dialogs_guard_the_wheel(window):
 
 
 def test_note_when_only_class_a_is_allowed(window, editing):
-    editor = editing.editor
+    editor = editing.loops_page.editor
     for flag in ("disable class b", "disable class c"):
         editor.classes[flag].click()
         assert editor.class_note.isHidden()
     editor.classes["disable class d"].click()
     assert not editor.class_note.isHidden()
-    editing.loop().strict = False  # another server build
+    editing.loops_page.loop().strict = False  # another server build
     editor.show_flags()
     assert editor.class_note.isHidden()
