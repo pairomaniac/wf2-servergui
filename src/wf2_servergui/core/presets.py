@@ -68,6 +68,20 @@ def same(kind: str, value: object, now: object, skip: tuple[str, ...] = ()) -> b
     return _plain(kind, value) == _plain(kind, now)
 
 
+def saved() -> dict[str, dict[str, object]]:
+    """All that the user has saved, by kind."""
+    return {kind: read(kind) for kind in DEFAULTS}
+
+
+def name_of(
+    kind: str, now: object, own: dict[str, dict[str, object]], skip: tuple[str, ...] = ()
+) -> str:
+    """The saved preset with these values. Nothing for the usual values, which need no name."""
+    if now is None or same(kind, DEFAULTS[kind], now, skip):
+        return ""
+    return next((name for name, value in own[kind].items() if same(kind, value, now, skip)), "")
+
+
 def _plain(name: str, value: object) -> object:
     """The same for all ways to write one thing."""
     if name == POINTS_KIND:  # positions without points can be left out

@@ -3,7 +3,7 @@
 from collections.abc import Callable
 from functools import partial
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import QObject, Signal
 from PySide6.QtWidgets import (
     QDialogButtonBox,
     QInputDialog,
@@ -18,6 +18,15 @@ from . import theme
 from .section import ShortButton
 
 ROOM = 62  # beside the text of the button: its padding and the arrow
+
+
+class Stored(QObject):
+    """Tells when a preset is saved or deleted: its name can be on buttons and in lists."""
+
+    changed = Signal()
+
+
+stored = Stored()
 
 
 class PresetMenu(QMenu):
@@ -119,6 +128,7 @@ class PresetMenu(QMenu):
         except (OSError, ValueError) as error:
             QMessageBox.critical(self.parentWidget(), "Presets", str(error))
             return False
+        stored.changed.emit()
         return True
 
 

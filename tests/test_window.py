@@ -3690,6 +3690,68 @@ def test_the_note_of_the_current_race_is_whole(window, styled):
     assert note.height() >= note.heightForWidth(note.width())
 
 
+def test_preset_names_on_buttons_and_in_the_list(window, cups, monkeypatch):
+    events, page = window.events, window.events.loops_page
+    events.tree.setCurrentItem(events.loop_items["default_loop"])
+    editor, loop, table = page.editor, page.loop(), page.table
+
+    def rules():
+        return table.item(0, 1).data(RULES)
+
+    loop.set_cars(0, EXCEPT, {"bus", "van"})
+    loop.set(0, "flags", "disable tuning")
+    events.edited()
+    page.select_race()
+    before = rules()
+    assert "2 cars banned" in before and editor.cars_button.text() == "All but 2 cars…"
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("Slow & old", True))
+    dialog = CarsDialog(window, loop.cars(0), {"bus": "Bus", "van": "Van"})
+    choose(dialog.presets, "Save as preset…")  # shows at once, also behind the window
+    assert editor.cars_button.text() == "Slow && old…"
+    assert "All but 2 cars" in editor.cars_button.toolTip()
+    assert rules() == before.replace("2 cars banned", "Slow & old")
+    assert "2 cars banned" in table.item(0, 1).toolTip()
+
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("Friday", True))
+    choose(editor.presets, "Save as preset…")
+    assert rules().startswith("Friday: Slow & old")
+    editor.numbers["bots"].setValue(editor.numbers["bots"].value() + 1)
+    assert rules().startswith("Slow & old")
+    choose(editor.presets, "Default")
+    assert rules() == "" and editor.cars_button.text() == "All cars…"
+    window.revert_button.click()
+
+    presets.save("points", "Winner takes it all and nobody else gets any", [50])
+    window.events.tree.setCurrentItem(window.events.cup_group.child(0))
+    cup = window.events.cups_page.editor
+    assert cup.points_button.text() == "Edit…"
+    window.events.cups.set_points(0, [50, 0])
+    cup.show_names()
+    assert cup.points_button.text().startswith("Winner takes") and cup.points_button.width() < 200
+    assert cup.points_button.geometry().right() < cup.points_part.width()
+    window.revert_button.click()
+
+
+def test_preset_name_for_the_rules_of_the_generator(window, editing):
+    presets.save("race", "No tuning", presets.RULES | {"flags": "disable tuning", "laps": 9})
+    presets.save("race", "Long", presets.RULES | {"laps": 50})
+    dialog = GeneratorDialog(editing, Plan())
+    assert dialog.rules.text() == "Usual…"  # Long differs only in what is not in these rules
+    dialog.plan.common["flags"] = "disable tuning"
+    dialog.show_rules()
+    assert dialog.rules.text() == "No tuning…"
+
+
+def test_a_long_name_is_whole_in_the_opened_dropdown(window, editing, styled):
+    combo = editing.loops_page.editor.track
+    combo.addItem("A layout with a name that is much longer than its field")
+    combo.setFixedWidth(120)
+    combo.showPopup()
+    QApplication.processEvents()
+    assert combo.view().viewport().width() >= combo.view().sizeHintForColumn(0) > combo.width()
+    combo.hidePopup()
+
+
 def test_enter_adds_a_role(window, save_dir):
     roles = window.roles
     window.tabs.setCurrentWidget(window.roles_page)

@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QTableWidgetItem,
 )
 
+from wf2_servergui.core import presets
 from wf2_servergui.core.cars import ALL, ONLY
 from wf2_servergui.core.events import FLAGS, Event
 from wf2_servergui.core.server_config import split_flags
@@ -39,8 +40,11 @@ HANDLE = 10
 SOFT = "#d5e2ec"  # less important text on the selected row
 
 
-def rules_text(event: Event, car_names: dict[str, str]) -> str:
-    """What a race does not allow. Empty if it has no rules."""
+def rules_text(event: Event, car_names: dict[str, str], own: dict[str, dict] | None = None) -> str:
+    """What a race does not allow. Empty if it has no rules.
+
+    With the user's presets in `own`, cars that are one of them have its name.
+    """
     flags, unknown = split_flags(event.flags, FLAGS)
     found = []
     classes = [letter for flag, letter in CLASSES.items() if flag not in flags]
@@ -48,6 +52,8 @@ def rules_text(event: Event, car_names: dict[str, str]) -> str:
         found.append(f"{'Class' if len(classes) == 1 else 'Classes'} {' '.join(classes)}")
     if event.cars is None:
         found.append("Own car rules")
+    elif own and (name := presets.name_of(presets.CARS, event.cars, own)):
+        found.append(name)
     elif event.cars[0] != ALL:
         rule, cars = event.cars
         what = f"{len(cars)} cars" if len(cars) > 1 else car_names.get(min(cars), min(cars))
@@ -117,12 +123,16 @@ class RaceTable(QTableWidget):
         self.setCurrentIndex(QModelIndex())
         self.clearSelection()
         self.fit_columns(False)
+        own = presets.saved()
         self.setRowCount(len(events))
         for row, event in enumerate(events):
             track = tracks.get(event.track)
             mode = event.mode or (track.modes[0] if track and track.modes else "")
             missing = "track not found" if tracks and event.track else ""
-            layout, rules = track.layout if track else missing, rules_text(event, car_names)
+            layout, rules = track.layout if track else missing, rules_text(event, car_names, own)
+            if name := presets.name_of(presets.RACE, event.rules, own):
+                rules = f"{name}: {rules}" if rules else name
+            plain = rules_text(event, car_names)
             texts = (
                 str(row + 1),
                 track.venue if track else event.track,
@@ -140,7 +150,7 @@ class RaceTable(QTableWidget):
                 if column == TRACK:
                     spoken = ", ".join(filter(None, (text, layout, rules)))
                     item.setData(Qt.ItemDataRole.AccessibleTextRole, spoken)
-                    item.setToolTip("\n".join(filter(None, (event.track, rules))))
+                    item.setToolTip("\n".join(filter(None, (event.track, plain))))
                 self.setItem(row, column, item)
         self.fit_rows()
         self.fit_columns(True)

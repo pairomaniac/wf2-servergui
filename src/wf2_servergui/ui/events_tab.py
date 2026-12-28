@@ -42,6 +42,7 @@ from .cups_page import CupsPage
 from .generator_dialog import GeneratorDialog
 from .keys import DELETE, ENTER, on_key
 from .loops_page import LoopsPage
+from .presets import stored
 from .race_page import RacePage
 from .reorder import TIP, Reorder
 from .row_button import selected
@@ -132,6 +133,7 @@ class EventsTab(QWidget):
         layout.addWidget(split, 1)
         self.scale = theme.scale()
         theme.fit(self.tree, self.fit_list)
+        stored.changed.connect(self.show_preset_names)
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802
         """Of the small window's layout, which a narrower window gets."""
@@ -406,6 +408,14 @@ class EventsTab(QWidget):
             self.loops[name] = EventLoop(loop_path(self.save_dir, name))
             self.loops[name].strict = self.config.strict
         return self.loops[name]
+
+    def show_preset_names(self) -> None:
+        """After a preset was saved or deleted."""
+        self.loops_page.show_again()
+        self.loops_page.editor.show_cars()
+        self.cups_page.editor.show_names()
+        if self.page is self.cups_page and self.cups and self.cups_page.shown_cup >= 0:
+            self.cups_page.show_races()
 
     def edited(self) -> None:
         """After a change to an event loop."""

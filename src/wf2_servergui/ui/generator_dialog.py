@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from wf2_servergui.core import presets
 from wf2_servergui.core.cups import cup_loop_path, cup_loops
 from wf2_servergui.core.events import DEFAULT_LOOP, MAX_EVENTS, Event, EventLoop, loop_path
 from wf2_servergui.core.generator import DERBY, LAPS, ORDERS, SETTINGS, Plan, usual_laps
@@ -45,7 +46,7 @@ from .event_editor import (
     short_types,
 )
 from .keys import on_key
-from .presets import add_presets
+from .presets import add_presets, stored
 from .race_table import COLORS, rules_text
 from .row_button import RowButton, selected
 from .section import (
@@ -72,6 +73,9 @@ TRACK, LAYOUT, GOOD_FOR, LAPS_COLUMN, OWN, EDIT = range(6)
 HEADERS = ["Track", "Layout", "Good for", "Laps", "Own settings", ""]
 END, REPLACE = "end", "replace"
 MOST = 500  # of one race type
+
+
+APART = ("laps", "bots", "minutes", "damage")  # not in Rules…, but in this window
 
 
 class GeneratorDialog(QDialog):
@@ -244,6 +248,7 @@ class GeneratorDialog(QDialog):
         roomy(layout)
         layout.addLayout(parts, 1)
         layout.addLayout(bottom)
+        stored.changed.connect(self.show_names)
         WheelGuard(self)
         self.show_rules()
         self.write_target()
@@ -313,8 +318,7 @@ class GeneratorDialog(QDialog):
         self.edit_button.follow()
 
     def edit_rules(self) -> None:
-        hidden = ("laps", "bots", "minutes", "damage")  # they are in this window
-        values = self.ask("Rules of every race", self.plan.common, hidden)
+        values = self.ask("Rules of every race", self.plan.common, APART)
         if values is not None:
             self.plan.common |= values
             self.show_rules()
@@ -422,15 +426,21 @@ class GeneratorDialog(QDialog):
 
     def rules_of(self, values: dict) -> str:
         event = Event("", "", "", "", "", values["flags"], values["cars_allowed"])
-        return rules_text(event, self.tab.car_names)
+        return rules_text(event, self.tab.car_names, presets.saved())
+
+    def show_names(self) -> None:
+        """After a preset was saved or deleted."""
+        self.show_rules()
+        self.show_own()
 
     def show_rules(self) -> None:
         common = self.plan.common
         others = ("cars", "reset_delay", "runners", "ai_set")
         changed = any(not same(name, common[name], SETTINGS[name]) for name in others)
         text = self.rules_of(common) or ("Changed" if changed else "Usual")
-        self.rules.setText(f"{text}…")
-        self.rules.setToolTip(text)
+        name = presets.name_of(presets.RACE, common, presets.saved(), APART)
+        self.rules.setText(f"{name.replace('&', '&&') or text}…")
+        self.rules.setToolTip(f"{name}: {text}" if name else text)
 
     def check(self) -> None:
         """The total, the types that no track allows, and whether races can be made."""

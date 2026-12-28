@@ -139,7 +139,7 @@ def read_tracks(install: Path) -> tuple[list[Track], list[str]]:
                     id=file.stem,
                     venue_id=folder.name,
                     venue=venue[0] or folder.name,
-                    layout=layout[0] or file.stem,
+                    layout=_without(venue[0], layout[0]) or file.stem,
                     country=venue[1] or "",
                     description=layout[1] or "",
                     venue_description=venue[2] or "",
@@ -233,6 +233,12 @@ def _texts(path: Path, keys: tuple[str, ...], problems: list[str]) -> list[str |
         problems.append(f"{path.name}: {error}")
         return [None] * len(keys)
     return [localised(data, key) for key in keys]
+
+
+def _without(venue: str | None, layout: str | None) -> str | None:
+    """Scrapyard's waypoint layout repeats the name of the venue, which is always beside it."""
+    rest = layout.removeprefix(venue).strip() if venue and layout else ""
+    return rest or layout
 
 
 def _venue_order(path: Path) -> dict[str, int]:

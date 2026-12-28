@@ -43,6 +43,7 @@ class Event:
     bots: str
     flags: str = ""
     cars: tuple[str, set[str]] | None = (ALL, frozenset())  # as CarRules.cars()
+    rules: dict[str, object] | None = None  # as EventLoop.rules(), of a race that has them
 
 
 class EventLoop(CarRules):
@@ -126,9 +127,19 @@ class EventLoop(CarRules):
     def rows(self) -> list[Event]:
         fields = ("track", "mode", "laps", "minutes", "bots", "flags")
         return [
-            Event(*(self.text(index, field) for field in fields), self.cars(index))
+            Event(
+                *(self.text(index, field) for field in fields), self.cars(index), self.rules(index)
+            )
             for index in range(len(self.items))
         ]
+
+    def rules(self, index: int) -> dict[str, object]:
+        """Everything but the track, the race type and the weather."""
+        names = self.FIELDS.keys() - {"track", "mode", "weather"}
+        cars = self.cars(index)
+        return {name: self.get(index, name) for name in names} | (
+            {"cars_allowed": cars} if cars else {}
+        )
 
 
 def current_ai_set(path: str) -> str:

@@ -37,6 +37,15 @@ SECTIONS = 18  # between groups of fields
 class Dropdown(QComboBox):
     """A name that does not fit ends in an ellipsis, and the tooltip has all of it."""
 
+    def showPopup(self) -> None:  # noqa: N802
+        """The list is as wide as its longest name, also when the field is not."""
+        view = self.view()
+        bar = view.verticalScrollBar().sizeHint().width()
+        need = view.sizeHintForColumn(0) + 2 * view.frameWidth()
+        need += bar if self.count() > self.maxVisibleItems() else 0
+        view.setMinimumWidth(min(need, self.screen().availableGeometry().width()))
+        super().showPopup()
+
     def shown_text(self) -> str:
         option = QStyleOptionComboBox()
         self.initStyleOption(option)
@@ -122,6 +131,10 @@ class Section(QGroupBox):
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         super().resizeEvent(event)
+        self.place_button()
+
+    def place_button(self) -> None:
+        """At the end of the line. Call it when the button has another text."""
         if self.button:
             self.button.adjustSize()
             top = max(0, self.heading_rect().center().y() - self.button.height() // 2)

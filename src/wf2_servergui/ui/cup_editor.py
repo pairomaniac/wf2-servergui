@@ -1,6 +1,6 @@
 """The settings of the selected cup, at the right of the Events tab."""
 
-from PySide6.QtCore import QSignalBlocker, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -15,8 +15,10 @@ from PySide6.QtWidgets import (
 
 from wf2_servergui.core.cars import ALL, EXCEPT, ONLY
 from wf2_servergui.core.cups import FLAGS, START_ORDERS, CupFile, trimmed
+from wf2_servergui.core.presets import CARS, POINTS_KIND, name_of, saved
 from wf2_servergui.core.server_config import set_flag, split_flags
 
+from . import theme
 from .car_rules import CarsDialog
 from .event_editor import fill, set_number
 from .points_bars import PointsBars
@@ -39,6 +41,7 @@ NUMBERS = {
     "high_score": "Highest score bonus",
     "multiplier": "Last race multiplier",
 }
+NAME = 150  # the widest name of a preset beside a heading
 RULES = {ALL: "All cars", ONLY: "Only these cars", EXCEPT: "All cars except"}
 
 
@@ -95,14 +98,14 @@ class CupEditor(QWidget):
 
         heading = Title()
         heading.setText("Cup settings")
-        points = Section("Points", self.points_button)
+        points = self.points_part = Section("Points", self.points_button)
         inside = QVBoxLayout(points)
         inside.setSpacing(ROWS)
         inside.addWidget(self.points)
         numbers = [labelled(NUMBERS[name], box) for name, box in self.numbers.items()]
         inside.addLayout(pairs(*numbers))
         inside.addWidget(self.bots_score)
-        cars = Section("Cars", self.cars_button)
+        cars = self.cars_part = Section("Cars", self.cars_button)
         inside = QVBoxLayout(cars)
         inside.addWidget(self.rule)
         self.car_grid = QGridLayout()
@@ -152,7 +155,23 @@ class CupEditor(QWidget):
         self.setEnabled(not locked)
 
     def show_points(self) -> None:
-        self.points.show_points(trimmed(self.cups.points(self.index)))
+        points = self.cups.points(self.index)
+        self.points.show_points(trimmed(points))
+        self.name_button(self.points_part, name_of(POINTS_KIND, points, saved()))
+
+    def name_button(self, part: Section, name: str) -> None:
+        """A preset in use has its name on the button that opens it."""
+        room = theme.px(NAME)
+        short = self.fontMetrics().elidedText(name, Qt.TextElideMode.ElideRight, room)
+        part.button.setText(f"{short.replace('&', '&&').removesuffix('…') or 'Edit'}…")
+        part.button.setToolTip(name)
+        part.place_button()
+
+    def show_names(self) -> None:
+        """After a preset was saved or deleted."""
+        if self.cups and 0 <= self.index < len(self.cups.items):
+            self.show_points()
+            self.show_cars()
 
     def edit_points(self) -> None:
         dialog = PointsDialog(self, self.cups.points(self.index))
@@ -169,6 +188,7 @@ class CupEditor(QWidget):
             RULES[rule] if rules else "These car rules cannot be edited here. They are kept."
         )
         self.cars_button.setVisible(rules is not None)
+        self.name_button(self.cars_part, name_of(CARS, rules, saved()))
         for button in self.car_buttons.values():
             self.car_grid.removeWidget(button)
             button.hide()

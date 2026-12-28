@@ -226,3 +226,16 @@ def test_weathers(install):
     first, second, _ = tracks.read_tracks(install)[0]
     assert tracks.weathers(install, first) == {"dry": "Bright Day", "wet": "wet"}
     assert tracks.weathers(install, second) == {}
+
+
+@pytest.mark.parametrize(
+    "layout, shown",
+    [
+        ("Scrapyard Waypoint Race", "Waypoint Race"),
+        ("Scrapyard", "Scrapyard"),
+        ("Main Route", "Main Route"),
+        (None, None),
+    ],
+)
+def test_the_layout_does_not_repeat_the_venue(layout, shown):
+    assert tracks._without("Scrapyard", layout) == shown

@@ -16,7 +16,7 @@ from PySide6.QtWidgets import (
 
 from wf2_servergui.core.cars import ALL
 from wf2_servergui.core.events import FLAGS, EventLoop
-from wf2_servergui.core.presets import RACE, RULES
+from wf2_servergui.core.presets import CARS, RACE, name_of, saved
 from wf2_servergui.core.server_config import set_flag, split_flags
 from wf2_servergui.core.tracks import ALL_CARS, DERBIES, SINGLES, Track
 
@@ -334,10 +334,7 @@ class EventEditor(QWidget):
         """Everything but the track, the race type and the weather."""
         if self.loop is None or not 0 <= self.index < len(self.loop.items):
             return {}
-        names = RULES.keys() - {"cars_allowed"}
-        values = {name: self.loop.get(self.index, name) for name in names}
-        cars = self.loop.cars(self.index)
-        return values | ({"cars_allowed": cars} if cars else {})
+        return self.loop.rules(self.index)
 
     def preset_text(self, values: dict[str, object]) -> str:
         """What a preset sets, for the menu and its tooltips."""
@@ -394,9 +391,12 @@ class EventEditor(QWidget):
             self.changed.emit()
 
     def show_cars(self) -> None:
-        text = summary(self.loop.cars(self.index), self.car_names)
-        self.cars_button.setText(f"{text}…")
-        self.cars_button.setToolTip(text)
+        if self.loop is None:
+            return
+        cars = self.loop.cars(self.index)
+        text, name = summary(cars, self.car_names), name_of(CARS, cars, saved())
+        self.cars_button.setText(f"{name.replace('&', '&&') or text}…")
+        self.cars_button.setToolTip(f"{name}: {text}" if name else text)
 
     def show_flags(self) -> None:
         flags, unknown = split_flags(self.loop.get(self.index, "flags"), FLAGS)
