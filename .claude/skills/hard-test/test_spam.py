@@ -1,0 +1,174 @@
+"""Random use of the window. spam.sh starts it: from session $SEED on, $SESSIONS of them."""
+
+import json
+import os
+import random
+import sys
+import traceback
+
+import pytest
+from PySide6.QtCore import QPoint, Qt
+from PySide6.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QInputDialog,
+    QMessageBox,
+    QPushButton,
+    QSpinBox,
+)
+from test_window import DAMAGE, SERVER, drag, editing, press, processes, save_dir, window  # noqa: F401
+
+from wf2_servergui.ui.car_rules import CarsDialog
+from wf2_servergui.ui.generator_dialog import GeneratorDialog, RulesDialog
+from wf2_servergui.ui.points_dialog import PointsDialog
+
+FIRST = int(os.environ.get("SEED", "0"))
+SESSIONS = int(os.environ.get("SESSIONS", "10"))
+STEPS = 220
+NEVER = {
+    "Start server", "Stop server", "Force stop…", "Install in Steam", "Install without Steam…",
+    "Open download page", "Players…", "Current race…", "OK", "Cancel",
+}
+SIZES = ((720, 540), (900, 540), (945, 760), (1080, 760), (1500, 760))
+
+
+class User:
+    def __init__(self, main_window, tab, folder, servers, seed):
+        self.window, self.tab, self.processes = main_window, tab, servers
+        self.random = random.Random(seed)
+        self.done = []  # the actions, for the message of a failure
+        cars = {"bus": "Bus", "car01": "Slayer", "car02": "Hornet"}
+        self.game = (folder, tab.tracks, dict(tab.ai_sets), cars, DAMAGE)
+        self.give_game_data()
+
+    def give_game_data(self):
+        """There is no server to read it from, so each reload drops it."""
+        self.tab.set_game_data(*self.game)
+        self.window.refresh()
+
+    def use(self, root):
+        """One random button or field."""
+        found = [
+            widget
+            for kind in (QPushButton, QCheckBox, QSpinBox, QComboBox)
+            for widget in root.findChildren(kind)
+            if widget.isEnabled() and widget.isVisibleTo(root)
+        ]
+        if not found:
+            return
+        widget = self.random.choice(found)
+        if isinstance(widget, QSpinBox):
+            self.done.append(f"number {widget.accessibleName()}")
+            top = min(widget.maximum(), 60)
+            widget.setValue(self.random.randint(widget.minimum(), max(widget.minimum(), top)))
+        elif isinstance(widget, QComboBox):
+            self.done.append(f"choice {widget.accessibleName()}")
+            if widget.count():
+                widget.setCurrentIndex(self.random.randrange(widget.count()))
+        elif isinstance(widget, QPushButton) and widget.menu():
+            self.use_menu(widget)
+        elif widget.text() not in NEVER and not widget.text().startswith("Generate "):
+            self.done.append(f"click {widget.text() or widget.accessibleName()}")
+            widget.click()
+
+    def use_menu(self, button):
+        button.menu().aboutToShow.emit()
+        actions = [
+            action for action in button.menu().actions()
+            if action.isEnabled() and action.isVisible() and not action.menu()
+        ]
+        if actions:
+            action = self.random.choice(actions)
+            self.done.append(f"menu {action.text().strip()}")
+            action.trigger()
+
+    def answer(self, dialog):
+        """Instead of showing it."""
+        self.done.append(type(dialog).__name__)
+        for _ in range(self.random.randint(1, 12)):
+            self.use(dialog)
+        if not isinstance(dialog, GeneratorDialog):
+            return self.random.random() < 0.7
+        if not dialog.plan.target and self.random.random() < 0.8:
+            dialog.name.setText(f"made{self.random.randint(0, 4)}")
+        return self.random.random() < 0.8 and dialog.generate_button.isEnabled()
+
+    def step(self):
+        table, tree, choice = self.tab.page.table, self.tab.tree, self.random.random()
+        if choice < 0.12:
+            self.done.append("resize")
+            self.window.resize(*self.random.choice(SIZES))
+        elif choice < 0.30:
+            heads = [tree.topLevelItem(n) for n in range(tree.topLevelItemCount())]
+            items = [*heads, *(head.child(n) for head in heads for n in range(head.childCount()))]
+            item = self.random.choice(items)
+            self.done.append(f"entry {item.text(0)}")
+            tree.setCurrentItem(item)
+        elif choice < 0.40 and table.rowCount():
+            self.done.append("row")
+            table.selectRow(self.random.randrange(table.rowCount()))
+            if self.tab.page.side and self.random.random() < 0.4:
+                self.tab.page.open_side()
+        elif choice < 0.47:
+            self.done.append("Alt and an arrow")
+            view = table if self.random.random() < 0.6 else tree
+            press(view, self.random.choice([Qt.Key.Key_Up, Qt.Key.Key_Down]))
+        elif choice < 0.55 and table.rowCount() and self.tab.page is self.tab.loops_page:
+            self.done.append("drag")
+            height = max(6, table.viewport().height())  # also from and to the empty area
+            start, end = (QPoint(100, self.random.randint(5, height)) for _ in range(2))
+            drag(table, start, end)
+        elif choice < 0.58:
+            self.done.append("server stops" if self.processes else "server starts")
+            if self.processes:
+                self.processes.clear()
+            else:
+                self.processes.append((5, [SERVER]))
+            self.window.poll()
+            self.give_game_data()
+        elif choice < 0.61:
+            self.done.append("save")
+            self.window.save_button.click()
+            self.give_game_data()
+        elif choice < 0.63:
+            self.done.append("tab")
+            self.window.tabs.setCurrentIndex(self.random.randrange(3))
+        else:
+            self.window.tabs.setCurrentWidget(self.tab)
+            self.use(self.tab)
+        QApplication.processEvents()
+
+
+@pytest.mark.parametrize("seed", range(FIRST, FIRST + SESSIONS))
+def test_spam(window, editing, save_dir, processes, monkeypatch, seed):  # noqa: F811
+    random.seed(seed)
+    errors = []
+    monkeypatch.setattr(sys, "excepthook", lambda *error: errors.append(error))
+    user = User(window, editing, save_dir, processes, seed)
+    button = QMessageBox.StandardButton
+    monkeypatch.setattr(QMessageBox, "critical", lambda *_: None)
+    monkeypatch.setattr(QMessageBox, "warning", lambda *_: None)
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *_: user.random.choice([button.Yes, button.Cancel])
+    )
+    monkeypatch.setattr(
+        QInputDialog,
+        "getText",
+        lambda *_: (f"loop{user.random.randint(0, 5)}", user.random.random() < 0.8),
+    )
+    for dialog in (GeneratorDialog, RulesDialog, CarsDialog, PointsDialog):
+        monkeypatch.setattr(dialog, "exec", lambda self: user.answer(self))
+
+    page = editing.loops_page
+    window.tabs.setCurrentWidget(editing)
+    for step in range(STEPS):
+        user.step()
+        where = f"seed {seed}, step {step}, after {user.done[-10:]}"
+        assert not errors, where + "\n" + "".join(traceback.format_exception(*errors[0]))
+        if editing.page is page and page.loop() and not page.table.isHidden():
+            assert page.table.rowCount() == len(page.loop().items), where
+            if page.selected_race() >= 0:
+                assert page.editor.index == page.selected_race(), where
+        for file in editing.files():
+            json.loads(file.encoded().decode("utf-8-sig"))
