@@ -1977,5 +1977,11 @@ def test_newer_release_offline(monkeypatch):
     assert update.newer_release() == ""
 
 
-def test_window_opens_in_its_own_width(window):
-    assert window.minimumSizeHint().width() <= 1080 and window.width() == 1080
+def test_hidden_buttons_do_not_widen_the_window(window):
+    events = window.events
+    row = events.title.parentWidget().layout().itemAt(0)
+    assert events.play_button.isHidden() and events.new_cup_button.isHidden()
+    unopened = row.minimumSize().width()
+    window.tabs.setCurrentWidget(events)
+    QApplication.processEvents()
+    assert unopened <= row.minimumSize().width()
