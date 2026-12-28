@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh SCRIPT [ARGUMENTS]: run a lab script on a virtual screen of its own, for at most 100 seconds.
+# run.sh SCRIPT [ARGUMENTS]: run a lab script on a virtual screen of its own, for at most 100 seconds or $LIMIT.
 # Not xvfb-run: two that start together can get the same screen, and the first to end takes it away.
 here=$(dirname "$(realpath "$0")")
 repo=$(realpath "$here/../../..")
@@ -13,5 +13,5 @@ for _ in $(seq 50); do [ -s "$number" ] && break; sleep 0.1; done
 [ -s "$number" ] || { echo "Xvfb did not start"; exit 1; }
 DISPLAY=:$(cat "$number")
 export DISPLAY
-timeout 100 "$repo/.venv/bin/python" -u "$@" 2>&1 | grep -v propagateSizeHints
+timeout "${LIMIT:-100}" "$repo/.venv/bin/python" -u "$@" 2>&1 | grep --line-buffered -v propagateSizeHints
 exit "${PIPESTATUS[0]}"

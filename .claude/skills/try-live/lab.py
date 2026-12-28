@@ -45,6 +45,7 @@ class Lab:
         )
         for name, content in {"server_config.scnf": data, **self.files}.items():
             (self.save / name).write_text(json.dumps(content), "utf-8")
+        self.originals = linux.compat_dir, platform.config_dir, linux.processes
         linux.compat_dir = lambda *_: self.root / "compat"
         platform.config_dir = lambda: self.root / "cfg"
         self.all_processes = linux.processes
@@ -127,6 +128,7 @@ class Lab:
     def __exit__(self, *_):
         for pid, _arguments in list(self.processes()):
             platform.kill(pid)
+        linux.compat_dir, platform.config_dir, platform.processes = self.originals
         prefix = self.root / "compat/pfx"
         if prefix.exists():
             env = {**os.environ, "WINEPREFIX": str(prefix)}

@@ -14,7 +14,15 @@ virtual screen and stops after 100 seconds:
     .claude/skills/try-live/run.sh .claude/skills/try-live/smoke.py
     .claude/skills/try-live/run.sh .claude/skills/try-live/screenshots.py OUTPUT_FOLDER [dark]
 
-`smoke.py` takes about 20 seconds: start, answers to commands, Play now, reopen the window, stop.
+- `smoke.py` takes about 20 seconds: start, answers to commands, Play now, reopen the window, stop.
+- `restore.py` exports the config and starts a server from the zip.
+- `protons.py` starts a server with each installed Proton.
+- `speed.py [big]` times common actions. Run it after a change to lists, loading or the poll, and compare with the
+  numbers in the file.
+- `join.py FOLDER [PORT] [ADMIN_ID]` keeps a server up that the user can join. Run it in the background with `LIMIT=3h`.
+  Port 30100 only if the user asks for it and their own server is stopped. Never write their Steam ID to the repository.
+
+These can run at the same time: each has ports of its own.
 
 ## Your own check
 
