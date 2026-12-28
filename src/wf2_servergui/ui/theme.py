@@ -70,6 +70,8 @@ STYLE = """
 #panel {{ background: {panel}; border: 1px solid {border}; }}
 #bottom {{ border-top: 1px solid {border}; }}
 QLabel#muted {{ color: {muted}; }}
+QLabel#problem {{ color: {danger}; }}
+QSpinBox[bad="true"] {{ color: {danger}; border-color: {danger}; }}
 QLabel#good {{ color: {good}; font-weight: bold; }}
 #side {{ background: {panel}; }}
 
@@ -133,17 +135,17 @@ QAbstractSpinBox::down-arrow:disabled, QAbstractSpinBox::down-arrow:off {{
 }}
 
 QCheckBox {{ spacing: 8px; }}
-QCheckBox::indicator, QListView::indicator {{
+QCheckBox::indicator, QAbstractItemView::indicator {{
     width: 14px; height: 14px; border: 1px solid {muted}; background: {input};
 }}
-QCheckBox::indicator:checked, QListView::indicator:checked {{
+QCheckBox::indicator:checked, QAbstractItemView::indicator:checked {{
     background: {highlight}; border-color: {highlight}; image: url({check});
 }}
 QCheckBox::indicator:focus {{ border-color: {focus}; }}
-QCheckBox::indicator:disabled, QListView::indicator:disabled {{
+QCheckBox::indicator:disabled, QAbstractItemView::indicator:disabled {{
     background: {window}; border-color: {border};
 }}
-QCheckBox::indicator:checked:disabled, QListView::indicator:checked:disabled {{
+QCheckBox::indicator:checked:disabled, QAbstractItemView::indicator:checked:disabled {{
     image: url({check_off});
 }}
 

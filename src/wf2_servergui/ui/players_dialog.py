@@ -15,7 +15,8 @@ from wf2_servergui.core.players import NO_ROLE, Player
 from wf2_servergui.core.privileges import ROLES
 
 from .duration import duration_text
-from .roles_tab import ban_fields, name, selected, show, table
+from .roles_tab import ban_fields, name, show, table
+from .row_button import selected
 from .wheel import WheelGuard
 
 

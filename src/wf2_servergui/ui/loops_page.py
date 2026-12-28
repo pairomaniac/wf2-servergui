@@ -43,6 +43,9 @@ class LoopsPage(RacePage):
         self.shuffle_button = QPushButton("Shuffle")
         self.shuffle_button.setToolTip("Put the races in a random order")
         self.shuffle_button.clicked.connect(self.shuffle)
+        self.again_button = QPushButton("Generate again…")
+        self.again_button.setToolTip("Open the window with the same choices")
+        self.again_button.clicked.connect(lambda: tab.generate(self.shown_loop, again=True))
         self.more_button = more_button()
         menu = QMenu(self)
         menu.setToolTipsVisible(True)
@@ -51,6 +54,9 @@ class LoopsPage(RacePage):
         self.copy_action.triggered.connect(
             lambda: tab.create(loop_path(tab.save_dir, self.shown_loop))
         )
+        self.generate_action = menu.addAction("Generate races…")
+        self.generate_action.setToolTip("Add races from the tracks you tick, or replace these")
+        self.generate_action.triggered.connect(lambda: tab.generate(self.shown_loop))
         self.delete_action = menu.addAction("Delete…")
         self.delete_action.triggered.connect(self.delete_loop)
         self.more_button.setMenu(menu)
@@ -58,7 +64,13 @@ class LoopsPage(RacePage):
         self.add_button.setObjectName("primary")
         self.add_button.setToolTip("Open the list of tracks")
         self.add_button.clicked.connect(tab.open_tracks)
-        for button in (self.use_button, self.shuffle_button, self.more_button, self.add_button):
+        for button in (
+            self.use_button,
+            self.again_button,
+            self.shuffle_button,
+            self.more_button,
+            self.add_button,
+        ):
             self.top.addWidget(button)
         self.ai_note = QLabel()
         self.ai_note.setWordWrap(True)
@@ -225,7 +237,12 @@ class LoopsPage(RacePage):
         self.badge.setVisible(active)
         self.use_button.setVisible(name is not None and not active)
         self.use_button.setEnabled(not tab.locked)
-        self.shuffle_button.setVisible(loop is not None)
+        generated = loop is not None and name in tab.plans
+        self.again_button.setVisible(generated)
+        self.again_button.setEnabled(can_edit)
+        self.generate_action.setVisible(loop is not None)
+        self.generate_action.setEnabled(can_edit and bool(tab.tracks))
+        self.shuffle_button.setVisible(loop is not None and not generated)
         self.shuffle_button.setEnabled(can_edit and count > 1)
         self.add_button.setVisible(loop is not None)
         self.add_button.setEnabled(not tab.locked)

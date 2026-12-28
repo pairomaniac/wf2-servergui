@@ -135,7 +135,12 @@ those that allow a race type. Select one or more, press **Add to** and choose
 the event loop. With none selected, all in the list are added. New races take
 their rules from the last one in that loop.
 
-**+** beside **Event loops** makes an empty loop. **Copy** in the **⋯** menu
+**+** beside **Event loops** makes an empty loop, or generates one: choose how
+many races of each type you want and tick the tracks. It mixes them, uses every
+track before one comes again and spreads the derbies out. Nothing is saved
+until you press **Save**.
+
+**Copy** in the **⋯** menu
 makes a second one from the loop you are looking at. **Reset** brings back what
 comes with the server. You find it in the **⋯** menu of `default_loop` and of
 the **Cups** heading.
@@ -236,14 +241,10 @@ Remember that before you send them to anyone.
 
 ## Planned
 
-- **A clearer layout** - race settings beside the list, races and cups dragged into
-  order, a *Shuffle* button, and better use of small windows.
 - **Edit event loops and cups while the server runs** - an *Apply now* button
   loads the changes. It restarts the current race.
 - **Change server settings while it runs** - name, password, flags and
   countdown, and a button to end the race.
-- **Generate an event loop** - choose the tracks, the length and the mix of race
-  types, then edit the result.
 - **Import event loops** - open a `.becl` file made with another tool.
 - **Notice of server updates** - check for a new version of the dedicated server
   and say when it is out.

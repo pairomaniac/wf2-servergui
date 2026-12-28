@@ -141,14 +141,19 @@ def loop_path(save_dir: Path, name: str) -> Path:
     return save_dir / f"{name}.becl"
 
 
-def create_loop(save_dir: Path, name: str, source: Path | None = None) -> None:
-    """An empty event loop, or a copy. Raises ValueError for a bad or used name, or OSError."""
+def check_new_name(save_dir: Path, name: str) -> None:
+    """Raises ValueError if a new event loop cannot have the name."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name):
         raise ValueError("Use only the letters a-z, digits, _ and -.")
     if re.fullmatch(r"con|prn|aux|nul|(com|lpt)\d", name.lower()):
         raise ValueError(f"Windows does not allow a file named {name}.")
     if name.lower() in (loop.lower() for loop in event_loops(save_dir)):
         raise ValueError(f"{name} exists already.")
+
+
+def create_loop(save_dir: Path, name: str, source: Path | None = None) -> None:
+    """An empty event loop, or a copy. Raises ValueError for a bad or used name, or OSError."""
+    check_new_name(save_dir, name)
     data = source.read_bytes() if source else b""
     if data.startswith(BINARY):
         data = json.dumps({"events": shipped_events(source)}, indent=4).encode() + b"\n"

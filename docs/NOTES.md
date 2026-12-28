@@ -198,10 +198,9 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Planned
 
-The README lists these for users. None of it is built. The order is a suggestion.
+The README lists these for users. Only the first is built. The order is a suggestion.
 
-1. **New layout** for the whole app. See *New layout* below. It starts with splitting `ui/events_tab.py`, and it
-   includes dragging races and cups into another order, and *Shuffle*.
+1. **New layout** for the whole app. See *New layout* below. What is left is the user's look at it and a check on Windows.
 2. **Window for unexpected errors.** An error in a button's code only goes to stderr now, and the app carries on. Show it
    in a window with *Copy details*, without passwords or Steam IDs. Small, and it makes bug reports better.
 3. **Server settings while it runs**, through console commands only: `name`, `password`, the flags, `countdown` and
@@ -213,9 +212,8 @@ The README lists these for users. None of it is built. The order is a suggestion
    - Only while the server is stopped. Files are renamed to `.bak`, never deleted.
    - The user's own event loops stay.
    - The password and the name go too, so an online server must not start again by itself.
-7. **Generate an event loop.** See *Event loop generator* below. Build it after the new layout.
-8. **Import a `.becl` file** with a button. Copying it into the save folder works now.
-9. **Remote servers over SSH.** `olawton/wreckfest-2-headless-server` runs the server with real standard input and
+7. **Import a `.becl` file** with a button. Copying it into the save folder works now.
+8. **Remote servers over SSH.** `olawton/wreckfest-2-headless-server` runs the server with real standard input and
    output. It injects a DLL and has no licence, so read it only as a reference.
 
 Smaller things:
@@ -291,11 +289,12 @@ Build order. Test and commit each step by itself:
    - The Events tab changes below the width of 118 digits (`COMPACT_DIGITS`), so that a larger font changes it earlier.
    - The dropdown also has *New event loop* and *New cup*. Cups cannot be dragged there.
    - A click or Enter on a race opens its settings. A cup has a *Settings* button.
-6. New README pictures, and a check on Windows.
+6. The README pictures are new. Not done: a check on Windows.
 
 ## Event loop generator
 
-The user approved this on 28 December 2026. It is not built. The mockups are `generator-*.png` in
+The user approved this on 28 December 2026. It is built (`core/generator.py`, `ui/generator_dialog.py`), and the user has
+not yet seen it. The mockups are `generator-*.png` in
 `docs/reference/mockups/`, drawn by `generator.py`. The idea is from wreckevents.com.
 
 It is a window of its own. It opens from the **+** beside *Event loops* and from the **⋯** menu of an open loop.
@@ -303,7 +302,7 @@ It is a window of its own. It opens from the **+** beside *Event loops* and from
 - *Put the races in*: a new event loop with a name, or an existing one. For an existing one it asks whether to add the
   races at the end or replace the old ones.
 - *How many races*: a number for each race type, and the total.
-- *Order*: such as mixed, with the derbies spread out. The other choices are not decided.
+- *Order*: mixed, with the derbies spread out. There is no choice yet, because the others are not decided.
 - *Every race*: bots, time limit, damage and rules for all races.
 - *Tracks*: every layout with a tick, the race types it allows, its laps and its own settings. Own settings replace the
   common ones. There is a search field, *Tick all* and *Untick all*.
@@ -313,7 +312,11 @@ Rules:
 - Use every ticked track once before one is repeated. Avoid the same track twice in a row where possible.
 - A race type that no ticked track allows gets a red number and a reason. Nothing is generated until that is corrected.
 - The result is a normal event loop, open in the Events tab and not saved until *Save*.
-- *Generate again…* opens the window with the same choices.
+- *Generate again…* opens the window with the same choices and replaces the races. The app forgets them when it closes.
+- The laps of a track are first those of `default_loop`, else of a shipped cup, else 3.
+- All three derbies have a number of their own.
+- A race of a generated loop has the same fields as one that is added from *Tracks* to an empty loop.
+- Tried on a real server without players: 30 races of five types, saved, started and jumped to.
 
 ## Open questions
 

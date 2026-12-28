@@ -1,6 +1,7 @@
 """The Events tab: event loops, cups and all tracks on the left, the selected one on the right."""
 
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QRect, QSignalBlocker, QSize, Qt, Signal
@@ -21,12 +22,20 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core.cups import CupFile
-from wf2_servergui.core.events import EventLoop, create_loop, event_loops, loop_path
+from wf2_servergui.core.events import (
+    EventLoop,
+    check_new_name,
+    create_loop,
+    event_loops,
+    loop_path,
+)
 from wf2_servergui.core.files import ListFile
+from wf2_servergui.core.generator import Plan, choose, put
 from wf2_servergui.core.server_config import ServerConfig
 from wf2_servergui.core.tracks import Track, weathers
 
 from .cups_page import CupsPage
+from .generator_dialog import GeneratorDialog
 from .loops_page import LoopsPage
 from .notice import running_note
 from .race_page import RacePage
@@ -63,6 +72,7 @@ class EventsTab(QWidget):
         self.cups_error = ""
         self.loop_items: dict[str, QTreeWidgetItem] = {}
         self.loop_at_load = ""  # the loop in use according to the saved file
+        self.plans: dict[str, Plan] = {}  # how event loops were generated, by name
         self.locked = False
         self.can_send = False
         self.changing = False  # a command is on its way
@@ -137,10 +147,10 @@ class EventsTab(QWidget):
                 action.setFont(item.font(0))
                 action.triggered.connect(lambda _=False, item=item: self.tree.setCurrentItem(item))
         menu.addSeparator()
-        for button in (self.new_loop_button, self.new_cup_button):
-            action = menu.addAction(button.accessibleName())
-            action.setEnabled(button.isEnabled())
-            action.triggered.connect(button.click)
+        for action in (self.new_loop_action, self.generate_action):
+            menu.addAction(action)
+        action = menu.addAction("New cup", self.new_cup_button.click)
+        action.setEnabled(self.new_cup_button.isEnabled())
 
     def set_game_data(
         self,
@@ -178,9 +188,13 @@ class EventsTab(QWidget):
         page = self.loops_page
         self.loop_group = self.group("Event loops", page, page.show_loops)
         self.new_loop_button = self.plus(self.loop_group, "New event loop")
-        self.new_loop_button.clicked.connect(lambda: self.create(None))
+        menu = QMenu(self.new_loop_button)
+        self.new_loop_action = menu.addAction("New event loop…", lambda: self.create(None))
+        self.generate_action = menu.addAction("Generate an event loop…", self.generate)
+        self.new_loop_button.setMenu(menu)
         names = {*event_loops(save_dir), active} - {""}
         self.loop_items = {name: self.loop_entry(name) for name in sorted(names)}
+        self.plans = {name: plan for name, plan in self.plans.items() if name in names}
         self.mark_loops()
 
         page = self.cups_page
@@ -327,6 +341,7 @@ class EventsTab(QWidget):
     def forget_loop(self, name: str) -> None:
         """Its file is gone. The one in use stays in the list."""
         self.loops.pop(name, None)
+        self.plans.pop(name, None)
         if name == self.active_loop():
             self.show_item(self.loop_items[name])
         else:
@@ -343,6 +358,7 @@ class EventsTab(QWidget):
         if not ok:
             return ""
         try:
+            self.check_name(name.strip())
             create_loop(self.save_dir, name.strip(), source)
         except (OSError, ValueError) as error:
             QMessageBox.critical(self, "Not created", str(error))
@@ -353,6 +369,43 @@ class EventsTab(QWidget):
         if not source:
             self.message.emit("Add races to it from Tracks, on the left.")
         return name
+
+    def check_name(self, name: str) -> None:
+        """Raises ValueError. A generated event loop may have no file yet."""
+        check_new_name(self.save_dir, name)
+        if name.lower() in (loop.lower() for loop in self.loop_items):
+            raise ValueError(f"{name} exists already.")
+
+    def generate(self, target: str = "", again: bool = False) -> None:
+        """Open the window that makes the races. The result is not saved."""
+        plan = self.plans.get(target) if again else None
+        dialog = GeneratorDialog(self, plan or Plan(target=target))
+        if not dialog.exec():
+            return
+        plan, name = dialog.plan, dialog.target()
+        if plan.target:
+            try:
+                loop = self.open(name)
+            except (OSError, ValueError) as error:
+                QMessageBox.critical(self, "Not generated", f"{name}.becl cannot be read: {error}")
+                return
+        else:
+            loop = EventLoop(loop_path(self.save_dir, name), {"events": []})
+            loop.strict = self.config.strict
+        count = 0 if plan.replace else len(loop.items)
+        before = loop.get(count - 1, "track") if count else ""
+        put(plan, choose(plan, self.tracks, before), loop)
+        self.loops[name] = loop
+        if name not in self.loop_items:
+            self.loop_items[name] = self.loop_entry(name)
+        # Again means other races instead of these, not more of them.
+        self.plans[name] = replace(plan, target=name, replace=True)
+        self.tree.setCurrentItem(self.loop_items[name])
+        self.show_item(self.loop_items[name])
+        self.edited()
+        self.loops_page.table.selectRow(count)
+        self.loops_page.table.scrollToItem(self.loops_page.table.item(count, 0))
+        self.message.emit(f"Generated {plan.total} races. Not saved yet.")
 
     def confirmed(self, title: str, text: str) -> bool:
         button = QMessageBox.StandardButton
@@ -413,6 +466,8 @@ class EventsTab(QWidget):
     def update_list(self) -> None:
         can_edit = self.cups is not None and not self.locked
         self.new_loop_button.setEnabled(not self.locked)
+        self.new_loop_action.setEnabled(not self.locked)
+        self.generate_action.setEnabled(not self.locked and bool(self.tracks))
         self.new_cup_button.setEnabled(can_edit and not self.cups.full)
         self.reorder.set_enabled(can_edit)
         for index in range(self.cup_group.childCount()):

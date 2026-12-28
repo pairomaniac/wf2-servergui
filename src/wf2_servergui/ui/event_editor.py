@@ -214,18 +214,20 @@ class EventEditor(QWidget):
         race, cars, allowed = Section("Race"), Section("Cars"), Section("Allowed")
         fields = {name: labelled(label, self.numbers[name]) for name, (label, _) in NUMBERS.items()}
         self.runners = fields["runners"]
+        self.fields = fields | {"damage": labelled("Damage", self.damage)}
         self.layout_field = labelled("Layout", self.track)
-        race.setLayout(
-            pairs(
-                fields["laps"],
-                fields["minutes"],
-                fields["bots"],
-                fields["cars"],
-                labelled("Damage", self.damage),
-                fields["reset_delay"],
-                self.runners,
-            )
+        self.venue_field = labelled("Track", self.venue)
+        self.for_many = False
+        self.race_grid = pairs(
+            fields["laps"],
+            fields["minutes"],
+            fields["bots"],
+            fields["cars"],
+            self.fields["damage"],
+            fields["reset_delay"],
+            self.runners,
         )
+        race.setLayout(self.race_grid)
         cars_layout = QVBoxLayout(cars)
         cars_layout.addLayout(
             pairs(
@@ -252,10 +254,27 @@ class EventEditor(QWidget):
         layout.addLayout(head)
         for section in (race, cars, allowed):
             section.layout().setContentsMargins(0, 0, 0, 0)
-        where = pairs(labelled("Track", self.venue), self.layout_field)
+        where = pairs(self.venue_field, self.layout_field)
         self.parts = two_parts([where, self.modes, race], [cars, allowed])
         layout.addLayout(self.parts)
         layout.addStretch()
+
+    def set_for_many(self, hidden: tuple[str, ...]) -> None:
+        """Only the rules, for races that are not made yet. Without the fields that are hidden."""
+        self.for_many = True
+        for widget in (
+            self.heading,
+            self.duplicate_button,
+            self.remove_button,
+            self.more_button,
+            self.venue_field,
+            self.modes,
+            *(self.fields[name] for name in hidden),
+        ):
+            widget.hide()
+        left = [each for name, each in self.fields.items() if name not in hidden]
+        for number, each in enumerate(left):  # without holes
+            self.race_grid.addWidget(each, number // 2, number % 2, Qt.AlignmentFlag.AlignTop)
 
     def set_wide(self, wide: bool) -> None:
         set_beside(self.parts, wide)
@@ -346,7 +365,7 @@ class EventEditor(QWidget):
         self.class_note.setVisible(self.loop.strict and allowed == ["disable class a"])
 
     def show_teams(self) -> None:
-        self.runners.setVisible(self.modes.current() == CHASE)
+        self.runners.setVisible(self.for_many or self.modes.current() == CHASE)
 
     def write(self, field: str, value: str | int) -> None:
         self.loop.set(self.index, field, value)

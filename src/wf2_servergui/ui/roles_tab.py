@@ -2,7 +2,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QObject, QSize, Qt, Signal
+from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -34,6 +34,7 @@ from wf2_servergui.core.privileges import (
 from wf2_servergui.core.server_config import BAN_DURATION
 
 from .duration import DAY, DurationBox
+from .row_button import RowButton, selected
 from .section import Section, labelled, panel
 
 NARROW = 960  # below this the lists are above each other
@@ -60,7 +61,7 @@ class RolesTab(QWidget):
         self.role.addItems([name(role) for role in ROLES])
         self.role_add = QPushButton("Add")
         self.role_add.clicked.connect(self.add_role)
-        self.role_remove = RowButton(self.roles)
+        self.role_remove = RowButton(self.roles, "Remove")
         self.role_remove.clicked.connect(self.remove_role)
         self.roles.itemSelectionChanged.connect(self.pick_role)
         self.role_id.textChanged.connect(self.name_buttons)
@@ -70,7 +71,7 @@ class RolesTab(QWidget):
         self.ban_type, self.minutes, self.permanent = ban_fields()
         self.ban_add = QPushButton("Add")
         self.ban_add.clicked.connect(self.add_ban)
-        self.ban_remove = RowButton(self.bans)
+        self.ban_remove = RowButton(self.bans, "Remove")
         self.ban_remove.clicked.connect(self.remove_ban)
         self.permanent.setMinimumHeight(self.ban_type.sizeHint().height())
         self.bans.itemSelectionChanged.connect(self.pick_ban)
@@ -258,35 +259,6 @@ class RolesTab(QWidget):
         self.ban_remove.setEnabled(can_remove)
 
 
-class RowButton(QPushButton):
-    """Lies on the selected row, at its right end."""
-
-    def __init__(self, entries: QTableWidget) -> None:
-        super().__init__("Remove", entries.viewport())
-        self.setObjectName("rowButton")
-        self.entries = entries
-        entries.viewport().installEventFilter(self)
-        entries.verticalScrollBar().valueChanged.connect(self.follow)
-        header = entries.horizontalHeader()
-        last = entries.columnCount() - 1
-        header.setSectionResizeMode(last, QHeaderView.ResizeMode.Fixed)
-        header.resizeSection(last, self.sizeHint().width() + 8)
-        self.hide()
-
-    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
-        if event.type() == QEvent.Type.Resize:
-            self.follow()
-        return super().eventFilter(watched, event)
-
-    def follow(self) -> None:
-        row = selected(self.entries)
-        self.setVisible(row >= 0)
-        if row >= 0:
-            model = self.entries.model()
-            cell = self.entries.visualRect(model.index(row, self.entries.columnCount() - 1))
-            self.setGeometry(cell)
-
-
 def id_line() -> QLineEdit:
     line = QLineEdit()
     line.setPlaceholderText("17 digits")
@@ -334,10 +306,6 @@ def show(widget: QTableWidget, rows: list[list]) -> None:
         for column, value in enumerate(values):
             text = "" if value is None else str(value)  # Steam IDs do not fit Qt's integers
             widget.setItem(row, column, QTableWidgetItem(text))
-
-
-def selected(widget: QTableWidget) -> int:
-    return widget.currentRow() if widget.selectedItems() else -1
 
 
 def name(value: object) -> str:

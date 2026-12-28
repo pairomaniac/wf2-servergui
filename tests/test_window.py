@@ -34,12 +34,14 @@ from wf2_servergui.core import (
     update,
 )
 from wf2_servergui.core.events import Event, create_loop
+from wf2_servergui.core.generator import Plan
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import TrackMap
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, SINGLES, Track
 from wf2_servergui.ui import events_tab, main_window, theme, tracks_page
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.duration import DurationBox, duration_text, parse_duration
+from wf2_servergui.ui.generator_dialog import GeneratorDialog, RulesDialog
 from wf2_servergui.ui.main_window import MainWindow
 from wf2_servergui.ui.players_dialog import PlayersDialog
 from wf2_servergui.ui.points_dialog import PointsDialog
@@ -846,7 +848,8 @@ def test_small_window(window, editing, cups):
 
     editing.fill_entries_menu()
     texts = {action.text().strip(): action for action in editing.entries_menu.actions()}
-    assert list(texts)[-2:] == ["New event loop", "New cup"]
+    new = ["New event loop…", "Generate an event loop…", "New cup"]
+    assert list(texts)[-3:] == new
     texts["Two"].trigger()
     page = editing.cups_page
     assert page.shown_cup == 1 and page.chooser.text() == "Two"
@@ -862,6 +865,149 @@ def test_small_window(window, editing, cups):
     editing.tree.setCurrentItem(editing.cup_group.child(0))
     assert editing.tree.isVisible() and page.list_part.isVisible() and page.editor.isVisible()
     assert page.settings_button.isHidden() and page.title.isVisible()
+
+
+def answer_generator(monkeypatch, fill_in, accept=True):
+    """Fill the window in instead of showing it. Returns the dialogs."""
+    opened = []
+
+    def answer(dialog):
+        opened.append(dialog)
+        fill_in(dialog)
+        return accept and dialog.generate_button.isEnabled()
+
+    monkeypatch.setattr(GeneratorDialog, "exec", answer)
+    return opened
+
+
+def test_generate_a_new_event_loop(window, editing, save_dir, monkeypatch):
+    def fill_in(dialog):
+        assert not dialog.generate_button.isEnabled()
+        dialog.counts["bangerrace"].setValue(4)
+        dialog.counts["demolitionderby"].setValue(1)
+        dialog.name.setText("default_loop")
+        assert "exists" in dialog.problem.text() and not dialog.generate_button.isEnabled()
+        dialog.name.setText("mix")
+        dialog.numbers["bots"].setValue(3)
+        assert dialog.generate_button.text() == "Generate 5 races"
+
+    tracks = editing.tracks
+    answer_generator(monkeypatch, fill_in)
+    editing.generate_action.trigger()
+    page = editing.loops_page
+    assert page.shown_loop == "mix" and window.dirty and not (save_dir / "mix.becl").exists()
+    assert editing.loop_items["mix"].text(0) == "mix *"
+    modes = [event.mode for event in page.loop().rows()]
+    assert modes == ["bangerrace"] * 2 + ["demolitionderby"] + ["bangerrace"] * 2
+    assert {event.bots for event in page.loop().rows()} == {"3"}
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("mix", True))
+    errors = []
+    monkeypatch.setattr(QMessageBox, "critical", lambda *text: errors.append(text[-1]))
+    editing.create(None)  # the unsaved one has the name already
+    assert errors == ["mix exists already."] and not (save_dir / "mix.becl").exists()
+    page.use_button.click()
+    window.save_button.click()
+    saved = json.loads((save_dir / "mix.becl").read_text())["events"]
+    assert len(saved) == 5 and not window.dirty
+    assert stored(save_dir)["game server config"][0]["event loop name"] == "mix"
+
+    editing.tracks = tracks  # there is no server to read them from again
+    opened = answer_generator(monkeypatch, lambda dialog: dialog.counts["gauntlet"].setValue(2))
+    page.again_button.click()
+    assert opened[0].counts["bangerrace"].value() == 4 and opened[0].plan.replace
+    assert len(page.loop().items) == 7 and window.dirty
+    window.revert_button.click()
+    assert len(editing.open("mix").items) == 5
+
+
+def test_generated_loop_is_gone_after_revert(window, editing, monkeypatch):
+    def fill_in(dialog):
+        dialog.counts["bangerrace"].setValue(2)
+        dialog.name.setText("mix")
+
+    answer_generator(monkeypatch, fill_in)
+    editing.generate()
+    window.revert_button.click()
+    assert "mix" not in editing.loop_items and "mix" not in editing.plans and not window.dirty
+
+
+def test_generate_into_an_open_event_loop(window, editing, monkeypatch):
+    tracks = editing.tracks
+    opened = answer_generator(monkeypatch, lambda dialog: dialog.counts["gauntlet"].setValue(2))
+    editing.loops_page.generate_action.trigger()
+    assert opened[0].target() == "default_loop" and opened[0].name_field.isHidden()
+    old = ["track01_1", "track02_1", "track03_1"]
+    assert order(editing)[:3] == old and len(order(editing)) == 5
+    assert editing.page.table.currentRow() == 3
+    window.revert_button.click()
+    editing.tracks = tracks
+    window.refresh()
+
+    def replace_all(dialog):
+        dialog.counts["gauntlet"].setValue(2)
+        dialog.how.setCurrentIndex(1)
+
+    answer_generator(monkeypatch, replace_all)
+    editing.loops_page.generate_action.trigger()
+    assert sorted(order(editing)) == ["track01_1", "track02_1"]
+    window.revert_button.click()
+    editing.tracks = tracks
+    window.refresh()
+    answer_generator(monkeypatch, replace_all, accept=False)
+    editing.loops_page.generate_action.trigger()
+    assert order(editing) == old and not window.dirty
+
+
+def test_generator_tracks(window, editing, monkeypatch):
+    dialog = GeneratorDialog(editing, Plan())
+    table = dialog.table
+    assert table.item(0, 3).text() == "3" and table.item(2, 3).text() == "–"  # a derby
+    dialog.name.setText("mix")
+    dialog.counts["waypointrace"].setValue(1)
+    assert dialog.generate_button.isEnabled()
+    dialog.search.setText("way venue")
+    assert [row for row in range(4) if not table.isRowHidden(row)] == [3]
+    dialog.untick_button.click()
+    assert dialog.plan.unticked == {"track04_1"} and dialog.ticked.text() == "1 not ticked"
+    assert not dialog.reasons["waypointrace"].isHidden()
+    assert not dialog.generate_button.isEnabled()
+    table.item(3, 0).setCheckState(Qt.CheckState.Checked)
+    assert dialog.reasons["waypointrace"].isHidden() and dialog.generate_button.isEnabled()
+    dialog.search.clear()
+    table.item(0, 3).setData(Qt.ItemDataRole.EditRole, 12)
+    assert dialog.plan.laps["track01_1"] == 12
+
+    def own(rules):
+        assert rules.editor.numbers["bots"].value() == 8
+        rules.editor.numbers["bots"].setValue(4)
+        rules.editor.flags["disable tuning"].setChecked(False)
+        return True
+
+    monkeypatch.setattr(RulesDialog, "exec", own)
+    table.selectRow(1)
+    dialog.edit_button.click()
+    assert dialog.plan.own == {"track02_1": {"bots": 4, "flags": "disable tuning"}}
+    assert table.item(1, 4).text() == "Bots 4, No tuning"
+    dialog.numbers["bots"].setValue(4)  # now the same as the others
+    assert table.item(1, 4).text() == "No tuning"
+
+    def common(rules):
+        rules.editor.flags["disable upgrades"].setChecked(False)
+        return True
+
+    monkeypatch.setattr(RulesDialog, "exec", common)
+    dialog.rules.click()
+    assert dialog.rules.text() == "No upgrades…"
+
+
+def test_generator_follows_the_theme(window, editing, styled):
+    app = QApplication.instance()
+    dialog = GeneratorDialog(editing, Plan(unticked={"track02_1"}))
+    for dark, colors in ((True, theme.DARK), (False, theme.LIGHT)):
+        theme.apply(app, dark)
+        QApplication.processEvents()
+        shown = [dialog.table.item(row, 0).foreground().color().name() for row in (0, 1)]
+        assert shown == [colors["text"], colors["disabled"]]
 
 
 def test_escape_ends_a_drag(window, editing):
@@ -1020,7 +1166,7 @@ def test_new_and_deleted_loop(window, editing, save_dir, monkeypatch):
     answers = [button.Cancel, button.Yes]
     monkeypatch.setattr(QMessageBox, "question", lambda *_: answers.pop(0))
     editing.tree.setCurrentItem(group_item(window, 0))
-    editing.new_loop_button.click()
+    editing.new_loop_action.trigger()
     assert editing.loops_page.shown_loop == "mine" and editing.loops_page.loop().items == []
     show_tracks(window, "", 2)
     add_to(editing, "mine")
