@@ -2,7 +2,8 @@
 
 Facts only, no code taken from other projects. Sources:
 
-- **G**: official server guide by Bugbear, `SERVER_CONFIG_GUIDE.pdf` in the game's folder
+- **G**: official server guide by Bugbear, `SERVER_CONFIG_GUIDE.pdf` in the game's folder. The author's copy is in
+  `docs/reference/`, which git ignores
 - **T**: tested on a live server by the wf2s project (Windows, Steam build 25956988, October 2026)
 - **R**: read from game files or exe strings by wf2s
 - **W**: from WSM2, not independently confirmed
@@ -165,10 +166,18 @@ A race as the server saves it with `eventloop save` (U, build 385103):
   `disable wrong way limiter`, `disable class a` to `d`, `disable special vehicles`, `disable off-board camera`.
   It dropped `disable off board camera` and `disable mechanical particle effects`.
   No other lowercase phrase in the exe is kept as a race flag, and none beside the seven known ones as a server flag (U).
-- Bots followed the class flags. With all four classes ruled out they drove any car. `disable special vehicles` made
-  no difference to them. `disable off-board camera` forces the on-board view (G), and did so for a player (U).
+- Bots followed the class flags (U, 2026-12-28, 23 bots, all cars as the bot set): only B gave 18 models, only C gave 21
+  and only D the School Bus and the Motorhome. The sets `-b` to `-d` gave as many. With all four classes ruled out they
+  drove any car.
+- No car fits when only class A is allowed (U, 2026-12-28). The bots then drove the cars of their own set, or any car if
+  the race also had a `car restriction`. The set `-a` gave RoadSlayer, Bravion, Crusader, Gizmo and Rammer. Whether
+  those are class A is not known.
+- `disable special vehicles` made no difference to the bots. `disable off-board camera` forces the on-board view (G),
+  and did so for a player (U).
 - `car restriction` works on a race too, with the same entries as on a cup (U). It overrules the bot cars: with only
-  `car01` allowed, all bots drove that car although the bot set was another.
+  `car01` allowed, all bots drove that car although the bot set was another. With `car09` allowed the bots drove only
+  that, also with the School Bus or class D as their set. With the School Bus banned and also their set, they drove other
+  cars. With only the School Bus allowed and class D ruled out, they drove any car (U, 2026-12-28).
 - With a player on the server (U, one player, 2026-12-28): in a race that allowed only `car25`, the player's Buggy
   was replaced by a Blade, and in the next race without the rule the Buggy was back. `level` kept the rule on
   another track. The game did not let the player pick another car.
@@ -346,7 +355,7 @@ Tested on a local server without players (U, build 385103, 2026-12-27):
 
 - `eventloop next`, `eventloop select N` and `level <track id>` load the track at once. The log shows
   `Loading level` and `Level loaded`.
-- `level` keeps the rules, but gives a derby layout a derby race type (seen with a banger race).
+- `level` keeps the rules and the bot cars, but gives a derby layout a derby race type (seen with a banger race).
 - `level` also sets a weather for the track. The log shows no rules change, unlike for `eventloop`.
 - `eventloop next` after `level` went on from the loop's own position.
 - An unknown track id or an index outside the loop changes nothing, and the log says nothing.
@@ -367,6 +376,19 @@ Editing the event loop from the console, on a server without players (U, 2026-12
 - Nothing is written until `eventloop save`, or `eventloop save NAME` for a copy.
 - `eventloop create NAME` switches to an empty loop, and makes no file.
 - There is no command for a race's time limit, flags, bot cars or allowed cars, and none to move a race.
+
+### Set only in the game's lobby
+
+Seen by one player on a local server, and in its log (U, 2026-12-28):
+
+- *Opponents* is the bot cars (`ai set path`), not `car restriction`. A choice changed the cars of the bots at once. The
+  player kept theirs and could take another one. `eventloop select` brought back the bot cars of the race that it loaded.
+- Bot difficulty (*Expert* was tried) stayed in the lobby's menu after `eventloop select`. That the bots drove
+  accordingly was not checked.
+- The log names neither of the two. A new choice of bot cars shows only as new `Car N (...) loaded` lines.
+- No way was found to set the difficulty from outside. The guide, `help`, `rules` and `print_config` do not have it.
+  `eventloop save` drops `ai difficulty` from an event loop, also inside `rules` and `level`. Hosting guides that name
+  an `ai_difficulty` line seem to mean the first Wreckfest.
 
 `cup reload` takes an edited cup file, but not during a cup. `eventloop reload` takes an edited loop, and loads its first
 race at once. The server left edited cup and loop files alone, also at shutdown, but wrote over an edited

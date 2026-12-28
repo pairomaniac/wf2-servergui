@@ -17,10 +17,9 @@ dist/
 *.ccnl
 *.bak
 !tests/fixtures/*
-docs/reference/
 
 # The logo's sources are too large for the history
 *.psd
 
 # Bugbear's official server guide, from the game's folder. Not ours to share
-assets/*.pdf
+docs/reference/

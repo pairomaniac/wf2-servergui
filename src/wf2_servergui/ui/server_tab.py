@@ -12,7 +12,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPlainTextEdit,
-    QSizePolicy,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -158,7 +157,6 @@ class ServerTab(QWidget):
 
         for box in (self.port, self.countdown, self.voting):
             box.setFixedWidth(110)
-            box.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Fixed)
 
         flags = QGroupBox("Server flags")
         layout = QVBoxLayout(flags)

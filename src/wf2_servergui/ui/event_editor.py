@@ -5,6 +5,7 @@ from PySide6.QtWidgets import (
     QFormLayout,
     QGroupBox,
     QHBoxLayout,
+    QLabel,
     QMenu,
     QPushButton,
     QSpinBox,
@@ -121,6 +122,10 @@ class EventEditor(QGroupBox):
             check.setToolTip(f"Unticked, class {letter} cars are not allowed")
             check.toggled.connect(lambda on, flag=flag: self.write_flag(flag, not on))
             self.classes[flag] = check
+        self.class_note = QLabel(
+            "No car fits only class A now. For bots, this and Allowed cars then do nothing."
+        )
+        self.class_note.setWordWrap(True)
 
         self.cars_button = QPushButton()
         self.cars_button.clicked.connect(self.edit_cars)
@@ -145,6 +150,7 @@ class EventEditor(QGroupBox):
         left.addRow("Damage", self.combos["damage"])
         left.addRow("Allowed cars", self.cars_button)
         left.addRow("Car classes", side_by_side(*self.classes.values()))
+        left.addRow(self.class_note)
         for field, (label, _) in NUMBERS.items():
             right.addRow(label, self.numbers[field])
         columns = QHBoxLayout()
@@ -182,9 +188,7 @@ class EventEditor(QGroupBox):
         fill(self.track, layouts, track.id if track else "")
         self.track.setVisible(track is not None)
         allowed = track.modes if track else ()
-        self.choices["mode"] = {
-            mode: mode_name(mode) for mode in allowed or MODES
-        }
+        self.choices["mode"] = {mode: mode_name(mode) for mode in allowed or MODES}
         # What the server uses when the file has no value.
         usual = {"mode": allowed[0] if allowed else "", "damage": "normal"}
         for field, combo in self.combos.items():
@@ -228,6 +232,8 @@ class EventEditor(QGroupBox):
                 check.setChecked(flag in allowed)
             # The server ignores the classes when none is allowed.
             check.setEnabled(allowed != [flag])
+        # Seen with the tested build: a later one may have such cars.
+        self.class_note.setVisible(self.loop.strict and allowed == ["disable class a"])
 
     def show_teams(self) -> None:
         self.numbers["runners"].setEnabled(self.combos["mode"].currentData() == CHASE)

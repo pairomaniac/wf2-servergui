@@ -2111,6 +2111,13 @@ def test_mode_is_hidden_while_the_server_runs(window, processes):
     assert window.mode.isHidden()
 
 
+def enter(box, text):
+    box.lineEdit().selectAll()
+    QTest.keyClick(box.lineEdit(), Qt.Key.Key_Backspace)
+    QTest.keyClicks(box.lineEdit(), text)
+    QTest.keyClick(box.lineEdit(), Qt.Key.Key_Return)
+
+
 @pytest.mark.parametrize(
     "text, shown",
     [("400 days", "365 days"), ("0", "1 min"), ("3 dayz", "2 days"), ("abc", "2 days"),
@@ -2122,10 +2129,7 @@ def test_ban_length_is_never_half_of_what_was_typed(window, text, shown):
     box = window.server.fields[-1][0]
     assert isinstance(box, DurationBox)
     box.setValue(2880)
-    box.lineEdit().selectAll()
-    QTest.keyClick(box.lineEdit(), Qt.Key.Key_Backspace)
-    QTest.keyClicks(box.lineEdit(), text)
-    QTest.keyClick(box.lineEdit(), Qt.Key.Key_Return)
+    enter(box, text)
     assert box.text() == shown and box.value() == parse_duration(shown)
 
 
@@ -2134,9 +2138,7 @@ def test_ban_length_is_never_half_of_what_was_typed(window, text, shown):
 def test_decimal_seconds(window, text, language):
     box = window.server.countdown
     box.setLocale(QLocale(language))
-    box.lineEdit().selectAll()
-    QTest.keyClicks(box.lineEdit(), text)
-    QTest.keyClick(box.lineEdit(), Qt.Key.Key_Return)
+    enter(box, text)
     assert box.value() == 45.5
 
 
@@ -2218,3 +2220,15 @@ def test_dialogs_guard_the_wheel(window):
     for root in (window, *dialogs):
         for field in (*root.findChildren(QAbstractSpinBox), *root.findChildren(QComboBox)):
             assert field.focusPolicy() == Qt.FocusPolicy.StrongFocus
+
+
+def test_note_when_only_class_a_is_allowed(window, editing):
+    editor = editing.editor
+    for flag in ("disable class b", "disable class c"):
+        editor.classes[flag].click()
+        assert editor.class_note.isHidden()
+    editor.classes["disable class d"].click()
+    assert not editor.class_note.isHidden()
+    editing.loop().strict = False  # another server build
+    editor.show_flags()
+    assert editor.class_note.isHidden()

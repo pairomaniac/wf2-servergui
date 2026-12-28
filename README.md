@@ -223,6 +223,10 @@ Remember that before you send them to anyone.
 
 - **An event loop cannot set the weather.** The server ignores it and picks
   one that the track allows. You can change it while the server runs.
+- **Bot difficulty is not in the app.** Set it in the game's lobby. We found no
+  way to set it from outside the game.
+- **Do not allow only class A.** No car fits it at the moment. For bots, the class
+  limit and the allowed cars then do nothing.
 - **Not tried with a full lobby yet.**
 
 ## Planned

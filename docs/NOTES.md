@@ -117,9 +117,11 @@ On Windows, compare the full path of each process. If only the file name is know
   Not while the server runs: it has the file open (FORMATS.md, *Server console*).
 - A race type, bot cars or damage that the file leaves empty is shown as what the server uses. The file is not changed.
 - Bot sets of one car are behind *One car*. *Car classes* are ticked when allowed, and the last one stays ticked:
-  the server ignores the flags when all four are set.
+  the server ignores the flags when all four are set. No car fits when only A is allowed, and neither the classes
+  nor *Allowed cars* then limit the bots (FORMATS.md, *Event*). A note says so with the tested build. Check that again before raising `TESTED_BUILD`.
+- Bot difficulty is not offered: it can be set only in the game's lobby (FORMATS.md, *Set only in the game's lobby*).
 - *Allowed cars* of a race is the same rule as on a cup (`core/cars.py`). The app cannot tell when the list and the
-  classes leave no car: no class was found in the files, and bots drove some cars in classes A, B and C. The
+  classes leave no car: no class was found in the files, and one model can be in more than one class. The
   dialog says what happens then.
 - *Runners* is `team split (%)`, and *Auto* is 0. It is on only for Chase (`gauntlet`), the only race type with teams. There
   is no setting for `number of teams`, which showed no effect (FORMATS.md, *Event*).

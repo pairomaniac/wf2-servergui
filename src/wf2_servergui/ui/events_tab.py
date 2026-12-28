@@ -183,13 +183,12 @@ class EventsTab(QWidget):
         self.editor = EventEditor()
         self.editor.changed.connect(self.edited)
         self.text = QLabel()
-        self.text.setWordWrap(True)
-        self.text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.about = QLabel()  # the selected track
-        self.about.setWordWrap(True)
-        self.about.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         for label in (self.title, self.text, self.about):
             label.setTextFormat(Qt.TextFormat.PlainText)
+        for label in (self.text, self.about):
+            label.setWordWrap(True)
+            label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
 
         self.map = TrackMapView()
 
@@ -891,6 +890,4 @@ class EventsTab(QWidget):
         self.delete_button.setVisible(exists)
         self.delete_button.setText("Reset…" if default else "Delete…")
         self.delete_button.setEnabled(not (self.locked or in_use or in_cup))
-        self.delete_button.setToolTip(
-            in_cup or ("It is in use" if in_use else "")
-        )
+        self.delete_button.setToolTip(in_cup or ("It is in use" if in_use else ""))

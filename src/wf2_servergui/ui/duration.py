@@ -3,7 +3,7 @@
 import re
 
 from PySide6.QtGui import QValidator
-from PySide6.QtWidgets import QSpinBox, QWidget
+from PySide6.QtWidgets import QSpinBox
 
 HOUR, DAY = 60, 1440
 STEP = 10  # minutes, below an hour
@@ -46,14 +46,11 @@ class DurationBox(QSpinBox):
     The value follows the typing, so "400 days" is 4 and 40 minutes on the way.
     """
 
-    def __init__(self, parent: QWidget | None = None) -> None:
-        super().__init__(parent)
+    def __init__(self) -> None:
+        super().__init__()
         self.setMinimumWidth(self.fontMetrics().horizontalAdvance("364 d 23 h 59 min") + 36)
         self.before = self.value()
-        self.editingFinished.connect(self.finished)
-
-    def finished(self) -> None:
-        self.before = self.value()
+        self.editingFinished.connect(lambda: self.setValue(self.value()))
 
     def setValue(self, value: int) -> None:
         super().setValue(value)
@@ -68,9 +65,7 @@ class DurationBox(QSpinBox):
 
     def fixup(self, text: str) -> str:
         """Too long or too short becomes the limit."""
-        minutes = parse_duration(text)
-        if minutes is None:
-            minutes = self.before
+        minutes = self.valueFromText(text)
         return duration_text(max(self.minimum(), min(self.maximum(), minutes)))
 
     def validate(self, text: str, position: int) -> tuple:
