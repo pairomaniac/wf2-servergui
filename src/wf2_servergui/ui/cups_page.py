@@ -6,7 +6,14 @@ from typing import TYPE_CHECKING
 
 from PySide6.QtWidgets import QMenu, QMessageBox, QPushButton
 
-from wf2_servergui.core.cups import FILE_NAME, MAX_CUPS, cup_loop_path, cup_loops, reset_cups
+from wf2_servergui.core.cups import (
+    FILE_NAME,
+    MAX_CUPS,
+    cup_loop_path,
+    cup_loops,
+    race_warning,
+    reset_cups,
+)
 
 from .cup_editor import CupEditor
 from .race_page import RacePage, more_button
@@ -95,12 +102,15 @@ class CupsPage(RacePage):
         loop = tab.cups.get(self.shown_cup, "loop")
         path = cup_loop_path(loop, tab.save_dir, tab.server_dir)
         if path.parent == tab.save_dir and path.stem in tab.loops:  # with unsaved changes
-            self.show_rows(name, "", tab.loops[path.stem].rows())
+            events = tab.loops[path.stem].rows()
+            self.show_rows(name, race_warning(len(events)), events)
         elif loop and not path.exists():
             text = "No cup can be started until this one gets other races."
             self.show_text(name, f"{path.name} is missing. {text}")
         elif loop:
             self.show_events(name, "", path)
+            if text := race_warning(self.table.rowCount()):
+                self.show_heading(name, text)
         else:
             text = "This cup has no races yet. Choose where they are from, in its settings."
             self.show_text(name, text)

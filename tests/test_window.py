@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 from PySide6.QtCore import QEvent, QLocale, QPoint, QPointF, Qt, QTimer
-from PySide6.QtGui import QImage
+from PySide6.QtGui import QDesktopServices, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QAbstractButton,
@@ -516,6 +516,7 @@ def test_console_answers(window, processes, save_dir, monkeypatch):
     window.log.line.setText("roles")
     window.log.button.click()
     wait_until(lambda: "- admin" in window.log.text.toPlainText())
+    window.poll()  # without a log file the answer stays
     assert window.log.text.toPlainText() == f"> roles\n{answer}"
     (save_dir / "a.log").write_text("", "utf-8")
     window.log.set_file(save_dir / "a.log")
@@ -638,7 +639,7 @@ def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
     events.tracks_page.play_button.click()
     wait_until(lambda: commands[2:] == ["level track10_1"])
     wait_until(lambda: not window.changing)
-    assert "own window" in window.state.text()
+    assert "own window" in window.changes.text()
     events.tree.setCurrentItem(group(window, 0)[1])  # a loop that is not in use
     assert events.loops_page.jump_button.isHidden()
     assert not shown(events.tracks_page.play_button, events)
@@ -1552,7 +1553,7 @@ def test_points_by_position(window, cups, save_dir, monkeypatch):
     window.save_button.click()
     saved = saved_cups(save_dir)[0]["race settings"][0]["point distribution"]
     assert saved == "3;2;1" + ";0" * 21
-    answers.append(lambda dialog: dialog.defaults.click())
+    answers.append(lambda dialog: dialog.presets.actions()[0].trigger())
     editor.points_button.click()
     assert editor.points.text().startswith("30, 27")
     cups.cups.set(0, "points", "3;2;1")  # the last number goes on
@@ -2111,7 +2112,7 @@ def test_current_race(window, processes, errors, monkeypatch):
     dialog.numbers["laps"].setValue(7)
     dialog.numbers["bots"].setValue(4)
     dialog.accept()
-    assert window.changing and "Changing" in window.state.text()
+    assert window.changing and "Changing" in window.changes.text()
     assert not window.race_button.isEnabled()
     wait_until(lambda: not window.changing)
     assert started == [["laps 7", "bots 4"]]
@@ -2135,7 +2136,7 @@ def test_runners_of_the_current_race(window, processes, errors, monkeypatch):
     window.race_dialog.accept()
     wait_until(lambda: not window.changing)
     assert started == [["team_split 25"]] and not errors
-    assert "runners 25%" in window.state.text()
+    assert "runners 25%" in window.changes.text()
 
 
 def test_closed_dialog_ignores_the_answer(window, processes, errors, monkeypatch):
@@ -2265,11 +2266,38 @@ def test_result_of_a_change_is_shown(window, processes, errors, monkeypatch):
     window.poll()
     window.change(["laps 7"], {"laps": 7})
     wait_until(lambda: not window.changing)
-    assert "Done. laps 7" in window.state.text()
-    window.result_since -= 100
+    assert "Done. laps 7" in window.changes.text()
+    window.server.port.setValue(0)
+    window.message_since -= 100
     window.poll()
-    assert "Done" not in window.state.text()
+    assert "Done" not in window.changes.text()
     assert not errors
+
+
+def test_an_error_is_not_covered_by_a_message(window):
+    window.tell("Done.")
+    assert window.changes.text() == "Done."
+    window.settings.edits["server_dir"].setText("/nowhere")
+    window.refresh()
+    assert "Cannot save" in window.changes.text()
+
+
+def test_a_long_path_in_a_message_is_cut(window):
+    window.tell("Exported 5 files to /home/" + "folder/" * 60 + "a.zip")
+    text = window.changes.text().replace("\u200b", "")
+    assert text.startswith("Exported 5 files") and text.endswith("a.zip") and "…" in text
+    assert "folder/" * 60 in window.changes.toolTip()
+
+
+def test_keys_for_saving_and_the_tabs(window):
+    window.activateWindow()
+    QTest.keyClick(window, Qt.Key.Key_5, Qt.KeyboardModifier.ControlModifier)
+    assert window.tabs.currentWidget() is window.settings_page
+    QTest.keyClick(window, Qt.Key.Key_1, Qt.KeyboardModifier.ControlModifier)
+    assert window.tabs.currentWidget() is window.server_page
+    window.server.port.setValue(30200)
+    QTest.keyClick(window, Qt.Key.Key_S, Qt.KeyboardModifier.ControlModifier)
+    assert not window.dirty
 
 
 def test_start_adds_a_log_file(window, save_dir, errors, monkeypatch):
@@ -2608,11 +2636,14 @@ def test_install_without_steam(library, processes, monkeypatch, tmp_path):
     assert "Press Start server" in window.notice.text()
     assert "SteamCMD" not in window.settings.build.text()
     window.settings.update_button.click()
+    assert "Updating the server" in window.state.text() and window.downloading.isHidden()
+    assert "Downloading" in window.settings.update_text.text()
     wait_until(lambda: len(errors) == 2)
     assert errors[1] == "Not updated: busy"
     steamcmd.program(window.server_dir).unlink()
     window.settings.show_found()
-    assert "your own SteamCMD" in window.settings.build.text()
+    window.refresh()
+    assert "Your own SteamCMD" in window.settings.update_text.text()
     window.hide()
     window.deleteLater()
 
@@ -2648,9 +2679,12 @@ def test_server_update(window, valve, errors, processes, monkeypatch):
     assert not window.checking and not asked
     answers.append(control.ControlError("no network"))
     button.click()
-    assert "Asking Steam" in window.statusBar().currentMessage() and not button.isEnabled()
-    wait_until(lambda: errors)
-    assert errors == ["no network"] and button.isEnabled() and window.server_update.isHidden()
+    text = window.settings.update_text.text
+    opened = []
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toString()))
+    assert "Asking Steam" in text() and not button.isEnabled()
+    wait_until(lambda: not window.checking)
+    assert text() == "Not checked: no network" and button.isEnabled()
 
     program = steamcmd.checker(window.server_dir)
     program.parent.mkdir(parents=True)
@@ -2658,22 +2692,26 @@ def test_server_update(window, valve, errors, processes, monkeypatch):
     answers += ["100", control.ControlError("no network"), "250"]
     button.click()  # without a question now
     wait_until(lambda: not window.checking)
-    assert "newest build" in window.settings.build.text() and window.server_update.isHidden()
+    assert text() == "This is the newest build." and window.settings.steam_button.isHidden()
     window.check_server_build()
     wait_until(lambda: not window.checking)
-    assert len(errors) == 1  # nobody asked
+    assert "Not checked" not in text()  # nobody asked
     window.check_server_build()
     wait_until(lambda: not window.checking)
-    text = window.server_update.label.text()
-    assert "build 250" in text and "You have 100" in text and not window.server_update.isHidden()
-    assert not window.steam_button.isHidden() and window.update_button.isHidden()
+    assert "Build 250 is out. Steam installs it" in text() and not errors
+    assert window.tabs.tabText(4) == "Settings (update)"
+    assert not window.settings.steam_button.isHidden() and window.settings.update_button.isHidden()
+    assert not opened  # only the button opens Steam
+    window.settings.steam_button.click()
+    assert opened == ["steam://open/downloads"]
     processes.append((5, [SERVER]))
     window.poll()
-    assert "Stop the server" in window.server_update.label.text()
+    assert "Stop the server" in text()
     processes.clear()
     manifest.write_text(manifest.read_text("utf-8").replace("100", "250"), "utf-8")
     window.poll()
-    assert window.server_update.isHidden() and window.build == "250"
+    assert "newest build" in text() and window.build == "250"
+    assert window.tabs.tabText(4) == "Settings"
 
 
 def test_reset(window, save_dir, processes, errors, monkeypatch):
@@ -2769,9 +2807,7 @@ def test_only_some_notices_can_be_closed(window):
     crosses = {
         row for row in rows for b in row.findChildren(QPushButton) if b.text() == "×"
     }
-    assert crosses == {
-        window.unreachable, window.ids_shown, window.server_update, window.release
-    }
+    assert crosses == {window.unreachable, window.ids_shown}
     window.names_missing = True
     window.refresh()
     close(window.ids_shown)
@@ -2780,24 +2816,21 @@ def test_only_some_notices_can_be_closed(window):
 
 
 def test_new_version_notice(window):
-    assert window.release.isHidden()
+    settings = window.settings
+    assert settings.release_button.isHidden()
     window.show_update("9.0", "")
-    assert "ServerGUI 9.0 is out" in window.news.text()
-    assert not window.release.isHidden()
-    close(window.release)
-    window.refresh()
-    assert window.release.isHidden()
+    assert "9.0 is out" in settings.release_text.text() and not settings.release_button.isHidden()
+    assert window.tabs.tabText(4) == "Settings (update)"
 
 
 def test_each_notice_has_its_own_row_and_problems_come_first(window):
-    window.show_update("9.0", "")
+    window.names_missing = True
     window.start_errors = ["Problem 1"]
     window.refresh()
     rows = (*window.notice.rows, *window.news.rows)
     shown = [row for row in rows if not row.isHidden()]
-    assert [row.objectName() for row in shown] == ["problem", "notice", "notice"]
-    assert "Problem 1" in shown[0].label.text() and "9.0" in shown[2].label.text()
-    assert shown[2].isAncestorOf(window.release_button)
+    assert [row.objectName() for row in shown] == ["problem", "notice"]
+    assert "Problem 1" in shown[0].label.text() and "ids are shown" in shown[1].label.text()
 
 
 def test_the_foot_says_what_a_running_server_takes(window, processes):
@@ -3154,7 +3187,7 @@ def test_wheel_over_a_field_scrolls_the_page(window):
 
 def test_dialogs_guard_the_wheel(window):
     dialogs = [
-        PlayersDialog(window), RaceDialog(window), PointsDialog(window, [1], [1]),
+        PlayersDialog(window), RaceDialog(window), PointsDialog(window, [1]),
         CarsDialog(window, None, {}, False),
     ]
     for root in (window, *dialogs):
@@ -3226,7 +3259,7 @@ def test_import_loops(window, editing, save_dir, chosen, monkeypatch):
         assert json.loads((save_dir / f"{name}.becl").read_text("utf-8")) == good
     assert (save_dir / "default_loop.becl").read_bytes() == before and not window.dirty
     (message,) = messages
-    assert "bad.becl was not imported" in message and message.count("does not have: mod") == 2
+    assert "bad.becl was not imported" in message and message.count("not found: mod") == 2
 
 
 def test_import_cups(window, cups, save_dir, chosen, monkeypatch):
@@ -3373,3 +3406,21 @@ def test_cups_from_the_page_and_its_menu(window, cups):
     assert page.shown_cup == before - 1
     assert window.events.cups.get(before - 1, "name") == name
     assert page.move_actions[1].isEnabled()
+
+
+def test_a_cup_with_too_many_races_is_named(window, cups, save_dir, chosen, monkeypatch):
+    files, folder, messages = chosen
+    race = {"level": [{"level id": "track01_1"}]}
+    for name, count in (("long", 45), ("short", 44)):
+        (folder / f"{name}.becl").write_text(json.dumps({"events": [race] * count}), "utf-8")
+    entries = [{"cup name": name, "event loop": f"{name}.becl"} for name in ("long", "short")]
+    (folder / "two.ccnl").write_text(json.dumps({"cups": entries}), "utf-8")
+    files.append(folder / "two.ccnl")
+    answer_with(monkeypatch, "Add to mine")
+    cups.import_files()
+    (message,) = messages
+    assert message.startswith("long: ") and "45 races" in message and "short" not in message
+    page = cups.cups_page
+    assert page.shown_cup == len(cups.cups.items) - 2 and "45 races" in page.text.text()
+    cups.tree.setCurrentItem(cups.cup_group.child(page.shown_cup + 1))
+    assert not page.text.text()

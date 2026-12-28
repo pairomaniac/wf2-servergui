@@ -46,6 +46,7 @@ class RacePage(QWidget):
         self.count.setObjectName("muted")
         self.text = text_label()
         self.table = RaceTable()
+        self.table.setAccessibleName("Races")
         self.top = QHBoxLayout()
         self.top.setSpacing(6)
         self.top.addWidget(self.title)
@@ -162,10 +163,15 @@ class RacePage(QWidget):
         self.show_rows(title, text, events)
 
     def show_rows(self, title: str, text: str, events: list[Event]) -> None:
+        tracks = {track.id: track for track in self.tab.tracks}
+        if tracks and (count := sum(bool(e.track) and e.track not in tracks for e in events)):
+            text = (
+                f"{text}{'. ' if text else ''}{count} race{' is' if count == 1 else 's are'} on "
+                "tracks that were not found. Without their mod the server leaves them out."
+            )
         self.show_heading(title, text)  # hiding the list would lose the keyboard focus
         self.count.setText(f"{len(events)} race{'' if len(events) == 1 else 's'}")
         self.count.show()
-        tracks = {track.id: track for track in self.tab.tracks}
         self.table.show_races(events, tracks, self.tab.car_names)
         self.table.show()
 

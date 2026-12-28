@@ -34,7 +34,8 @@ class RaceDialog(QDialog):
         self.title = QLabel("Reading the current race…")
         form.addRow(self.title)
         self.combos = {"weather": QComboBox(), "damage": QComboBox()}
-        for combo in self.combos.values():
+        for name, combo in self.combos.items():
+            combo.setAccessibleName(name.capitalize())
             combo.setMinimumContentsLength(22)
         form.addRow("Weather", self.combos["weather"])
         form.addRow("Damage", self.combos["damage"])
@@ -43,6 +44,7 @@ class RaceDialog(QDialog):
             label, suffix = NUMBERS[field]
             box = self.numbers[field] = QSpinBox()
             box.setSuffix(suffix)
+            box.setAccessibleName(label)
             form.addRow(label, box)
         self.numbers["runners"].setToolTip(RUNNERS_TIP)
         note = QLabel(

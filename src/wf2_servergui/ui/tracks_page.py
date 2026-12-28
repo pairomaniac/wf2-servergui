@@ -46,10 +46,13 @@ class TracksPage(RacePage):
         for column in range(len(HEADERS)):  # there are no rules to show
             self.table.setColumnHidden(column, column not in (TRACK, RACE))
         self.table.itemSelectionChanged.connect(self.select_track)
+        self.table.setAccessibleName("Tracks")
         self.type_filter = QComboBox()
+        self.type_filter.setAccessibleName("Race types to show")
         self.type_filter.setToolTip("Show only the layouts that allow a race type")
         self.type_filter.currentIndexChanged.connect(self.filter_tracks)
         self.weather = QComboBox()
+        self.weather.setAccessibleName("Weather")
         self.weather.setToolTip("Weather for Play now. It lasts until the next track.")
         self.play_button = QPushButton("Play now")
         self.play_button.clicked.connect(self.play_track)

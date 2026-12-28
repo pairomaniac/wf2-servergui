@@ -17,18 +17,20 @@ LIGHT = {
     "alternate": "#f8f6f4",
     "button": "#faf9f7",
     "text": "#24292e",
-    "muted": "#736c67",
-    "disabled": "#a39c97",
+    "muted": "#635c57",
+    "disabled": "#8f8883",
     "border": "#cfc8c2",
-    "danger": "#c4554d",
+    "field": "#8b847e",
+    "tab": "#c26f12",
+    "danger": "#ad3a33",
     "highlight": "#386485",
     "link": "#2b5577",
     "bar": "#2b5577",
-    "derby": "#a85a00",
+    "derby": "#965000",
     "chase": "#8240a8",
-    "waypoint": "#1f6fb5",
-    "suicide": "#227a43",
-    "good": "#227a43",
+    "waypoint": "#1a62a3",
+    "suicide": "#1d6d3b",
+    "good": "#1d6d3b",
     "chosen": "#e3edf4",
     "notice": "#f7e3c1",
     "notice_text": "#4a3208",
@@ -44,8 +46,10 @@ DARK = {
     "button": "#39424b",
     "text": "#e6e3e0",
     "muted": "#a59f9a",
-    "disabled": "#6d7075",
+    "disabled": "#7d8187",
     "border": "#3d454d",
+    "field": "#75818d",
+    "tab": "#e8912d",
     "danger": "#e5837b",
     "highlight": "#386485",
     "link": "#7ca9c1",
@@ -59,7 +63,7 @@ DARK = {
     "notice": "#4a3a20",
     "notice_text": "#f5dcb2",
 }
-ORANGE = "#e8912d"  # the open tab, where a dragged row lands, the first three places
+ORANGE = "#e8912d"  # where a dragged row lands, the first three places
 current = LIGHT  # for what is painted by the app itself
 STYLE = """
 #bar {{ background: {bar}; }}
@@ -71,6 +75,9 @@ STYLE = """
 #bottom {{ border-top: 1px solid {border}; }}
 QLabel#muted {{ color: {muted}; }}
 QLabel#problem {{ color: {danger}; }}
+QLabel[tone="quiet"] {{ color: {muted}; }}
+QLabel[tone="bad"] {{ color: {danger}; }}
+QLabel[tone="new"] {{ font-weight: bold; }}
 QSpinBox[bad="true"] {{ color: {danger}; border-color: {danger}; }}
 QLabel#good {{ color: {good}; font-weight: bold; }}
 #side {{ background: {panel}; }}
@@ -88,15 +95,18 @@ QTabBar::tab {{
     border: none; border-bottom: 3px solid transparent;
 }}
 QTabBar::tab:hover, QTabBar::tab:focus {{ color: {text}; }}
-QTabBar::tab:selected {{ color: {text}; border-bottom-color: {orange}; }}
+QTabBar::tab:selected {{ color: {text}; border-bottom-color: {tab}; }}
+QTabBar::tab:selected:focus {{ background: {header}; }}
 QTabBar::tab:disabled {{ color: {disabled}; }}
 
-#sidebar {{ background: {window}; border: none; outline: none; }}
+#sidebar {{ background: {window}; border: 1px solid transparent; outline: none; }}
+#sidebar:focus {{ border-color: {focus}; }}
 #sidebar::item {{ padding: 0 6px; }}
 #sidebar::item:hover:!selected {{ background: {header}; }}
 #sidebar::item:selected {{ background: {highlight}; color: #ffffff; }}
 #sidebar::branch {{ background: {window}; }}
 QTableView, QListView {{ border: 1px solid {border}; outline: none; }}
+QTableView:focus, QListView:focus {{ border-color: {focus}; }}
 QListView::item {{ padding: 4px 0; }}
 QHeaderView {{ background: {header}; border: none; }}
 QHeaderView::section {{
@@ -106,7 +116,7 @@ QHeaderView::section {{
 #races QHeaderView::section {{ padding: 7px 8px; }}
 
 QLineEdit, QPlainTextEdit, QAbstractSpinBox, QComboBox {{
-    background: {input}; color: {text}; border: 1px solid {border}; padding: 5px 6px;
+    background: {input}; color: {text}; border: 1px solid {field}; padding: 5px 6px;
 }}
 QPlainTextEdit {{ padding: 1px 2px; }}
 QAbstractSpinBox {{ padding: 4px 0 4px 4px; }}
@@ -115,7 +125,7 @@ QLineEdit:focus, QPlainTextEdit:focus, QAbstractSpinBox:focus, QComboBox:focus {
     border-color: {focus};
 }}
 QLineEdit:disabled, QPlainTextEdit:disabled, QAbstractSpinBox:disabled, QComboBox:disabled {{
-    background: {window}; color: {disabled};
+    background: {window}; color: {disabled}; border-color: {border};
 }}
 QLineEdit[readOnly="true"], QPlainTextEdit#field[readOnly="true"],
 QAbstractSpinBox[readOnly="true"] {{ background: {window}; color: {muted}; }}
@@ -136,7 +146,8 @@ QAbstractSpinBox::down-arrow:disabled, QAbstractSpinBox::down-arrow:off {{
     image: url({minus_off});
 }}
 
-QCheckBox {{ spacing: 8px; }}
+QCheckBox {{ spacing: 8px; min-height: 24px; }}
+QCheckBox:focus {{ color: {link}; }}
 QCheckBox::indicator, QAbstractItemView::indicator {{
     width: 16px; height: 16px; border: 1px solid {muted}; background: {input};
 }}
@@ -153,7 +164,7 @@ QCheckBox::indicator:checked:disabled, QAbstractItemView::indicator:checked:disa
 
 /* The same size in every state: a button keeps the width that it was first given. */
 QPushButton {{
-    background: {button}; color: {text}; border: 1px solid {border}; padding: 6px 16px;
+    background: {button}; color: {text}; border: 1px solid {field}; padding: 6px 16px;
 }}
 QPushButton:hover {{ background: {base}; }}
 QPushButton:pressed {{ background: {border}; }}
@@ -289,4 +300,4 @@ def apply(app: QApplication, dark: bool) -> None:
         palette.setColor(QPalette.ColorGroup.Disabled, each, QColor(colors["disabled"]))
     app.setStyle("Fusion")  # the same look on Windows and Linux
     app.setPalette(palette)
-    app.setStyleSheet(STYLE.format(orange=ORANGE, **colors, **draw_symbols(colors)))
+    app.setStyleSheet(STYLE.format(**colors, **draw_symbols(colors)))

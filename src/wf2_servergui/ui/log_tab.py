@@ -29,10 +29,12 @@ class LogTab(QWidget):
         self.follow.setChecked(True)
         self.text = QPlainTextEdit()
         self.text.setReadOnly(True)
+        self.text.setAccessibleName("Server log")
         self.text.setFont(QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont))
         self.text.setMaximumBlockCount(5000)
         self.text.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
         self.line = QLineEdit()
+        self.line.setAccessibleName("Console command or chat message")
         self.line.setPlaceholderText("Console command, for example help, or a chat message")
         self.line.returnPressed.connect(lambda: self.send())
         self.button = QPushButton("Send")
@@ -74,8 +76,9 @@ class LogTab(QWidget):
 
     def set_file(self, path: Path | None) -> None:
         if path is None:
-            self.reader = None
-            self.text.clear()
+            if self.reader:  # else there are only answers from the console, which stay
+                self.reader = None
+                self.text.clear()
             self.note.setText("No log file yet. Start the server from here to get one.")
         elif self.reader is None or self.reader.path != path:
             self.reader = LogReader(path)

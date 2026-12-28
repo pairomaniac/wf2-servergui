@@ -38,10 +38,12 @@ class CarRulesBox(QWidget):
         super().__init__()
         self.known = True
         self.rule = QComboBox()
+        self.rule.setAccessibleName("Rule for the cars")
         for rule, label in LABELS.items():
             self.rule.addItem(label, rule)
         self.rule.currentIndexChanged.connect(self.edited)
         self.cars = QListWidget()
+        self.cars.setAccessibleName("Cars")
         self.cars.setMinimumHeight(60)
         self.cars.itemChanged.connect(self.edited)
         self.note = QLabel()

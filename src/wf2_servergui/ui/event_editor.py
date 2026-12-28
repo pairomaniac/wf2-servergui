@@ -222,7 +222,7 @@ class EventEditor(QWidget):
         cars_layout.addWidget(self.class_note)
         checks = QGridLayout(allowed)
         checks.setHorizontalSpacing(12)
-        checks.setVerticalSpacing(10)
+        checks.setVerticalSpacing(6)
         for number, check in enumerate(self.flags.values()):
             checks.addWidget(check, number // 2, number % 2)
         checks.addWidget(self.flag_note, len(self.flags), 0, 1, 2)

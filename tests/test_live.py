@@ -100,3 +100,13 @@ def test_no_jump_during_a_cup(console, tmp_path):
     answers["cup"] = "Cup is inactive. Cup commands:"
     live.change(tmp_path, ["eventloop select 5"], {"track": "track04_1"}, lambda *_: None)
     assert typed[1:] == ["cup", "eventloop select 5", "event"]
+
+
+def test_refused_cups_name_the_cup():
+    path = r"Z:\save\event_loop.becl"
+    answer = (
+        "Failed to load cup config.\n28-12-2026 23:04:43.034: Server Error: Cup config list "
+        f"'save/server_cup_config.ccnl': Cup 7, event loop '{path}' has too many events!"
+    )
+    assert "Cup 7, event_loop.becl, has too many events!" in live.refused(answer)
+    assert "Log tab" in live.refused("Failed to load cup config.")

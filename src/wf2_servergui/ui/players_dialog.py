@@ -39,10 +39,12 @@ class PlayersDialog(QDialog):
         self.refresh_button = QPushButton("Refresh")
         self.refresh_button.clicked.connect(self.refresh)
         self.table = table(["Name", "Role", "Steam ID"])
+        self.table.setAccessibleName("Players")
         self.table.itemSelectionChanged.connect(self.pick)
         self.kick_button = QPushButton("Kick")
         self.kick_button.clicked.connect(lambda: self.kick.emit(self.player()))
         self.role = QComboBox()
+        self.role.setAccessibleName("Role")
         for value in (NO_ROLE, *ROLES):
             self.role.addItem(role(value) or "No role", value)
         self.role_button = QPushButton("Set role")

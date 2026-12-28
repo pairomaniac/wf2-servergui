@@ -122,7 +122,7 @@ class Lab:
 
     def picture(self, tab, path):
         self.window.tabs.setCurrentWidget(tab)
-        self.window.statusBar().clearMessage()
+        self.window.message = ""
         self.wait(0.3)
         self.window.grab().save(str(path))
 

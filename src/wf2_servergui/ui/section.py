@@ -212,6 +212,14 @@ def set_beside(parts: QBoxLayout, beside: bool) -> None:
     parts.setSpacing(28 if beside else SECTIONS)
 
 
+def set_tone(label: QLabel, tone: str) -> None:
+    """How a changing text looks: "quiet", "bad", "new" or as usual. The style sheet has them."""
+    if label.property("tone") != tone:
+        label.setProperty("tone", tone)
+        label.style().unpolish(label)
+        label.style().polish(label)
+
+
 def roomy(layout: QLayout) -> None:
     """The edges and gaps of a dialog."""
     layout.setContentsMargins(16, 16, 16, 16)

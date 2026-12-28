@@ -130,7 +130,7 @@ class GeneratorDialog(QDialog):
         self.color_strips()
         kinds = QVBoxLayout()
         kinds.setContentsMargins(0, 0, 0, 0)
-        kinds.setSpacing(8)
+        kinds.setSpacing(4)
         self.derbies: dict[str, QCheckBox] = {}
         for mode in (m for m in DERBIES if m in allowed):
             check = self.derbies[mode] = QCheckBox(mode_name(mode))
@@ -186,6 +186,7 @@ class GeneratorDialog(QDialog):
         self.ticked = QLabel()
         self.ticked.setObjectName("muted")
         self.search = QLineEdit()
+        self.search.setAccessibleName("Find a track")
         self.search.setPlaceholderText("Find a track")
         self.search.setClearButtonEnabled(True)
         self.search.textChanged.connect(self.filter)
@@ -201,6 +202,7 @@ class GeneratorDialog(QDialog):
         for widget in (self.search, self.tick_button, self.untick_button):
             top.addWidget(widget)
         self.table = track_table()
+        self.table.setAccessibleName("Tracks")
         self.edit_button = RowButton(self.table, "Edit…")
         self.edit_button.clicked.connect(self.edit_own)
         self.table.itemSelectionChanged.connect(self.edit_button.follow)

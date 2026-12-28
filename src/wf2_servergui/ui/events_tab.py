@@ -23,13 +23,14 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core import imports
-from wf2_servergui.core.cups import MAX_CUPS, CupFile
+from wf2_servergui.core.cups import MAX_CUPS, CupFile, cup_loop_path, race_warning
 from wf2_servergui.core.events import (
     EventLoop,
     check_new_name,
     create_loop,
     event_loops,
     loop_path,
+    read_events,
 )
 from wf2_servergui.core.files import JsonFile, ListFile
 from wf2_servergui.core.generator import Plan, choose, put
@@ -84,6 +85,7 @@ class EventsTab(QWidget):
 
         self.tree = QTreeWidget()
         self.tree.setObjectName("sidebar")
+        self.tree.setAccessibleName("Event loops, cups and tracks")
         self.tree.setHeaderHidden(True)
         self.tree.setColumnCount(2)  # the second has the + of a heading and a cup's handle
         header = self.tree.header()
@@ -437,7 +439,10 @@ class EventsTab(QWidget):
         self.show_new_loop(name)
         known = {track.id for track in self.tracks}
         if known and (unknown := sorted(set(tracks) - known)):
-            notes.append(f"{name} has tracks that this server does not have: {', '.join(unknown)}")
+            notes.append(
+                f"{name} has tracks that were not found: {', '.join(unknown)}. Without their "
+                "mod the server leaves these races out."
+            )
         return name
 
     def import_cups(self, path: Path, renamed: dict[str, str], notes: list[str]) -> list[str]:
@@ -459,9 +464,21 @@ class EventsTab(QWidget):
                 f"These event loops of the cups were not found beside {path.name}, or cannot be "
                 f"read: {', '.join(missing)}. No cup can be started until each has its races."
             )
-        self.cups_restructured(imports.put_cups(self.cups, found, replace))
+        first = imports.put_cups(self.cups, found, replace)
+        for cup in range(first, len(self.cups.items)):
+            notes += self.cup_warning(cup)
+        self.cups_restructured(first)
         count = len(found.items)
         return [f"{count} cup{'' if count == 1 else 's'} (not saved yet)", *new]
+
+    def cup_warning(self, cup: int) -> list[str]:
+        """If the server may refuse the cup for its many races."""
+        path = cup_loop_path(self.cups.get(cup, "loop"), self.save_dir, self.server_dir)
+        try:
+            text = race_warning(len(read_events(path)))
+        except (OSError, ValueError):
+            return []
+        return [f"{self.cups.get(cup, 'name')}: {text}"] if text else []
 
     def ask_replace(self, name: str, count: int) -> bool | None:
         """Whether imported cups replace the old ones. None to import nothing."""

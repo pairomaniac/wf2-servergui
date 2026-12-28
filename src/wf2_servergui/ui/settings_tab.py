@@ -2,7 +2,8 @@ import sys
 from dataclasses import replace
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, QUrl, Signal
+from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -18,11 +19,17 @@ from wf2_servergui.core import steamcmd
 from wf2_servergui.core.control import command_line
 from wf2_servergui.core.process import EXECUTABLE
 from wf2_servergui.core.settings import Settings
-from wf2_servergui.core.steam import TESTED_BUILD, is_steams, protons, server_build
+from wf2_servergui.core.steam import (
+    DOWNLOADS_LINK,
+    TESTED_BUILD,
+    is_steams,
+    protons,
+    server_build,
+)
 from wf2_servergui.core.steamcmd import is_newer
-from wf2_servergui.core.update import NAME, PROJECT, VERSION
+from wf2_servergui.core.update import LATEST, NAME, PROJECT, VERSION
 
-from .section import ROWS, Section, labelled, panel
+from .section import ROWS, Section, labelled, panel, set_tone
 
 FOLDERS = [
     ("server_dir", "Server", Settings.find_server),
@@ -77,14 +84,25 @@ class SettingsTab(QWidget):
         self.update_button.clicked.connect(self.update_server)
         self.buttons.append(self.update_button)
         self.newest = ""  # Steam's newest build, once it is known
+        self.by_steam = self.by_steamcmd = self.by_user = False  # who updates the server
+        self.found_build = ""
+        self.update_text = QLabel()
+        self.update_text.setWordWrap(True)
+        self.steam_button = QPushButton("Open Steam")
+        self.steam_button.setToolTip("Shows Steam's downloads. The app never opens it by itself.")
+        self.steam_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(DOWNLOADS_LINK)))
         self.check_button = QPushButton("Check for updates")
         self.check_button.setToolTip("Ask Steam for the newest build, with SteamCMD")
         self.check_button.clicked.connect(self.check_server)
         version = Section("Server version")
         row = QHBoxLayout(version)
-        row.addWidget(self.build, 1)
-        row.addWidget(self.check_button)
-        row.addWidget(self.update_button)
+        texts = QVBoxLayout()
+        texts.setSpacing(4)
+        texts.addWidget(self.build)
+        texts.addWidget(self.update_text)
+        row.addLayout(texts, 1)
+        for button in (self.steam_button, self.update_button, self.check_button):
+            row.addWidget(button)
 
         launch = Section("Launch")
         fields = QVBoxLayout(launch)
@@ -129,7 +147,14 @@ class SettingsTab(QWidget):
         row = QHBoxLayout(about)
         self.about = QLabel(f'{NAME} {VERSION} · <a href="{PROJECT}">Project page on GitHub</a>')
         self.about.setOpenExternalLinks(True)
+        self.release_text = QLabel()
+        set_tone(self.release_text, "new")
+        self.release_button = QPushButton("Open download page")
+        self.release_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(LATEST)))
         row.addWidget(self.about)
+        row.addWidget(self.release_text, 1)
+        row.addWidget(self.release_button)
+        self.show_release("")
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
@@ -168,23 +193,60 @@ class SettingsTab(QWidget):
         name = self.protons.get(proton, proton.name) if proton else "not found"
         self.proton.setItemText(0, f"Automatic: {name}")
         server = settings.find_server()
-        by_steamcmd = server is not None and steamcmd.program(server).is_file()
-        self.update_button.setVisible(steamcmd.AVAILABLE and by_steamcmd)
-        build = server_build(server) if server else ""
+        self.by_steamcmd = (
+            steamcmd.AVAILABLE and server is not None and steamcmd.program(server).is_file()
+        )
+        self.by_steam = server is not None and is_steams(server) and not self.by_steamcmd
+        self.by_user = server is not None and not self.by_steam and not self.by_steamcmd
+        self.found_build = build = server_build(server) if server else ""
         if build == TESTED_BUILD:
             text = f"Build {build} (tested with this version of the app)"
         else:
             known = f"Build {build}" if build else "Not known"
             text = f"{known} (the app was last tested with {TESTED_BUILD})"
-        if self.newest and build:
-            newer = is_newer(self.newest, build)
-            text += f" · Newest on Steam: {self.newest}" if newer else " · The newest build"
-        if server and is_steams(server):
-            text += "\nUpdated by Steam"
-        elif server and self.update_button.isHidden():
-            text += "\nUpdate it with your own SteamCMD"
         self.build.setText(text)
         self.show_command()
+
+    def has_update(self) -> bool:
+        return is_newer(self.newest, self.found_build)
+
+    def show_update(self, running: bool, checking: bool, progress: str | None, error: str) -> None:
+        """Beside the buttons: what is known about a newer server. `progress` of a download."""
+        new = self.has_update()
+        if progress is not None:
+            text = f"Downloading{f': {progress} %' if progress else '…'}"
+        elif checking:
+            text = "Asking Steam for the newest build… The first time takes a while."
+        elif new:
+            text = f"Build {self.newest} is out."
+            if running:
+                text += " Stop the server to update it."
+            elif self.by_steam:
+                text += " Steam installs it, not this app."
+            elif self.by_user:
+                text += " Update it with your own SteamCMD."
+        elif error:
+            text = f"Not checked: {error}"
+        elif self.newest and self.found_build:
+            text = "This is the newest build."
+        elif self.by_steam:
+            text = "Steam updates this server."
+        elif self.by_user:
+            text = "Your own SteamCMD updates it."
+        else:
+            text = ""
+        self.update_text.setText(text)
+        self.update_text.setVisible(bool(text))
+        busy = progress is not None or checking
+        tone = "new" if new else "bad" if error else "quiet"
+        set_tone(self.update_text, "quiet" if busy else tone)
+        self.steam_button.setVisible(new and self.by_steam)
+        self.update_button.setVisible(self.by_steamcmd)
+
+    def show_release(self, version: str) -> None:
+        """A newer version of the app."""
+        self.release_text.setText(f"Version {version} is out." if version else "")
+        self.release_button.setVisible(bool(version))
 
     def edited(self) -> Settings:
         folders = {key: edit.text() for key, edit in self.edits.items()}

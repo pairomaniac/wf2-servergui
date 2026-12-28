@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core.cars import ALL, EXCEPT, ONLY
-from wf2_servergui.core.cups import FLAGS, POINTS, START_ORDERS, CupFile, parse_points, trimmed
+from wf2_servergui.core.cups import FLAGS, START_ORDERS, CupFile, trimmed
 from wf2_servergui.core.server_config import set_flag, split_flags
 
 from .car_rules import CarsDialog
@@ -152,7 +152,7 @@ class CupEditor(QWidget):
         self.points.show_points(trimmed(self.cups.points(self.index)))
 
     def edit_points(self) -> None:
-        dialog = PointsDialog(self, self.cups.points(self.index), parse_points(POINTS))
+        dialog = PointsDialog(self, self.cups.points(self.index))
         if dialog.exec():
             self.cups.set_points(self.index, dialog.points())
             self.show_points()

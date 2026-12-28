@@ -66,8 +66,9 @@ wordmark and key art. No other game images are shipped.
 
 The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only for the command, files and repository.
 
-- Notices are one row each with its own buttons (`ui/notice.py`). Problems have a red edge. Three can be closed: a new version, names that could not be read, and a
-  server that is not reachable. That one comes back at the server's next start, the others when the app opens.
+- Notices are one row each with its own buttons (`ui/notice.py`). Problems have a red edge. Two can
+  be closed: names that could not be read, and a server that is not reachable. That one comes back at the server's next
+  start, the other when the app opens.
 - The notice about reachability names this computer's local address (`core/network.py`). Nothing is sent to find it.
 - Nothing that the user works on moves when something comes or goes. `test_nothing_moves` checks this at two window sizes.
   - Problems and the first steps are under the top bar. All other notices are above the bottom bar, because they can come
@@ -76,7 +77,14 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   - *Jump to this race* is under the settings. Buttons that have to wait are grey and their tooltip says why.
   - Columns are as wide as their longest usual text, and the scroll bar of a page always has its room.
   - In the top bar buttons are hidden before others are shown. Else a small window grew when the server stopped.
-- Results of an action are in the status bar for some seconds.
+- Each kind of message has one place:
+  - The top bar says what the server does.
+  - The bottom bar says what the app did, for 8 seconds, and else whether there are unsaved changes. A reason why
+    saving is not possible is never covered.
+  - Updates are on the *Settings* tab, beside their buttons. The tab is then named *Settings (update)*.
+- Text has a contrast of at least 4.5:1 on its background, and the edges of fields and buttons at least 3:1, in both
+  themes. Grey text of what cannot be used and hints in empty fields have less.
+- Ctrl+S saves. Ctrl+1 to Ctrl+5 open the tabs.
 
 ## Loading and saving
 
@@ -130,7 +138,7 @@ An error that nothing catches is shown in a window with *Copy details* (`ui/erro
 ## App updates
 
 At start the app asks for `releases/latest` on GitHub, which forwards to the newest release. The tag at the end of the
-address is compared with the app's version. No answer means no notice. A release that is replaced under the same
+address is compared with the app's version. No answer means no message. A release that is replaced under the same
 version is not noticed.
 
 ## Server updates
@@ -141,11 +149,11 @@ the installed one (`core/steamcmd.py`).
 - It is downloaded only after a question, to `~/.cache/wf2-servergui` or `%LOCALAPPDATA%\wf2-servergui`. If the server
   was installed without Steam, its own SteamCMD is used.
 - Measured on Linux (28 December 2026): 18 s the first time, when it updates itself, and 3 s after that. It takes 264 MB.
-- If it is there, the app checks at each start. An error is shown only after a press of the button.
+- If it is there, the app checks at each start. An error is shown beside the button and only after a press of the button.
 - It keeps its files in a home folder of its own, so nothing is written to `~/Steam`.
 - The app does not update a server that Steam installed. *Open Steam* opens `steam://open/downloads`. That link is from
-  the Valve Developer Community's wiki and has not been tried.
-- The notice goes away when the installed build changes.
+  the Valve Developer Community's wiki and has not been tried. Only that button opens Steam, never the app itself.
+- The message goes away when the installed build changes.
 - Not tried on Windows. The Windows SteamCMD did not start under Proton, so its output could not be checked either.
 
 ## Detecting a running server
@@ -185,7 +193,7 @@ On Windows, compare the full path of each process. If only the file name is know
   player id to someone else later, and afterwards checks that the player is gone. *Ban* goes by Steam ID, and the
   server kicks a suspended player itself.
 - After a change the values are read back and compared with what was asked for, because the server says nothing
-  about many commands that it ignores. The top bar shows the result for a few seconds.
+  about many commands that it ignores. The bottom bar shows the result for a few seconds.
 - The top bar names the current track and weather. They come from the log.
 - The top bar also says when the server has found itself reachable from the internet, and a notice says when it has
   not (FORMATS.md, *Server console*). The result counts until the next start. Without one the app says nothing. The
@@ -231,13 +239,16 @@ On Windows, compare the full path of each process. If only the file name is know
   The selected entry and race stay as they were, also after a save.
 - *Import…* takes event loops and cups (`core/imports.py`). It tells them apart by what is in them, not by the file name.
   Its pages say that wreckevents.com and splutbot.com/loop_creator.php export `.becl` files, and splutbot.com
-  `server_cup_config.ccnl` (read on 28 December 2026). Files from there have not been tried.
+  `server_cup_config.ccnl` (read on 28 December 2026). Real files were imported on the same day: six event
+  loops, which the server loaded, and two cup files from splutbot.com.
   - *Import…* is on the *Event loops* and *Cups* headings, in the menu of the first **+** and in the small window's dropdown.
   - An event loop is copied at once, as with *Copy…*. If its name is taken the app asks for another one.
   - The cups are added to the old ones or replace them, and are not saved until *Save*.
   - The event loops of the cups come along if they lie beside the cup file. One with the same name but other races gets
     a number, and the cup uses that one. Files that are not found are named in a message.
   - Tracks that the server does not have are named too. The races are kept.
+  - A cup with more than 44 races gets a warning at the import and on its page (`race_warning` in `core/cups.py`). The
+    server may refuse it, and with it all cups. The two from splutbot.com had 329. FORMATS.md has the measurements.
   - Reverting the cups leaves the imported event loops in the save folder.
 - A new cup starts from defaults, not from the last cup. At most 9 cups.
 - A cup's cars are all, only the ticked ones, or all but the ticked ones. Other car rules are kept, and
@@ -271,7 +282,12 @@ The README lists these for users. Only the first is built. The order is a sugges
 
 1. **New layout** for the whole app. See *New layout* below. The user has seen it and wants some polish later. What is
    left is a check on Windows.
-2. **Remote servers over SSH.** `olawton/wreckfest-2-headless-server` runs the server with real standard input and
+2. **Mods.** See which mods the server has, switch them on and off, and use their tracks. What is known is in
+   FORMATS.md (*Server console*, `modlist.mods`). First to find out, with a real mod on a test server:
+   - whether the app lists a mod's tracks, and how the server names them;
+   - how mods get into the `mods` folder, and whether players need them too;
+   - how to tell which mod a missing track is from. Today the app only says that a track was not found.
+3. **Remote servers over SSH.** `olawton/wreckfest-2-headless-server` runs the server with real standard input and
    output. It injects a DLL and has no licence, so read it only as a reference.
 
 Left as it is on purpose:
@@ -281,7 +297,6 @@ Left as it is on purpose:
 
 To look into:
 
-- Modded tracks. Whether the app lists a mod's tracks is not tested.
 - Set aside by the user for now: a memory leak in the server, which the README of `olawton/wreckfest-2-egg` calls known.
   It suggests a restart each day. Measure it first. If it is there, a restart at a set time would help.
 

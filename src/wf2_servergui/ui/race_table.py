@@ -102,7 +102,8 @@ class RaceTable(QTableWidget):
         for row, event in enumerate(events):
             track = tracks.get(event.track)
             mode = event.mode or (track.modes[0] if track and track.modes else "")
-            layout, rules = track.layout if track else "", rules_text(event, car_names)
+            missing = "track not found" if tracks and event.track else ""
+            layout, rules = track.layout if track else missing, rules_text(event, car_names)
             texts = (
                 str(row + 1),
                 track.venue if track else event.track,

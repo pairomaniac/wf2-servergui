@@ -185,7 +185,7 @@ class ServerTab(QWidget):
 
         flags = Section("Rules of the server")
         layout = QVBoxLayout(flags)
-        layout.setSpacing(ROWS)
+        layout.setSpacing(8)
         self.flags: dict[str, QCheckBox] = {}
         for flag, (text, inverted, tip) in OPTIONS.items():
             check = QCheckBox(text)
@@ -208,12 +208,13 @@ class ServerTab(QWidget):
             grid.addWidget(label(kind.capitalize(), BAN_TIPS[kind]), 0, column)
             limit = self.number(REPORT_LIMITS, f"{kind} report limit", *REPORT_LIMIT)
             limit.setSpecialValueText("Off")
+            limit.setAccessibleName(f"{kind.capitalize()} after this many reports")
             grid.addWidget(limit, 1, column)
             for row, section in enumerate(DURATIONS, 2):
                 key = f"{kind} duration"
-                grid.addWidget(
-                    self.number(section, key, *BAN_DURATION, DurationBox()), row, column
-                )
+                box = self.number(section, key, *BAN_DURATION, DurationBox())
+                box.setAccessibleName(f"{DURATION_LABELS[row - 2][0]}, {kind}")
+                grid.addWidget(box, row, column)
         reports = ("Ban after this many reports", "This many reports from players lead to a ban")
         for row, texts in enumerate((reports, *DURATION_LABELS), 1):
             grid.addWidget(label(*texts), row, 0)

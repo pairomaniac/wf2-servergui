@@ -1,3 +1,4 @@
+import re
 import threading
 import time
 from collections.abc import Callable
@@ -9,7 +10,13 @@ from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer, QUrl, Signal
-from PySide6.QtGui import QCloseEvent, QDesktopServices, QPixmap
+from PySide6.QtGui import (
+    QCloseEvent,
+    QDesktopServices,
+    QKeySequence,
+    QPixmap,
+    QShortcut,
+)
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -32,7 +39,6 @@ from wf2_servergui.core import (
     network,
     players,
     reset,
-    steam,
     steamcmd,
     update,
 )
@@ -58,13 +64,13 @@ from .notice import Notice, NoticeBar
 from .players_dialog import PlayersDialog
 from .race_dialog import RaceDialog
 from .roles_tab import RolesTab
-from .section import Scroll, resize_to
+from .section import Scroll, resize_to, set_tone
 from .server_tab import ServerTab
 from .settings_tab import SettingsTab
 from .wheel import WheelGuard
 
 POLL_MS = 1000
-RESULT_SECONDS = 6
+MESSAGE_SECONDS = 8
 START_SECONDS = 90  # a new Proton prefix takes a while
 STOP_SECONDS = 15
 STOP_AGAIN = 1000  # ms
@@ -94,8 +100,9 @@ class MainWindow(QMainWindow):
         self.applying = False  # the settings are on their way to the running server
         self.close_after = False
         self.muted = False  # another window tells about the error
-        self.result = ""  # of the last change, shown for a moment
-        self.result_since = 0.0
+        self.message = ""  # what just happened, in the foot for a moment
+        self.message_since = 0.0
+        self.check_error = ""
         self.answered.connect(self.show_answer)
         self.race_dialog: RaceDialog | None = None
         self.race_track = ""  # what the dialog was about
@@ -113,6 +120,7 @@ class MainWindow(QMainWindow):
         self.state.setTextFormat(Qt.TextFormat.RichText)
         self.state.setMinimumWidth(1)  # a long track name must not widen the window
         self.mode = QComboBox()
+        self.mode.setAccessibleName("Local or online")
         self.mode.addItems(["Local (not listed)", "Online (listed)"])
         self.mode.currentIndexChanged.connect(self.save_mode)
         self.start_button = QPushButton("Start server")
@@ -157,18 +165,7 @@ class MainWindow(QMainWindow):
         self.progressed.connect(self.show_progress)
         self.newest_build = ""
         self.checking = False
-        self.update_button = QPushButton("Update server")
-        self.update_button.clicked.connect(lambda: self.run_steamcmd(self.server_dir))
-        self.steam_button = QPushButton("Open Steam")
-        self.steam_button.setToolTip("Steam downloads the update when the server is stopped")
-        self.steam_button.clicked.connect(
-            lambda: QDesktopServices.openUrl(QUrl(steam.DOWNLOADS_LINK))
-        )
         self.new_version = ""
-        self.release_button = QPushButton("Open download page")
-        self.release_button.clicked.connect(
-            lambda: QDesktopServices.openUrl(QUrl(update.LATEST))
-        )
         self.apply_button = QPushButton("Apply now")
         self.apply_button.clicked.connect(self.apply_events)
         self.missing = Notice(self.install_button, self.no_steam_button, problem=True)
@@ -180,8 +177,6 @@ class MainWindow(QMainWindow):
         self.downloading = Notice()
         self.untested = Notice()
         self.ids_shown = Notice(closable=True)
-        self.server_update = Notice(self.update_button, self.steam_button, closable=True)
-        self.release = Notice(self.release_button, closable=True)
         self.notice = NoticeBar(
             self.missing,
             self.config_notice,
@@ -191,7 +186,7 @@ class MainWindow(QMainWindow):
             self.downloading,
         )
         self.news = NoticeBar(  # below the pages: these come at any time, and must move nothing
-            self.unreachable, self.untested, self.ids_shown, self.server_update, self.release
+            self.unreachable, self.untested, self.ids_shown
         )
 
         self.server = ServerTab()
@@ -214,7 +209,11 @@ class MainWindow(QMainWindow):
         self.roles_page = scrolling(self.roles)
         self.tabs.addTab(self.roles_page, "Roles && Bans")
         self.tabs.addTab(self.log, "Log")
-        self.tabs.addTab(scrolling(self.settings), "Settings")
+        self.settings_page = scrolling(self.settings)
+        self.tabs.addTab(self.settings_page, "Settings")
+        for number in range(self.tabs.count()):
+            keys = QShortcut(QKeySequence(f"Ctrl+{number + 1}"), self)
+            keys.activated.connect(partial(self.tabs.setCurrentIndex, number))
 
         self.changes = QLabel()
         self.changes.setWordWrap(True)
@@ -224,6 +223,7 @@ class MainWindow(QMainWindow):
         self.save_button = QPushButton("Save")
         self.save_button.setObjectName("primary")
         self.save_button.clicked.connect(self.save)
+        QShortcut(QKeySequence.StandardKey.Save, self).activated.connect(self.save_button.click)
         foot = QFrame()
         foot.setObjectName("bottom")
         bottom = QHBoxLayout(foot)
@@ -252,7 +252,7 @@ class MainWindow(QMainWindow):
         self.events.changed.connect(self.refresh)
         self.roles.changed.connect(self.refresh)
         self.events.change.connect(lambda *values: self.change(*values))
-        self.events.message.connect(lambda text: self.statusBar().showMessage(text, 8000))
+        self.events.message.connect(self.tell)
         self.settings.changed.connect(self.refresh)
         self.tabs.currentChanged.connect(self.refresh)
         self.timer = QTimer(self)
@@ -357,7 +357,7 @@ class MainWindow(QMainWindow):
             self.log.forget_reachable()  # the next start finds out again
         # The server also writes its files. Unsaved changes stay until reverted.
         stopped = was_running and not self.running
-        if not self.server_update.isHidden():  # until Steam or the user has updated it
+        if self.settings.has_update():  # until Steam or the user has updated it
             updated = self.server_dir is None or server_build(self.server_dir) != self.build
             stopped = stopped or updated
         changed = stopped or self.read_disk_state() != self.disk_state or self.folder_appeared()
@@ -393,16 +393,14 @@ class MainWindow(QMainWindow):
 
     def race_text(self) -> str:
         """What the second line of the top bar says while the server runs."""
-        if self.changing:
-            return "Changing…"
-        if self.result and time.monotonic() - self.result_since < RESULT_SECONDS:
-            return self.result
         return self.log.current_race()
 
     def refresh(self) -> None:
         color = "#7ed08a" if self.running else "#a9bccb"  # on the blue bar
         reachable = self.running and self.log.reachable()
         lines = [self.state_text + (" · Reachable from the internet" if reachable else "")]
+        if self.installing and self.server_dir:
+            lines = [f"Updating the server{f': {self.progress} %' if self.progress else '…'}"]
         if self.running and (race := self.race_text()):
             lines.append(race)
         first, *others = (escape(self.shorten(line)) for line in lines)
@@ -419,7 +417,7 @@ class MainWindow(QMainWindow):
         self.downloading.say(
             f"Downloading the server{f': {self.progress} %' if self.progress else '.'}"
             " This can take some minutes.",
-            self.installing,
+            self.installing and self.server_dir is None,
         )
         self.missing.say(
             self.missing_text(bool(settings.server_dir), in_steam), missing and not self.installing
@@ -452,11 +450,11 @@ class MainWindow(QMainWindow):
             "the cause.",
             self.names_missing,
         )
-        self.show_server_update()
-        self.release.say(
-            f"{update.NAME} {self.new_version} is out. You have {update.VERSION}.",
-            bool(self.new_version),
-        )
+        progress = self.progress if self.installing and self.server_dir else None
+        self.settings.show_update(self.running, self.checking, progress, self.check_error)
+        self.settings.show_release(self.new_version)
+        news = " (update)" if self.settings.has_update() or self.new_version else ""
+        self.tabs.setTabText(self.tabs.indexOf(self.settings_page), f"Settings{news}")
         old_names = any("AI set path" in error for error in self.start_errors)
         self.names_button.setVisible(old_names and self.events.old_names_in_use())
         can_install = missing and not in_steam and not self.installing
@@ -502,17 +500,25 @@ class MainWindow(QMainWindow):
             text, tip = f"Cannot save. {problems[0]}{more}", "\n".join(problems)
         elif self.running:
             text = f"{text}. {self.hint()}"
-        if self.applying:
-            text = "Changing the server's settings…"
+        tone = "bad" if tip else "" if dirty or self.events.unapplied else "quiet"
+        if self.applying or self.changing:
+            text, tip = "Changing the server's settings…" if self.applying else "Changing…", ""
+            tone = ""
+        elif self.message and not tip and time.monotonic() - self.message_since < MESSAGE_SECONDS:
+            tip, tone = self.message, ""
+            room = max(200, self.changes.width() * 7 // 4)  # two lines, that wrap at a space
+            text = self.changes.fontMetrics().elidedText(tip, Qt.TextElideMode.ElideMiddle, room)
+            text = re.sub(r"([/\\])", "\\1\u200b", text)  # a path can wrap at its folders
         self.changes.setText(text)
         self.changes.setToolTip(tip)
+        set_tone(self.changes, tone)
         self.revert_button.setEnabled(dirty and not self.applying)
         live = not self.settings_changed() and all(
             file.live or (file is self.config and can_change) for file in self.changed_files()
         )
         can_save = not starting and not self.applying and (live or not self.running)
         self.save_button.setEnabled(dirty and not problems and can_save)
-        self.save_button.setToolTip("" if can_save else "Stop the server first")
+        self.save_button.setToolTip("Ctrl+S" if can_save else "Stop the server first")
 
         seen = {
             self.mode: not self.running,  # the state says it then
@@ -604,10 +610,8 @@ class MainWindow(QMainWindow):
         self.find_newest_build(asked=True)
 
     def find_newest_build(self, asked: bool) -> None:
-        self.checking = True
+        self.checking, self.check_error = True, ""
         self.refresh()
-        if asked:
-            self.statusBar().showMessage("Asking Steam. The first time takes a while.")
         self.in_background(
             partial(steamcmd.newest_build, steamcmd.checker(self.server_dir)),
             partial(self.show_newest_build, asked),
@@ -615,36 +619,9 @@ class MainWindow(QMainWindow):
 
     def show_newest_build(self, asked: bool, found: str | None, error: str) -> None:
         self.checking = False
-        if asked:
-            self.statusBar().clearMessage()
+        self.check_error = error if asked else ""
         self.newest_build = self.settings.newest = found or ""
-        self.settings.show_found()
         self.refresh()
-        if not asked:
-            return
-        if error:
-            self.show_error("Not checked", error)
-        elif not steamcmd.is_newer(self.newest_build, self.build):
-            self.statusBar().showMessage("The server is up to date.", 8000)
-
-    def show_server_update(self) -> None:
-        if self.installing or not steamcmd.is_newer(self.newest_build, self.build):
-            self.server_update.say("")
-            return
-        by_steamcmd = steamcmd.AVAILABLE and bool(self.server_dir)
-        by_steamcmd = by_steamcmd and steamcmd.program(self.server_dir).is_file()
-        by_steam = bool(self.server_dir) and steam.is_steams(self.server_dir)
-        self.update_button.setVisible(by_steamcmd)
-        self.update_button.setEnabled(not self.running and not self.installing)
-        self.update_button.setToolTip("Stop the server first" if self.running else "")
-        self.steam_button.setVisible(by_steam and not by_steamcmd)
-        how = "" if by_steamcmd or by_steam else " Update it with your own SteamCMD."
-        if self.running:
-            how = " Stop the server to update it."
-        self.server_update.say(
-            f"A new version of the server is out: build {self.newest_build}. You have "
-            f"{self.build}.{how}"
-        )
 
     def reset_server(self) -> None:
         button = QMessageBox.StandardButton
@@ -666,7 +643,7 @@ class MainWindow(QMainWindow):
             self.show_error("Not reset", str(error))
         else:
             self.mode.setCurrentIndex(MODES.index("local"))
-            self.statusBar().showMessage("Done. Start the server to make its new files.", 8000)
+            self.tell("Done. Start the server to make its new files.")
         self.reload()
 
     def export_config(self) -> None:
@@ -692,7 +669,7 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError) as error:
             self.show_error("Not exported", str(error))
             return
-        self.statusBar().showMessage(f"Exported {len(files)} files to {target}", 8000)
+        self.tell(f"Exported {len(files)} files to {target}")
 
     def install_server(self) -> None:
         """Steam asks the rest. The window goes on by itself when the server is there."""
@@ -733,7 +710,7 @@ class MainWindow(QMainWindow):
         # Kept in the settings, because Steam does not know this server.
         self.settings.edits["server_dir"].setText(str(server_dir))
         if self.save():
-            self.statusBar().showMessage("The server is installed and up to date.", 8000)
+            self.tell("The server is installed and up to date.")
 
     def update_names(self) -> None:
         self.tabs.setCurrentWidget(self.events)
@@ -783,7 +760,7 @@ class MainWindow(QMainWindow):
             self.show_error("Not changed", error)
             return
         self.reload()
-        self.statusBar().showMessage("Done. The server has the new settings.", 8000)
+        self.tell("Done. The server has the new settings.")
         if close:
             self.close()
 
@@ -812,7 +789,7 @@ class MainWindow(QMainWindow):
         try:
             self.config.save(self.is_running)
         except (SaveRefused, OSError) as error:  # the server can run without it
-            self.statusBar().showMessage(f"No log file: {error}", 8000)
+            self.tell(f"No log file: {error}")
         self.reload()
 
     def put_log_aside(self) -> None:
@@ -821,7 +798,7 @@ class MainWindow(QMainWindow):
             if path and path.parent == self.save_dir and not self.is_running():
                 put_aside(path, date.today())
         except OSError as error:  # the server can go on with the old one
-            self.statusBar().showMessage(f"The old log was not put aside: {error}", 8000)
+            self.tell(f"The old log was not put aside: {error}")
 
     def start_server(self) -> None:
         self.add_log_file()
@@ -922,8 +899,9 @@ class MainWindow(QMainWindow):
             return
         if answer is not None:
             self.log.show_answer(command, answer)
-        place = "the server's own window" if answer is None else "the Log tab"
-        self.statusBar().showMessage(f"Sent. The server's answer is in {place}.", 8000)
+        if command != "shutdown":  # the top bar shows that
+            place = "the server's own window" if answer is None else "the Log tab"
+            self.tell(f"Sent. The server's answer is in {place}.")
 
     def hint(self) -> str:
         """For the foot, while the server runs."""
@@ -951,7 +929,7 @@ class MainWindow(QMainWindow):
     ) -> None:
         """Send commands and check that the race then has the wanted values. Then call `done`."""
         self.changing = True
-        self.result = ""
+        self.message = ""
         self.refresh()
         self.in_background(
             partial(live.change, self.server_dir, commands, wanted, self.answered.emit),
@@ -980,7 +958,7 @@ class MainWindow(QMainWindow):
         if done and (values is None or values == wanted):
             done()
         if values is None:
-            self.show_result("Sent. The answer is in the server's own window.")
+            self.tell("Sent. The answer is in the server's own window.")
             return
         track = values.get("track", "")
         kept = {field: value for field, value in values.items() if value != wanted[field]}
@@ -989,10 +967,11 @@ class MainWindow(QMainWindow):
             self.refresh()
             self.show_error("Not changed", f"The server did not take all of it. It has: {text}")
             return
-        self.show_result("Done. " + ", ".join(self.describe(values, track)))
+        self.tell("Done. " + ", ".join(self.describe(values, track)))
 
-    def show_result(self, text: str) -> None:
-        self.result, self.result_since = text.strip(), time.monotonic()
+    def tell(self, text: str) -> None:
+        """What just happened, for some seconds in the foot."""
+        self.message, self.message_since = text.strip(), time.monotonic()
         self.refresh()
 
     def describe(self, values: dict, track: str) -> list[str]:
@@ -1060,7 +1039,7 @@ class MainWindow(QMainWindow):
         if error:
             self.show_error("Not changed", error)
         else:
-            self.statusBar().showMessage("Sent. The list shows the change.", 8000)
+            self.tell("Sent. The list shows the change.")
 
     def ask_players(self, text: str, action: Callable, *values: object) -> None:
         dialog = self.players_dialog

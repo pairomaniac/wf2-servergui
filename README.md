@@ -97,9 +97,10 @@ private and public networks if you are not sure which one yours is.
 
 ## App updates
 
-The app asks GitHub for the newest release when it opens, and a notice tells
-you if there is one. It sends nothing about you or your server. You download
-and install the new version yourself.
+The app asks GitHub for the newest release when it opens. If there is one, the
+**Settings** tab is named **Settings (update)** and **About** there has a link.
+It sends nothing about you or your server. You download and install the new
+version yourself.
 
 ## Server updates
 
@@ -108,9 +109,9 @@ the server. It uses Valve's SteamCMD, which needs no account. The app downloads
 it the first time, after asking you. It takes about 260 MB.
 
 From then on the app checks each time it opens. That takes a few seconds in the
-background. If there is a new version, a notice says so. Stop the server to
-update it: Steam does that itself, or press **Update server** if you installed
-it without Steam.
+background. If there is a new version, the **Settings** tab says so. Stop the
+server to update it: Steam does that itself, or press **Update server** if you
+installed it without Steam. The app never opens Steam by itself.
 
 ## Virus warnings
 
@@ -279,6 +280,7 @@ Remember that before you send them to anyone.
 
 ## Planned
 
+- **Mods** - see the server's mods, switch them on and off, and use their tracks.
 - **Remote servers over SSH** - set up and run a server on another computer.
 
 ## Reporting a bug

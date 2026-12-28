@@ -56,6 +56,7 @@ class RolesTab(QWidget):
         self.error.setWordWrap(True)
 
         self.roles = table(["Steam ID", "Role", ""])
+        self.roles.setAccessibleName("Roles")
         self.role_id = id_line()
         self.role = QComboBox()
         self.role.addItems([name(role) for role in ROLES])
@@ -67,6 +68,7 @@ class RolesTab(QWidget):
         self.role_id.textChanged.connect(self.name_buttons)
 
         self.bans = table(["Steam ID", "Type", "Until", "Times", ""])
+        self.bans.setAccessibleName("Bans")
         self.ban_id = id_line()
         self.ban_type, self.minutes, self.permanent = ban_fields()
         self.ban_add = QPushButton("Add")
@@ -275,6 +277,7 @@ def id_line() -> QLineEdit:
 def ban_fields() -> tuple[QComboBox, DurationBox, QCheckBox]:
     """The type of a ban, its length, and whether it is permanent."""
     kind = QComboBox()
+    kind.setAccessibleName("Type of ban")
     kind.addItems([name(kind) for kind in BAN_TYPES])
     kind.setToolTip(
         "Suspended: cannot join.\nSilenced: liveries and chat are hidden from others.\n"

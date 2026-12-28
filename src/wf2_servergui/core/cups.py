@@ -9,9 +9,13 @@ from .files import backup_path
 
 FILE_NAME = "server_cup_config.ccnl"
 MAX_CUPS = 9
+SAFE_RACES = 44  # with 46 to 48 different ones the server took the cup only sometimes
 START_ORDERS = ("random", "points", "points reversed", "last race", "last race reversed")
 FLAGS = ("no points for bots",)
 POINTS = "30;27;25;20;19;18;17;16;15;14;13;12;11;10;9;8;7;6;5;4;3;2;1;0"
+PRESETS = {
+    "Default": POINTS,
+}
 POINTS_FORMAT = r"\d+(;\d+)*"
 POSITIONS = 24
 
@@ -61,6 +65,16 @@ class CupFile(CarRules):
             if not re.fullmatch(POINTS_FORMAT, self.get(index, "points")):
                 found.append(f"cup {index + 1}: points must be numbers separated by ;")
         return found
+
+
+def race_warning(count: int) -> str:
+    """For a cup with so many races. Empty if the server takes them."""
+    if count <= SAFE_RACES:
+        return ""
+    return (
+        f"The server may refuse this cup, because it has {count} races. Then no cup can be "
+        f"started. Up to {SAFE_RACES} races work."
+    )
 
 
 def parse_points(text: str) -> list[int]:

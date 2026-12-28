@@ -149,12 +149,20 @@ def refused(answer: str) -> str:
     """Why the server did not do it. Empty if it did, or gave no reason."""
     if reason := cup_refused(answer):
         return reason
+    if "Failed to load cup config" in answer:
+        return cups_unread(answer)
     match = re.search(
-        r".*(?:can't be executed|not (?:currently )?allowed|Invalid index"
-        r"|Failed to load cup config).*",
-        answer,
+        r".*(?:can't be executed|not (?:currently )?allowed|Invalid index).*", answer
     )
     return match[0].strip() if match else ""
+
+
+def cups_unread(answer: str) -> str:
+    """Why the server did not take the cup file, for showing."""
+    found = re.search(r"Server Error: .*?(Cup \d+), event loop '(?:.*[\\/])?(.+?)' (.+)", answer)
+    reason = f"{found[1]}, {found[2]}, {found[3].strip()}" if found else "The Log tab may say why."
+    then = "No cup can be started until that is corrected."
+    return f"The server refused the cups. {reason}\n\n{then}"
 
 
 def cup_refused(answer: str) -> str:
