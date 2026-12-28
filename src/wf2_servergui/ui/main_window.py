@@ -49,6 +49,7 @@ from .race_dialog import RaceDialog
 from .roles_tab import RolesTab
 from .server_tab import ServerTab
 from .settings_tab import SettingsTab
+from .wheel import WheelGuard
 
 POLL_MS = 1000
 RESULT_SECONDS = 6
@@ -200,6 +201,7 @@ class MainWindow(QMainWindow):
         content.addLayout(bottom)
         layout.addLayout(content, 1)
         self.setCentralWidget(body)
+        WheelGuard(self)
 
         self.reload()
         self.server.changed.connect(self.refresh)

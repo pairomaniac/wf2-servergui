@@ -16,6 +16,7 @@ from wf2_servergui.core.privileges import ROLES
 
 from .duration import duration_text
 from .roles_tab import ban_fields, name, selected, show, table
+from .wheel import WheelGuard
 
 
 class PlayersDialog(QDialog):
@@ -70,6 +71,7 @@ class PlayersDialog(QDialog):
         layout.addLayout(row)
         layout.addWidget(buttons)
         self.set_busy("Reading the players…")
+        WheelGuard(self)
 
     def set_busy(self, text: str) -> None:
         self.ready = False

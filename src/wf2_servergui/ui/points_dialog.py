@@ -11,6 +11,7 @@ from PySide6.QtWidgets import (
 from wf2_servergui.core.cups import POSITIONS
 
 from .event_editor import set_number
+from .wheel import WheelGuard
 
 COLUMNS = 3
 MAX_POINTS = 999
@@ -43,6 +44,7 @@ class PointsDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.addLayout(grid)
         layout.addWidget(buttons)
+        WheelGuard(self)
 
     def show_points(self, points: list[int]) -> None:
         """Positions without a number get none."""

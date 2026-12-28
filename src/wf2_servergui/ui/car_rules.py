@@ -12,6 +12,8 @@ from PySide6.QtWidgets import (
 
 from wf2_servergui.core.cars import ALL, EXCEPT, ONLY
 
+from .wheel import WheelGuard
+
 LABELS = {ALL: "All cars", ONLY: "Only the ticked cars", EXCEPT: "All but the ticked cars"}
 
 
@@ -121,3 +123,4 @@ class CarsDialog(QDialog):
         layout.addWidget(self.box, 1)
         layout.addWidget(note)
         layout.addWidget(buttons)
+        WheelGuard(self)

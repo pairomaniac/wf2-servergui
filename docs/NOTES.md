@@ -62,7 +62,8 @@ wordmark and key art. No other game images are shipped.
 - Keep unknown flags and show them in the UI: the server silently ignores tokens it does not know.
 - Several flags are written with ` | `. Flags separated by spaces are ignored by the server; the UI says so
   and corrects them on the next change.
-- The UI shows countdown and voting times in seconds, and bans in days or hours when that is exact, else in minutes.
+- The UI shows countdown and voting times in seconds, and bans in days, hours and minutes, such as *18 h 31 min*.
+- The mouse wheel changes a number or a list only after a click on it (`ui/wheel.py`). Else it scrolls the page.
 - While the server runs the fields are read-only, so values can still be copied.
 - Refuse to save if the file has changed on disk since it was loaded.
 - Save: validate, back up as `<name>.<timestamp>.bak`, write a temp file in the same directory,

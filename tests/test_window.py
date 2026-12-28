@@ -8,9 +8,17 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QLocale, Qt
+from PySide6.QtCore import QLocale, QPoint, QPointF, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QApplication, QFileDialog, QInputDialog, QMessageBox
+from PySide6.QtWidgets import (
+    QAbstractSpinBox,
+    QApplication,
+    QComboBox,
+    QFileDialog,
+    QInputDialog,
+    QMessageBox,
+    QScrollArea,
+)
 
 from wf2_servergui.core import (
     control,
@@ -30,7 +38,9 @@ from wf2_servergui.ui import events_tab, main_window, theme
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.duration import DurationBox, duration_text, parse_duration
 from wf2_servergui.ui.main_window import MainWindow
+from wf2_servergui.ui.players_dialog import PlayersDialog
 from wf2_servergui.ui.points_dialog import PointsDialog
+from wf2_servergui.ui.race_dialog import RaceDialog
 
 FIXTURE = Path(__file__).parent / "fixtures/server_config.scnf"
 DAMAGE = {"normal": "Normal", "wrecker": "Wrecker"}
@@ -2047,8 +2057,9 @@ def test_choose_proton(window, library):
 
 @pytest.mark.parametrize(
     "minutes, text",
-    [(1, "1 min"), (60, "1 hour"), (90, "90 min"), (720, "12 hours"), (1440, "1 day"),
-     (1441, "1441 min"), (525600, "365 days"), (0, "0 min")],
+    [(1, "1 min"), (60, "1 hour"), (90, "1 h 30 min"), (1111, "18 h 31 min"),
+     (1500, "1 d 1 h"), (720, "12 hours"), (1440, "1 day"),
+     (1441, "1 d 1 min"), (525599, "364 d 23 h 59 min"), (525600, "365 days"), (0, "0 min")],
 )
 def test_ban_length(minutes, text):
     assert duration_text(minutes) == text and parse_duration(text) == minutes
@@ -2057,7 +2068,8 @@ def test_ban_length(minutes, text):
 @pytest.mark.parametrize(
     "text, minutes",
     [("30", 30), ("2h", 120), (" 7 D ", 10080), ("3 days", 4320), ("", None), ("2 weeks", 20160),
-     ("-5", None), ("1.5 h", 90), ("1,5 days", 2160), ("3 dayz", None)],
+     ("-5", None), ("1.5 h", 90), ("1,5 days", 2160), ("3 dayz", None),
+     ("1 d 6 x", None), ("1 2", None)],
 )
 def test_typed_ban_length(text, minutes):
     assert parse_duration(text) == minutes
@@ -2102,7 +2114,9 @@ def test_mode_is_hidden_while_the_server_runs(window, processes):
 @pytest.mark.parametrize(
     "text, shown",
     [("400 days", "365 days"), ("0", "1 min"), ("3 dayz", "2 days"), ("abc", "2 days"),
-     ("", "2 days"), ("1.5 days", "36 hours"), ("9" * 20, "365 days"), ("7 weeks", "49 days")],
+     ("", "2 days"), ("1.5 days", "1 d 12 h"), ("18h31min", "18 h 31 min"),
+     ("1 d 6", "1 d 6 min"), ("400 d 1 h", "365 days"),
+     ("9" * 20, "365 days"), ("7 weeks", "49 days")],
 )
 def test_ban_length_is_never_half_of_what_was_typed(window, text, shown):
     box = window.server.fields[-1][0]
@@ -2148,3 +2162,54 @@ def test_nothing_is_selected_when_tracks_open(window, editing):
 def test_loop_name_that_windows_refuses(tmp_path):
     with pytest.raises(ValueError, match="Windows"):
         create_loop(tmp_path, "Con")
+
+
+def wheel(widget, notches):
+    """Through the window, as a real mouse does it: only then do the parents get it too."""
+    window = widget.window()
+    where = widget.mapTo(window, QPointF(widget.rect().center()))
+    QTest.wheelEvent(window.windowHandle(), where, QPoint(0, 120 * notches))
+    QApplication.processEvents()
+
+
+def test_wheel_changes_only_a_clicked_field(window):
+    window.server.name.setFocus()
+    box = window.server.fields[-1][0]
+    before = box.value()
+    mode = window.mode.currentIndex()
+    for notches in (1, -1):
+        wheel(box, notches)
+        wheel(window.mode, notches)
+        assert box.value() == before and window.mode.currentIndex() == mode
+    assert not box.hasFocus() and not window.mode.hasFocus()
+    QTest.mouseClick(box.lineEdit(), Qt.MouseButton.LeftButton)
+    box.setValue(1111)
+    wheel(box.lineEdit(), 1)
+    assert box.text() == "19 hours"
+
+
+def test_wheel_over_a_field_scrolls_the_page(window):
+    window.resize(window.minimumSizeHint())
+    QApplication.processEvents()
+    box = window.server.countdown
+    before = box.value()
+    area = box.parentWidget()
+    while not isinstance(area, QScrollArea):
+        area = area.parentWidget()
+    bar = area.verticalScrollBar()
+    assert bar.maximum() > 0
+    bar.setValue(0)
+    window.server.name.setFocus()
+    assert not box.visibleRegion().isEmpty()
+    wheel(box, -1)
+    assert bar.value() > 0 and box.value() == before
+
+
+def test_dialogs_guard_the_wheel(window):
+    dialogs = [
+        PlayersDialog(window), RaceDialog(window), PointsDialog(window, [1], [1]),
+        CarsDialog(window, None, {}, False),
+    ]
+    for root in (window, *dialogs):
+        for field in (*root.findChildren(QAbstractSpinBox), *root.findChildren(QComboBox)):
+            assert field.focusPolicy() == Qt.FocusPolicy.StrongFocus

@@ -14,6 +14,7 @@ from wf2_servergui.core.events import EventLoop
 from wf2_servergui.core.live import Race
 
 from .event_editor import CHASE, NUMBERS, RUNNERS_TIP, fill, name_auto, set_number
+from .wheel import WheelGuard
 
 
 class RaceDialog(QDialog):
@@ -47,6 +48,7 @@ class RaceDialog(QDialog):
         self.buttons.rejected.connect(self.reject)
         form.addRow(self.buttons)
         self.set_ready(False)
+        WheelGuard(self)
 
     def set_ready(self, ready: bool) -> None:
         for widget in (*self.combos.values(), *self.numbers.values()):

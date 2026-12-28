@@ -241,7 +241,7 @@ def ban_fields() -> tuple[QComboBox, DurationBox, QCheckBox]:
     minutes = DurationBox()
     minutes.setRange(*BAN_DURATION)
     minutes.setValue(DAY)
-    minutes.setToolTip("For example 30 min, 12 hours or 7 days")
+    minutes.setToolTip("For example 30 min, 12 hours, 7 days or 1 d 6 h")
     permanent = QCheckBox("Permanent")
     permanent.toggled.connect(minutes.setDisabled)
     return kind, minutes, permanent

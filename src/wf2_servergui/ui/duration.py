@@ -7,6 +7,7 @@ from PySide6.QtWidgets import QSpinBox, QWidget
 
 HOUR, DAY = 60, 1440
 STEP = 10  # minutes, below an hour
+PART = r"\d+(?:[.,]\d+)?"
 UNITS = {
     "m": 1, "min": 1, "minute": 1, "h": HOUR, "hour": HOUR, "d": DAY, "day": DAY,
     "w": 7 * DAY, "week": 7 * DAY,
@@ -14,19 +15,29 @@ UNITS = {
 
 
 def duration_text(minutes: int) -> str:
-    """In days or hours only when that is exact."""
-    for unit, name in ((DAY, "day"), (HOUR, "hour")):
-        if minutes and minutes % unit == 0:
-            count = minutes // unit
-            return f"{count} {name}{'' if count == 1 else 's'}"
-    return f"{minutes} min"
+    """For example 7 days, 18 h 31 min or 1 d 1 h."""
+    days, rest = divmod(minutes, DAY)
+    hours, rest = divmod(rest, HOUR)
+    parts = [(days, "d", "day"), (hours, "h", "hour"), (rest, "min", "min")]
+    parts = [part for part in parts if part[0]] or parts[-1:]
+    if len(parts) > 1:
+        return " ".join(f"{count} {short}" for count, short, _ in parts)
+    count, _, name = parts[0]
+    return f"{count} {name}{'s' if count > 1 and name != 'min' else ''}"
 
 
 def parse_duration(text: str) -> int | None:
-    """Minutes, also for a number without a unit. None if it is not a length."""
-    match = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)\s*([a-z]*)\s*", text.lower())
-    unit = match and UNITS.get(match[2].removesuffix("s") or "min")
-    return round(float(match[1].replace(",", ".")) * unit) if unit else None
+    """Minutes. A number without a unit is minutes too. None if it is not a length."""
+    text = text.lower()
+    if not re.fullmatch(rf"\s*{PART}(\s*[a-z]+\s*{PART})*\s*[a-z]*\s*", text):
+        return None
+    total = 0.0
+    for number, name in re.findall(rf"({PART})\s*([a-z]*)", text):
+        unit = UNITS.get(name.removesuffix("s") or "min")
+        if unit is None:
+            return None
+        total += float(number.replace(",", ".")) * unit
+    return round(total)
 
 
 class DurationBox(QSpinBox):
@@ -37,7 +48,7 @@ class DurationBox(QSpinBox):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setMinimumWidth(self.fontMetrics().horizontalAdvance("525599 min") + 36)
+        self.setMinimumWidth(self.fontMetrics().horizontalAdvance("364 d 23 h 59 min") + 36)
         self.before = self.value()
         self.editingFinished.connect(self.finished)
 
@@ -66,7 +77,7 @@ class DurationBox(QSpinBox):
         minutes = parse_duration(text)
         if minutes is not None and self.minimum() <= minutes <= self.maximum():
             return QValidator.State.Acceptable, text, position
-        typing = re.fullmatch(r"\s*\d*[.,]?\d*\s*[a-z]*\s*", text.lower())
+        typing = re.fullmatch(r"[\d.,a-z\s]*", text.lower())
         state = QValidator.State.Intermediate if typing else QValidator.State.Invalid
         return state, text, position
 
