@@ -151,7 +151,6 @@ class SettingsTab(QWidget):
         self.about = QLabel(f'{NAME} {VERSION} · <a href="{PROJECT}">Project page on GitHub</a>')
         self.about.setOpenExternalLinks(True)
         self.release_text = QLabel()
-        set_tone(self.release_text, "new")
         self.release_button = QPushButton("Open download page")
         self.release_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(LATEST)))
         row.addWidget(self.about, 1)
@@ -162,7 +161,7 @@ class SettingsTab(QWidget):
         rows.addLayout(row)
         row.addWidget(self.release_text, 1)
         row.addWidget(self.release_button)
-        self.show_release("")
+        self.show_release("", False)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
@@ -225,6 +224,8 @@ class SettingsTab(QWidget):
             text = f"Downloading{f': {progress} %' if progress else '…'}"
         elif checking:
             text = "Asking Steam for the newest build… The first time takes a while."
+        elif error:
+            text = error
         elif new:
             text = f"Build {self.newest} is out."
             if running:
@@ -233,10 +234,8 @@ class SettingsTab(QWidget):
                 text += " Steam installs it, not this app."
             elif self.by_user:
                 text += " Update it with your own SteamCMD."
-        elif error:
-            text = f"Not checked: {error}"
         elif self.newest and self.found_build:
-            text = "This is the newest build."
+            text = "Up to date. This is the newest build."
         elif self.by_steam:
             text = "Steam updates this server."
         elif self.by_user:
@@ -246,16 +245,25 @@ class SettingsTab(QWidget):
         self.update_text.setText(text)
         self.update_text.setVisible(bool(text))
         busy = progress is not None or checking
-        tone = "new" if new else "bad" if error else "quiet"
+        newest = bool(self.newest and self.found_build)
+        tone = "bad" if error else "warn" if new else "good" if newest else "quiet"
         set_tone(self.update_text, "quiet" if busy else tone)
         self.steam_button.setVisible(new and self.by_steam)
         self.update_button.setVisible(self.by_steamcmd)
 
-    def show_release(self, version: str) -> None:
-        """A newer version of the app."""
-        self.release_text.setText(f"Version {version} is out." if version else "")
-        for widget in (self.release_text, self.release_button):
-            widget.setVisible(bool(version))
+    def show_release(self, version: str | None, checked: bool) -> None:
+        """A newer version of the app. Empty if there is none, None if that is not known."""
+        if version:
+            text, tone = f"Version {version} is out.", "warn"
+        elif not checked:
+            text, tone = "Looking for a newer version…", "quiet"
+        elif version is None:
+            text, tone = "Not checked for a newer version: GitHub did not answer.", "bad"
+        else:
+            text, tone = "Up to date. This is the newest version.", "good"
+        self.release_text.setText(text)
+        set_tone(self.release_text, tone)
+        self.release_button.setVisible(bool(version))
 
     def edited(self) -> Settings:
         folders = {key: edit.text() for key, edit in self.edits.items()}

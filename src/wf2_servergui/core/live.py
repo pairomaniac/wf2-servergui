@@ -157,10 +157,30 @@ def refused(answer: str) -> str:
     return match[0].strip() if match else ""
 
 
+BAD_CUP = r"Server Error: .*?Cup (\d+), event loop '(?:.*[\\/])?(.+?)' (.+)"
+
+
+def bad_cup(answer: str) -> re.Match | None:
+    """The line with the reason. A race on an unknown track is only left out, if there is more."""
+    found = list(re.finditer(BAD_CUP, answer))
+    serious = [line for line in found if "invalid level" not in line[3]]
+    return next(iter(serious or found), None)
+
+
+def refused_cup(answer: str) -> tuple[int, str, str] | None:
+    """The number in the server's reason for refusing the cups, the event loop and the reason.
+
+    The number is the cup's index, but for an unknown track it is that of the race.
+    """
+    found = bad_cup(answer) if "Failed to load cup config" in answer else None
+    return (int(found[1]) - 1, found[2], found[3].strip()) if found else None
+
+
 def cups_unread(answer: str) -> str:
     """Why the server did not take the cup file, for showing."""
-    found = re.search(r"Server Error: .*?(Cup \d+), event loop '(?:.*[\\/])?(.+?)' (.+)", answer)
-    reason = f"{found[1]}, {found[2]}, {found[3].strip()}" if found else "The Log tab may say why."
+    found = bad_cup(answer)
+    where = f"Cup {found[1]}, {found[2]}, {found[3].strip()}" if found else ""
+    reason = where or "The Log tab may say why."
     then = "No cup can be started until that is corrected."
     return f"The server refused the cups. {reason}\n\n{then}"
 

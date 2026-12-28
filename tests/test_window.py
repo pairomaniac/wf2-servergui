@@ -1,5 +1,6 @@
 import copy
 import json
+import os
 import re
 import shutil
 import sys
@@ -2644,6 +2645,8 @@ def test_install_without_steam(library, processes, monkeypatch, tmp_path):
     assert errors[1] == "Not updated: busy"
     steamcmd.program(window.server_dir).unlink()
     window.settings.show_found()
+    assert "busy" in window.settings.update_text.text()  # until the next check
+    window.check_error = ""
     window.refresh()
     assert "Your own SteamCMD" in window.settings.update_text.text()
     window.hide()
@@ -2694,7 +2697,7 @@ def test_server_update(window, valve, errors, processes, monkeypatch):
     answers += ["100", control.ControlError("no network"), "250"]
     button.click()  # without a question now
     wait_until(lambda: not window.checking)
-    assert text() == "This is the newest build." and window.settings.steam_button.isHidden()
+    assert text().startswith("Up to date.") and window.settings.steam_button.isHidden()
     window.check_server_build()
     wait_until(lambda: not window.checking)
     assert "Not checked" not in text()  # nobody asked
@@ -2962,7 +2965,7 @@ def test_newer_release_offline(monkeypatch):
         raise OSError("offline")
 
     monkeypatch.setattr(update, "urlopen", fail)
-    assert update.newer_release() == ""
+    assert update.newer_release() is None
 
 
 def test_hidden_buttons_do_not_widen_the_window(window):
@@ -3707,3 +3710,76 @@ def test_a_larger_text_size_while_the_app_is_open(window, cups, styled, times):
     finally:
         app.setFont(old)
         assert sizes() == before
+
+
+def many_races(save_dir, name, count):
+    event = {"level": [{"level id": "track01_1"}], "rules": [{"laps": 3}]}
+    (save_dir / name).write_text(json.dumps({"events": [event] * count}), "utf-8")
+
+
+def test_cups_that_the_server_may_refuse_are_marked(window, styled, cups, save_dir):
+    many_races(save_dir, "other.becl", 45)
+    window.tabs.setCurrentWidget(cups)
+    window.refresh()
+    one, two = cups.cup_group.child(0), cups.cup_group.child(1)
+    assert one.icon(0).isNull() and not two.icon(0).isNull()
+    assert "45 races" in two.toolTip(0) and two.text(0) == "Two"
+    many_races(save_dir, "other.becl", 44 + 0)
+    os.utime(save_dir / "other.becl", (1, 1))
+    window.refresh()
+    assert two.icon(0).isNull()
+    (save_dir / "other.becl").unlink()
+    window.refresh()
+    assert not two.icon(0).isNull() and "missing" in two.toolTip(0)
+
+
+def main_buttons(window):
+    """The orange ones in the foot."""
+    foot = window.apply_button, window.save_button
+    return [button.text() for button in foot if button.objectName() == "primary"]
+
+
+def test_a_refused_cup_is_named_and_opened(window, cups, console, save_dir, errors):
+    answers, _ = console
+    many_races(save_dir, "other.becl", 663)
+    window.tabs.setCurrentWidget(cups)
+    cups.cups_page.editor.lines["name"].textEdited.emit("Uno")
+    window.save_button.click()
+    assert window.changes.property("tone") == "warn" and "Saved, but" in window.changes.text()
+    answers["cup reload"] = (
+        "Failed to load cup config.\nServer Error: Cup config list 'x': Cup 2, "
+        "event loop 'C:\\a\\other.becl' has too many events!"
+    )
+    window.tabs.setCurrentIndex(3)
+    window.apply_button.click()
+    wait_until(lambda: errors)
+    assert "because of Two" in errors[0]
+    assert main_buttons(window) == ["Apply now"]
+    assert "663 races" in errors[0] and "Up to 44" in errors[0]
+    assert window.tabs.currentWidget() is cups and cups.cups_page.shown_cup == 1
+    assert window.changes.property("tone") == "bad" and "because of Two" in window.changes.text()
+    cups.cups_page.editor.lines["name"].textEdited.emit("Dos")
+    assert window.apply_button.text() == "Save and apply"
+    assert window.changes.property("tone") == "warn"
+    answers["cup reload"] = "Cup config reloaded."
+    window.apply_button.click()
+    wait_until(lambda: window.apply_button.isHidden())
+    assert "Applied. The server has the new cups." in window.changes.text()
+    assert window.changes.property("tone") == "good" and len(errors) == 1
+
+
+def test_colours_of_the_updates(window, valve, errors, monkeypatch):
+    settings = window.settings
+    window.release_checked = False
+    window.refresh()
+    assert settings.release_text.property("tone") == "quiet"
+    for found, tone in (("", "good"), ("9.0", "warn"), (None, "bad")):
+        window.show_update(found, "")
+        assert settings.release_text.property("tone") == tone
+        assert settings.release_button.isHidden() == (found != "9.0")
+    for found, error, tone in (("100", "", "good"), ("250", "", "warn"), (None, "no", "bad")):
+        window.show_newest_build(True, found, error)
+        assert settings.update_text.property("tone") == tone
+    window.show_installed("Not updated", None, "busy")
+    assert settings.update_text.text() == "Not updated: busy"
+    assert settings.update_text.property("tone") == "bad" and errors == ["busy"]

@@ -76,6 +76,18 @@ def race_warning(count: int) -> str:
     )
 
 
+def refusal(name: str, loop: str, reason: str, count: int | None) -> str:
+    """Why the server refused the cups because of this one, for showing."""
+    if "too many events" in reason:
+        races = f"{count} races" if count else "too many races"
+        why = f"{loop} has {races}, and that is too many. Up to {SAFE_RACES} work."
+    elif "no valid events" in reason:
+        why = f"{loop} has no races that the server can use."
+    else:
+        why = f"{loop} {reason}"
+    return f"The server refused the cups because of {name or '(no name)'}. {why}"
+
+
 def parse_points(text: str) -> list[int]:
     """The last number also counts for the positions after it."""
     points = [int(number) for number in text.split(";")]

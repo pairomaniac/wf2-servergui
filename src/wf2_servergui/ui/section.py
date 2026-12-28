@@ -238,11 +238,23 @@ def set_beside(parts: QBoxLayout, beside: bool) -> None:
 
 
 def set_tone(label: QLabel, tone: str) -> None:
-    """How a changing text looks: "quiet", "bad", "new" or as usual. The style sheet has them."""
+    """The colour of a changing text. The style sheet has them.
+
+    "good": done or up to date. "warn": waits for the user. "bad": failed. "quiet": nothing to do.
+    """
     if label.property("tone") != tone:
         label.setProperty("tone", tone)
         label.style().unpolish(label)
         label.style().polish(label)
+
+
+def set_main(button: QPushButton, main: bool) -> None:
+    """Orange, for the one thing to press next."""
+    name = "primary" if main else ""
+    if button.objectName() != name:
+        button.setObjectName(name)
+        button.style().unpolish(button)
+        button.style().polish(button)
 
 
 def fit_rows(table: QTableWidget) -> None:

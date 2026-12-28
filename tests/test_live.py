@@ -110,3 +110,14 @@ def test_refused_cups_name_the_cup():
     )
     assert "Cup 7, event_loop.becl, has too many events!" in live.refused(answer)
     assert "Log tab" in live.refused("Failed to load cup config.")
+
+
+def test_unknown_tracks_do_not_hide_the_reason():
+    line = "Server Error: Cup config list 'x': Cup {}, event loop 'C:\\a\\Test.becl' {}!"
+    unknown = line.format(660, "has invalid level x")
+    too_many = line.format(3, "has too many events")
+    failed = "Failed to load cup config."
+    answer = "\n".join([failed, unknown, too_many])
+    assert live.refused_cup(answer) == (2, "Test.becl", "has too many events!")
+    assert live.refused_cup("\n".join([failed, unknown]))[:2] == (659, "Test.becl")
+    assert live.refused_cup(failed) is None and live.refused_cup(too_many) is None

@@ -5,7 +5,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from PySide6.QtCore import QRect, QSignalBlocker, QSize, Qt, Signal
-from PySide6.QtGui import QResizeEvent
+from PySide6.QtGui import QIcon, QResizeEvent
 from PySide6.QtWidgets import (
     QFileDialog,
     QHBoxLayout,
@@ -23,7 +23,7 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core import imports
-from wf2_servergui.core.cups import MAX_CUPS, CupFile, cup_loop_path, race_warning
+from wf2_servergui.core.cups import MAX_CUPS, CupFile, cup_loop_path, race_warning, refusal
 from wf2_servergui.core.events import (
     EventLoop,
     check_new_name,
@@ -54,6 +54,7 @@ HANDLE = "≡"
 COMPACT = 670, 51  # pixels and digits: a narrower tab has the small window's layout
 SMALLEST = 690
 LIST_WIDTH = 210
+SYMBOL = SHOW + 2  # the sign in front of a cup
 KEY = SHOW + 1  # tells the entries apart, also after the files are read again
 
 
@@ -77,6 +78,7 @@ class EventsTab(QWidget):
         self.loops: dict[str, EventLoop] = {}  # opened ones, with their unsaved changes
         self.cups: CupFile | None = None
         self.cups_error = ""
+        self.counts: dict[Path, tuple[int, int | None]] = {}  # time of the file, its races
         self.loop_items: dict[str, QTreeWidgetItem] = {}
         self.loop_at_load = ""  # the loop in use according to the saved file
         self.plans: dict[str, Plan] = {}  # how event loops were generated, by name
@@ -167,6 +169,7 @@ class EventsTab(QWidget):
         header.setMinimumSectionSize(edge)
         header.resizeSection(1, edge)
         self.tree.setMinimumWidth(theme.px(150))
+        self.tree.setIconSize(QSize(theme.px(12), theme.px(12)))
         for button in self.tree.findChildren(QPushButton):
             button.setFixedSize(theme.px(PLUS), theme.px(PLUS))
         entries = QTreeWidgetItemIterator(self.tree)
@@ -191,6 +194,7 @@ class EventsTab(QWidget):
                 indent = "" if item is heading else "    "
                 action = menu.addAction(indent + item.text(0).replace("&", "&&"))
                 action.setFont(item.font(0))
+                action.setIcon(item.icon(0))
                 action.triggered.connect(lambda _=False, item=item: self.tree.setCurrentItem(item))
         menu.addSeparator()
         for action in (self.new_loop_action, self.generate_action):
@@ -372,8 +376,17 @@ class EventsTab(QWidget):
     def mark_cups(self) -> None:
         for index in range(self.cup_group.childCount()):
             text = self.cups.get(index, "name") or "(no name)"
-            self.cup_group.child(index).setText(0, text)
-            self.cup_group.child(index).setToolTip(0, f"{text}\n{TIP}")
+            item, problem = self.cup_group.child(index), self.cup_problem(index)
+            item.setText(0, text)
+            item.setToolTip(0, "\n".join(part for part in (text, problem, TIP) if part))
+            symbol = theme.symbols.get("warning", "") if problem else ""
+            if item.data(0, SYMBOL) != symbol:  # else the list is painted at every refresh
+                item.setData(0, SYMBOL, symbol)
+                icon = QIcon(symbol)
+                if symbol:
+                    selected = theme.symbols["warning_selected"]
+                    icon.addFile(selected, mode=QIcon.Mode.Selected)
+                item.setIcon(0, icon)
         self.cup_group.setText(0, "Cups *" if self.cups and self.cups.changed else "Cups")
 
     def cups_restructured(self, index: int) -> None:
@@ -512,12 +525,47 @@ class EventsTab(QWidget):
 
     def cup_warning(self, cup: int) -> list[str]:
         """If the server may refuse the cup for the number of its races."""
-        path = cup_loop_path(self.cups.get(cup, "loop"), self.save_dir, self.server_dir)
-        try:
-            text = race_warning(len(read_events(path)))
-        except (OSError, ValueError):
-            return []
+        count = self.cup_races(cup)
+        text = "" if count is None else race_warning(count)
         return [f"{self.cups.get(cup, 'name')}: {text}"] if text else []
+
+    def cup_races(self, cup: int) -> int | None:
+        """How many races the cup has, also unsaved ones. None if that is not known."""
+        path = cup_loop_path(self.cups.get(cup, "loop"), self.save_dir, self.server_dir)
+        if path.parent == self.save_dir and path.stem in self.loops:
+            return len(self.loops[path.stem].items)
+        try:
+            time = path.stat().st_mtime_ns
+            if self.counts.get(path, (0, 0))[0] != time:
+                self.counts[path] = time, None
+                self.counts[path] = time, len(read_events(path))
+            return self.counts[path][1]
+        except (OSError, ValueError):
+            return None
+
+    def cup_problem(self, cup: int) -> str:
+        """Why the server may refuse the cup, and with it all cups."""
+        loop, count = self.cups.get(cup, "loop"), self.cup_races(cup)
+        if not loop:
+            return "This cup has no races yet."
+        if count is None:
+            return f"{loop.rpartition('/')[2]} is missing or cannot be read."
+        return race_warning(count)
+
+    def show_refused(self, number: int, loop: str, reason: str) -> str:
+        """Open the cup that the server did not take. Returns why, for showing."""
+        cups = range(len(self.cups.items) if self.cups else 0)
+        same = [
+            cup for cup in cups
+            if self.cups.get(cup, "loop").rpartition("/")[2].lower() == loop.lower()
+        ]
+        if not same:
+            return ""
+        cup = number if number in same else same[0]
+        self.tree.setCurrentItem(self.cup_group.child(cup))
+        self.cups_page.open_side()
+        name = loop.removesuffix(".becl")
+        return refusal(self.cups.get(cup, "name"), name, reason, self.cup_races(cup))
 
     def ask_replace(self, name: str, count: int) -> bool | None:
         """Whether imported cups replace the old ones. None to import nothing."""
@@ -658,3 +706,5 @@ class EventsTab(QWidget):
         self.reorder.set_enabled(can_edit)
         for index in range(self.cup_group.childCount()):
             self.cup_group.child(index).setText(1, HANDLE if can_edit else "")
+        if self.cups and self.cup_group.childCount() == len(self.cups.items):
+            self.mark_cups()  # an event loop may have got other races

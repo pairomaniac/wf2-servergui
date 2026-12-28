@@ -32,6 +32,7 @@ LIGHT = {
     "waypoint": "#1a62a3",
     "suicide": "#1d6d3b",
     "good": "#1d6d3b",
+    "warn": "#8a4b00",
     "chosen": "#e3edf4",
     "notice": "#f7e3c1",
     "notice_text": "#4a3208",
@@ -60,6 +61,7 @@ DARK = {
     "waypoint": "#79bcf5",
     "suicide": "#6cd693",
     "good": "#6cd693",
+    "warn": "#ffb55c",
     "chosen": "#2d4356",
     "notice": "#4a3a20",
     "notice_text": "#f5dcb2",
@@ -68,6 +70,7 @@ USUAL_HEIGHT = 18  # of a line of text, in pixels
 SIZES = {"icon": 12, "box": 16, "touch": 24, "step": 26, "heading": 30}  # in the style sheet
 ORANGE = "#e8912d"  # where a dragged row lands, the first three places
 current = LIGHT  # for what is painted by the app itself
+symbols: dict[str, str] = {}  # their addresses
 STYLE = """
 #bar {{ background: {bar}; }}
 #bar QLabel {{ color: #ffffff; }}
@@ -80,7 +83,8 @@ QLabel#muted {{ color: {muted}; }}
 QLabel#problem {{ color: {danger}; }}
 QLabel[tone="quiet"] {{ color: {muted}; }}
 QLabel[tone="bad"] {{ color: {danger}; }}
-QLabel[tone="new"] {{ font-weight: bold; }}
+QLabel[tone="good"] {{ color: {good}; }}
+QLabel[tone="warn"] {{ color: {warn}; }}
 QSpinBox[bad="true"] {{ color: {danger}; border-color: {danger}; }}
 QLabel#good {{ color: {good}; font-weight: bold; }}
 #side {{ background: {panel}; }}
@@ -231,6 +235,7 @@ SHAPES = {
     "down": [[(2, 4), (6, 8), (10, 4)]],
     "minus": [[(2, 6), (10, 6)]],
     "plus": [[(2, 6), (10, 6)], [(6, 2), (6, 10)]],
+    "warning": [[(6, 1), (11, 10.5), (1, 10.5), (6, 1)], [(6, 4.5), (6, 7)], [(6, 8.6), (6, 9)]],
 }
 SYMBOLS = {  # name in the style sheet: shape, colour
     "check": ("check", "#ffffff"),
@@ -243,6 +248,8 @@ SYMBOLS = {  # name in the style sheet: shape, colour
     "minus_off": ("minus", "disabled"),
     "plus": ("plus", "muted"),
     "plus_off": ("plus", "disabled"),
+    "warning": ("warning", "warn"),  # these two are not in the style sheet
+    "warning_selected": ("warning", "#ffb55c"),
 }
 folder: TemporaryDirectory | None = None  # of the symbols, removed when the app ends
 
@@ -341,7 +348,7 @@ def follow_system(app: QApplication) -> None:
 
 
 def apply(app: QApplication, dark: bool) -> None:
-    global current
+    global current, symbols
     current = colors = DARK if dark else LIGHT
     role = QPalette.ColorRole
     palette = QPalette(QColor(colors["button"]), QColor(colors["window"]))
@@ -364,4 +371,5 @@ def apply(app: QApplication, dark: bool) -> None:
     app.setStyle("Fusion")  # the same look on Windows and Linux
     app.setPalette(palette)
     sizes = {name: px(size) for name, size in SIZES.items()}
-    app.setStyleSheet(STYLE.format(**colors, **sizes, **draw_symbols(colors)))
+    symbols = draw_symbols(colors)
+    app.setStyleSheet(STYLE.format(**colors, **sizes, **symbols))

@@ -213,6 +213,8 @@ A race as the server saves it with `eventloop save` (U, build 385103):
   cut to different lengths and read with `cup reload` six times each. 20 to 44 races were always taken. 46, 47 and 48 were
   sometimes refused. 50 to 100 and 329 were always refused. `cup reload` then answers "Failed to load cup config.".
 - The server leaves out races on a `level id` that it does not know, and runs the others (U, 2026-12-28).
+  In a cup's event loop it logs "Cup 660, event loop '…' has invalid level …!". The number there is that of the race,
+  not of the cup (U, 2026-12-29).
 - The site splutbot.com says that a cup takes at most 29 races. Cups with 29, 30, 31 and 44 races, of two layouts,
   started, and the server gave all of them as valid for `eventloop select` (U, 2026-12-28). Not tried: playing such a
   cup through, or with players.

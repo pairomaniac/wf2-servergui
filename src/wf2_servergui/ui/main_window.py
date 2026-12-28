@@ -66,7 +66,7 @@ from .notice import Notice, NoticeBar
 from .players_dialog import PlayersDialog
 from .race_dialog import RaceDialog
 from .roles_tab import RolesTab
-from .section import Scroll, resize_to, set_tone
+from .section import Scroll, resize_to, set_main, set_tone
 from .server_tab import ServerTab
 from .settings_tab import SettingsTab
 from .wheel import WheelGuard
@@ -102,6 +102,10 @@ class MainWindow(QMainWindow):
         self.applying = False  # the settings are on their way to the running server
         self.close_after = False
         self.muted = False  # another window tells about the error
+        self.refused: tuple[int, str, str] | None = None  # the cup that the server did not take
+        self.not_applied = ""  # why the server did not take the saved files
+        self.message_tone = ""
+        self.changing_text = ""
         self.message = ""  # what just happened, in the foot for a moment
         self.message_since = 0.0
         self.check_error = ""
@@ -171,8 +175,10 @@ class MainWindow(QMainWindow):
         self.progressed.connect(self.show_progress)
         self.newest_build = ""
         self.checking = False
-        self.new_version = ""
+        self.new_version: str | None = ""
+        self.release_checked = False
         self.apply_button = QPushButton("Apply now")
+        self.apply_button.setObjectName("primary")
         self.apply_button.clicked.connect(self.apply_events)
         self.missing = Notice(self.install_button, self.no_steam_button, problem=True)
         self.config_notice = Notice(problem=True)
@@ -465,7 +471,7 @@ class MainWindow(QMainWindow):
         )
         progress = self.progress if self.installing and self.server_dir else None
         self.settings.show_update(self.running, self.checking, progress, self.check_error)
-        self.settings.show_release(self.new_version)
+        self.settings.show_release(self.new_version, self.release_checked)
         news = " (update)" if self.settings.has_update() or self.new_version else ""
         self.tabs.setTabText(self.tabs.indexOf(self.settings_page), f"Settings{news}")
         old_names = any("AI set path" in error for error in self.start_errors)
@@ -506,19 +512,30 @@ class MainWindow(QMainWindow):
             if file is self.config and self.running and not found:
                 found = live_config.problems(file)
             problems += [f"{file.path.name}: {each}" for each in found]
+        waits = self.running and bool(self.events.unapplied)
+        if not waits:
+            self.not_applied = ""
+        others = self.config is not None and self.config.changed  # they go another way
+        self.apply_button.setText("Save and apply" if dirty and not others else "Apply now")
         text = "Unsaved changes" if dirty else "No unsaved changes"
         tip = ""
         if dirty and problems:
             more = f" (and {len(problems) - 1} more)" if len(problems) > 1 else ""
             text, tip = f"Cannot save. {problems[0]}{more}", "\n".join(problems)
+        elif self.not_applied and not dirty:
+            tip = self.not_applied
+            text = f"Not applied. {tip.splitlines()[0]}"
         elif self.running:
+            if waits and not dirty:
+                text = "Saved, but the server does not have it yet"
             text = f"{text}. {self.hint()}"
-        tone = "bad" if tip else "" if dirty or self.events.unapplied else "quiet"
+        tone = "bad" if tip else "warn" if dirty or waits else "quiet"
         if self.applying or self.changing:
-            text, tip = "Changing the server's settings…" if self.applying else "Changing…", ""
+            text = "Changing the server's settings…" if self.applying else self.changing_text
+            tip = ""
             tone = ""
-        elif self.message and not tip and time.monotonic() - self.message_since < MESSAGE_SECONDS:
-            tip, tone = self.message, ""
+        elif self.message and tone != "bad" and self.message_is_new():
+            tip, tone = self.message, self.message_tone
             room = max(200, self.changes.width() * 7 // 4)  # two lines, that wrap at a space
             text = self.changes.fontMetrics().elidedText(tip, Qt.TextElideMode.ElideMiddle, room)
             text = re.sub(r"([/\\])", "\\1\u200b", text)  # a path can wrap at its folders
@@ -531,6 +548,7 @@ class MainWindow(QMainWindow):
         )
         can_save = not starting and not self.applying and (live or not self.running)
         self.save_button.setEnabled(dirty and not problems and can_save)
+        set_main(self.save_button, not waits)
         self.save_button.setToolTip("Ctrl+S" if can_save else "Stop the server first")
 
         seen = {
@@ -551,7 +569,6 @@ class MainWindow(QMainWindow):
         self.log.set_can_send(can_send)
         self.events.set_can_send(can_send and self.stopping_since is None, self.changing)
         self.apply_button.setVisible(bool(self.events.unapplied))
-        others = self.config is not None and self.config.changed  # they go another way
         can_apply = not dirty or (self.save_button.isEnabled() and not others)
         self.apply_button.setEnabled(self.events.can_send and not self.changing and can_apply)
         self.apply_button.setToolTip(
@@ -604,7 +621,7 @@ class MainWindow(QMainWindow):
         self.in_background(update.newer_release, self.show_update)
 
     def show_update(self, found: str | None, error: str) -> None:
-        self.new_version = found or ""
+        self.new_version, self.release_checked = found, True
         self.refresh()
 
     def check_server_build(self) -> None:
@@ -640,7 +657,7 @@ class MainWindow(QMainWindow):
 
     def show_newest_build(self, asked: bool, found: str | None, error: str) -> None:
         self.checking = False
-        self.check_error = error if asked else ""
+        self.check_error = f"Not checked: {error}" if error and asked else ""
         self.newest_build = self.settings.newest = found or ""
         self.refresh()
 
@@ -664,7 +681,7 @@ class MainWindow(QMainWindow):
             self.show_error("Not reset", str(error))
         else:
             self.mode.setCurrentIndex(MODES.index("local"))
-            self.tell("Done. Start the server to make its new files.")
+            self.tell("Done. Start the server to make its new files.", "good")
         self.reload()
 
     def export_config(self) -> None:
@@ -690,7 +707,7 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError) as error:
             self.show_error("Not exported", str(error))
             return
-        self.tell(f"Exported {len(files)} files to {target}")
+        self.tell(f"Exported {len(files)} files to {target}", "good")
 
     def install_server(self) -> None:
         """Steam asks the rest. The window goes on by itself when the server is there."""
@@ -710,7 +727,7 @@ class MainWindow(QMainWindow):
             self.show_error("Not started", "Save or revert your changes first.")
             return
         self.installing = True
-        self.progress = ""
+        self.progress = self.check_error = ""
         self.refresh()
         failed = "Not updated" if server_dir == self.server_dir else "Not installed"
         self.in_background(
@@ -725,13 +742,14 @@ class MainWindow(QMainWindow):
     def show_installed(self, failed: str, server_dir: Path | None, error: str) -> None:
         self.installing = False
         if error:
+            self.check_error = f"{failed}: {error}"
             self.refresh()
             self.show_error(failed, error)
             return
         # Kept in the settings, because Steam does not know this server.
         self.settings.edits["server_dir"].setText(str(server_dir))
         if self.save():
-            self.tell("The server is installed and up to date.")
+            self.tell("The server is installed and up to date.", "good")
 
     def update_names(self) -> None:
         self.tabs.setCurrentWidget(self.events)
@@ -753,6 +771,7 @@ class MainWindow(QMainWindow):
             self.show_error("Not saved", str(error))
             return False
         self.start_errors = []  # from the files as they were
+        self.not_applied = ""
         if send_config:
             self.apply_config()
         else:
@@ -781,7 +800,7 @@ class MainWindow(QMainWindow):
             self.show_error("Not changed", error)
             return
         self.reload()
-        self.tell("Done. The server has the new settings.")
+        self.tell("Done. The server has the new settings.", "good")
         if close:
             self.close()
 
@@ -810,7 +829,7 @@ class MainWindow(QMainWindow):
         try:
             self.config.save(self.is_running)
         except (SaveRefused, OSError) as error:  # the server can run without it
-            self.tell(f"No log file: {error}")
+            self.tell(f"No log file: {error}", "bad")
         self.reload()
 
     def put_log_aside(self) -> None:
@@ -819,7 +838,7 @@ class MainWindow(QMainWindow):
             if path and path.parent == self.save_dir and not self.is_running():
                 put_aside(path, date.today())
         except OSError as error:  # the server can go on with the old one
-            self.tell(f"The old log was not put aside: {error}")
+            self.tell(f"The old log was not put aside: {error}", "bad")
 
     def start_server(self) -> None:
         self.add_log_file()
@@ -927,9 +946,9 @@ class MainWindow(QMainWindow):
     def hint(self) -> str:
         """For the foot, while the server runs."""
         if "loop" in self.events.unapplied:
-            return "The server still has the old races. Apply now starts them from race 1."
+            return f"{self.apply_button.text()} starts the event loop again from race 1."
         if self.events.unapplied:
-            return "The server still has the old cups. Apply now does not interrupt the race."
+            return f"{self.apply_button.text()} does not interrupt the race."
         page = self.tabs.currentWidget()
         page = page.widget() if isinstance(page, QScrollArea) else page
         return getattr(page, "HINT", "")
@@ -945,41 +964,57 @@ class MainWindow(QMainWindow):
         except (OSError, ValueError) as error:
             self.show_error("Not applied", str(error))
             return
-        self.change(commands, wanted, lambda: self.events.unapplied.difference_update(parts))
+        self.change(commands, wanted, parts)
 
     def change(
-        self, commands: list[str], wanted: dict, done: Callable[[], None] | None = None
+        self, commands: list[str], wanted: dict, applied: set[str] | None = None
     ) -> None:
-        """Send commands and check that the race then has the wanted values. Then call `done`."""
+        """Send commands and check that the race then has the wanted values.
+
+        `applied` is what the server reads again with them, as in EventsTab.unapplied.
+        """
         self.changing = True
-        self.message = ""
+        self.changing_text = "Applying…" if applied else "Changing…"
+        self.message = self.not_applied = ""
+        self.refused = None
         self.refresh()
         self.in_background(
             partial(live.change, self.server_dir, commands, wanted, self.answered.emit),
-            partial(self.show_change, wanted, done),
+            partial(self.show_change, wanted, applied or set()),
         )
 
     def show_answer(self, command: str, answer: str | None) -> None:
         self.log.update_text()
         if answer is not None:
             self.log.show_answer(command, answer)
+            self.refused = live.refused_cup(answer) or self.refused
         self.refresh()
 
     def show_change(
         self,
         wanted: dict,
-        done: Callable[[], None] | None,
+        applied: set[str],
         values: dict | None,
         error: str,
     ) -> None:
         self.changing = False
         self.log.update_text()
+        failed = "Not applied" if applied else "Not changed"
         if error:
+            if self.refused and (reason := self.events.show_refused(*self.refused)):
+                self.tabs.setCurrentWidget(self.events)
+                error = (
+                    f"{reason}\n\nChoose another event loop under Races from, then press "
+                    "Apply now. No cup can be started until then."
+                )
+                self.not_applied = reason
+            elif applied:
+                self.not_applied = error
             self.refresh()
-            self.show_error("Not changed", error)
+            self.show_error(failed, error)
             return
-        if done and (values is None or values == wanted):
-            done()
+        if values is None or values == wanted:
+            self.events.unapplied.difference_update(applied)
         if values is None:
             self.tell("Sent. The answer is in the server's own window.")
             return
@@ -988,18 +1023,30 @@ class MainWindow(QMainWindow):
         if kept:
             text = ", ".join(self.describe(kept, track))
             self.refresh()
-            self.show_error("Not changed", f"The server did not take all of it. It has: {text}")
+            text = f"The server did not take all of it. It has: {text}"
+            self.not_applied = text if applied else ""
+            self.refresh()
+            self.show_error(failed, text)
             return
-        self.tell("Done. " + ", ".join(self.describe(values, track)))
+        if applied:
+            names = {"loop": "races", "cups": "cups"}
+            news = " and ".join(name for part, name in names.items() if part in applied)
+            self.tell(f"Applied. The server has the new {news}.", "good")
+            return
+        self.tell("Done. " + ", ".join(self.describe(values, track)), "good")
 
     def show_keys(self) -> None:
         self.keys_dialog.show()
         self.keys_dialog.activateWindow()
 
-    def tell(self, text: str) -> None:
-        """What just happened, for some seconds in the foot."""
+    def tell(self, text: str, tone: str = "") -> None:
+        """What just happened, for some seconds in the foot. `tone` as in set_tone()."""
+        self.message_tone = tone
         self.message, self.message_since = text.strip(), time.monotonic()
         self.refresh()
+
+    def message_is_new(self) -> bool:
+        return time.monotonic() - self.message_since < MESSAGE_SECONDS
 
     def describe(self, values: dict, track: str) -> list[str]:
         """The values of a race with their names, for showing."""

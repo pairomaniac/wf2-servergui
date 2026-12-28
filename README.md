@@ -235,8 +235,10 @@ can use:
 You can also edit event loops and cups while the server runs. **Save** writes
 the files, and **Apply now** makes the server read them. That starts the event
 loop again from race 1. Changes to cups alone do not interrupt the race.
-Without **Apply now** the server uses the changes from its next start. It
-cannot be done while a cup is being played.
+With unsaved changes the button is **Save and apply**. Without it the server
+uses the changes from its next start. It cannot be done while a cup is being
+played. A warning sign on a cup means that the server may refuse all cups
+because of it.
 
 The server's console window stays hidden. If you start the server from Steam,
 the window is visible and the answers show up only in it.

@@ -11,14 +11,14 @@ PROJECT = "https://github.com/pairomaniac/wf2-servergui"
 LATEST = f"{PROJECT}/releases/latest"
 
 
-def newer_release() -> str:
-    """The version of a newer release. Empty if there is none or GitHub does not answer."""
+def newer_release() -> str | None:
+    """The version of a newer release. Empty if there is none, None if GitHub does not answer."""
     try:
         # The page forwards to the newest release, whose address ends in its tag.
         with urlopen(Request(LATEST, method="HEAD"), timeout=10) as answer:
             tag = answer.url.rpartition("/")[2]
     except (OSError, HTTPException, ValueError):
-        return ""
+        return None
     return tag.removeprefix("v") if numbers(tag) > numbers(VERSION) else ""
 
 
