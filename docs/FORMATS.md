@@ -41,7 +41,7 @@ A single flag needs no separator, so it is safe in every case.
 | `server_cup_config.ccnl` | JSON. `{"cups": [...]}` |
 | `<name>.becl` | JSON. `{"events": [...]}` |
 | `server_privilege.sprv` | JSON. `roles` and `bans` |
-| `telemetry/config.json` | JSON (W). Out of scope for now |
+| `telemetry/config.json` | JSON (W). Not used by the app, see *Telemetry* |
 | `modlist.mods` | Not JSON (G). Never edit |
 
 From the guide (G):
@@ -501,3 +501,17 @@ console commands with made-up IDs (T).
   `silence` left them on the server. A ban of 1 minute ended on time although the server was restarted meanwhile.
 - `pardon` answers "<id> unbanned" and writes the file at once, with the current time as the end of the ban. An id
   without a ban gets no answer (U).
+
+## Telemetry
+
+Tried on 2026-12-29 with local servers under Proton (U). The app does not use it.
+
+- The dedicated server sends UDP packets if both `udp[].enabled` and `server[].enabled` in `telemetry/config.json` are 1.
+  With only the first it sent next to nothing. The file was there before the server started. A change while it
+  runs was not tried.
+- The format is in the server's `telemetry/TelemetryDataFormatPino.h` (R). The main packet came about 62 times a second,
+  damage 2 times and the names once.
+- In the lobby it had the right track id, track name, laps and time limit, also after `laps 7` and `eventloop next`. The race
+  type and damage were 255, which is "other". A race was not tried.
+- The header has no weather, number of bots, share of runners or Steam IDs (R).
+- For comparison, a console command took 0.6 to 0.8 s, and *Current race* 1.85 s.

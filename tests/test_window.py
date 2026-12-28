@@ -1504,7 +1504,7 @@ def test_server_settings_while_running(window, console, save_dir, errors, monkey
 def test_bad_number_blocks_saving(window, editing):
     editing.loops_page.loop().set(1, "laps", 501)
     window.refresh()
-    assert "race 2: laps must be 1-250" in window.changes.text()
+    assert "default_loop, race 2: laps must be 1-250" in window.changes.text()
     assert not window.save_button.isEnabled()
 
 
@@ -1679,7 +1679,7 @@ def test_reorder_add_remove_cups(window, cups, save_dir):
     assert names() == [] and cups.cups_page.side.isHidden()
     cups.new_cup_button.click()
     assert cups.cups.cars(0) == ("all", set())
-    assert "no event loop" in window.changes.text()
+    assert window.changes.text().startswith("Cannot save. New cup has no races yet.")
     loop = cups.cups_page.editor.loop
     loop.setCurrentIndex(loop.findData("default_loop.becl"))
     window.save_button.click()
@@ -3539,20 +3539,25 @@ def test_presets_of_a_race(window, editing, monkeypatch, errors):
     monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
     editor, loop = editing.loops_page.editor, editing.loops["default_loop"]
     assert names(editor.presets) == ["Default", "Save as preset…"]
-    track, laps = loop.get(0, "track"), loop.get(0, "laps")
+    track = loop.get(0, "track")
     editor.numbers["bots"].setValue(3)
+    editor.numbers["laps"].setValue(7)
     loop.set_cars(0, ONLY, {"bus"})
     loop.set(0, "flags", "disable tuning | new thing")
     choose(editor.presets, "Save as preset…")
+    assert "Preset Hard & fast is saved: 7 laps" in window.changes.text()
     choose(editor.presets, "Default")
-    assert loop.get(0, "bots") == 8 and loop.cars(0) == (ALL, set())
+    assert loop.get(0, "bots") == 8 and loop.get(0, "laps") == 3 and loop.cars(0) == (ALL, set())
     assert "new thing" in loop.get(0, "flags") and "tuning" not in loop.get(0, "flags")
     editing.loops_page.table.selectRow(1)
     other = loop.get(1, "track")
     choose(editor.presets, "Hard && fast")
     assert loop.get(1, "bots") == 3 and loop.cars(1) == (ONLY, {"bus"})
     assert editor.numbers["bots"].value() == 3 and "disable tuning" in loop.get(1, "flags")
-    assert (loop.get(0, "track"), loop.get(0, "laps"), loop.get(1, "track")) == (track, laps, other)
+    assert (loop.get(0, "track"), loop.get(1, "track")) == (track, other)
+    assert loop.get(1, "laps") == 7
+    assert "Hard & fast is used here: 7 laps" in window.changes.text()
+    assert "3 bots" in window.changes.toolTip() and "only bus" in window.changes.toolTip()
     editor.presets.aboutToShow.emit()
     editor.presets.remove_menu.actions()[0].trigger()
     assert names(editor.presets) == ["Default", "Save as preset…"] and not errors
@@ -3655,7 +3660,7 @@ def test_apply_saves_first(window, cups, console, processes, errors, save_dir, m
     cups.cups_page.cup_edited()
     window.save_button.click()
     cups.cups_page.new_cup()  # it has no event loop, so it cannot be saved
-    assert not window.apply_button.isEnabled() and "no event loop" in window.apply_button.toolTip()
+    assert not window.apply_button.isEnabled() and "no races yet" in window.apply_button.toolTip()
     window.revert_button.click()
     window.server.port.setValue(30333)
     assert not window.apply_button.isEnabled() or not window.dirty

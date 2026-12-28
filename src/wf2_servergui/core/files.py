@@ -70,6 +70,11 @@ class JsonFile:
         """The data as it is on disk. Not for editing."""
         return self._loaded
 
+    @property
+    def prefix(self) -> str:
+        """Where a problem is, in front of its text for the user."""
+        return f"{self.path.name}: "
+
     def problems(self) -> list[str]:
         """Reasons why the data may not be saved."""
         return self.errors() + (self.outside_limits() if self.strict else [])
@@ -209,8 +214,12 @@ class ListFile(JsonFile):
             for field, (low, high) in self.LIMITS.items():
                 if not low <= self.get(index, field) <= high:
                     key = self.FIELDS[field][1]
-                    found.append(f"{self.NOUN} {index + 1}: {key} must be {low}-{high}")
+                    found.append(f"{self.label(index)}: {key} must be {low}-{high}")
         return found
+
+    def label(self, index: int) -> str:
+        """An item's name in the text of a problem."""
+        return f"{self.NOUN} {index + 1}"
 
 
 def drop_count(items: list[dict]) -> None:

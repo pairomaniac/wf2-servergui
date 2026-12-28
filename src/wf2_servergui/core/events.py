@@ -115,6 +115,10 @@ class EventLoop(CarRules):
                 text = set_flag(text, flag, flag in known, FLAGS)
             self.set(other, "flags", text)
 
+    @property
+    def prefix(self) -> str:
+        return f"{self.path.stem}, "
+
     def outside_limits(self) -> list[str]:
         too_many = [f"at most {MAX_EVENTS} races"] if len(self.items) > MAX_EVENTS else []
         return too_many + super().outside_limits()

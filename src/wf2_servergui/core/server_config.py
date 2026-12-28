@@ -35,6 +35,8 @@ class ServerConfig(JsonFile):
             key: section(self.game, key, required=False) for key in (REPORT_LIMITS, *DURATIONS)
         }
 
+    prefix = "Server settings, "
+
     def errors(self) -> list[str]:
         return self._check()[0]
 

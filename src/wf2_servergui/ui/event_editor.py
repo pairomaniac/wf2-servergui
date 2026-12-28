@@ -14,8 +14,7 @@ from PySide6.QtWidgets import (
 
 from wf2_servergui.core.cars import ALL
 from wf2_servergui.core.events import FLAGS, EventLoop
-from wf2_servergui.core.generator import SETTINGS
-from wf2_servergui.core.presets import RACE
+from wf2_servergui.core.presets import RACE, RULES
 from wf2_servergui.core.server_config import set_flag, split_flags
 from wf2_servergui.core.tracks import ALL_CARS, DERBIES, SINGLES, Track
 
@@ -85,6 +84,11 @@ COPIED = {
     "flags": "Allowed and car classes",
 }
 
+PRESET_CONTENT = (
+    "Saves the laps, time limit, bots, max cars, damage, car reset delay, runners,\n"
+    "the cars of the bots, the allowed cars and what is allowed.\n"
+    "Not the track, the race type and the weather."
+)
 
 class EventEditor(QWidget):
     """The settings of one race."""
@@ -118,7 +122,9 @@ class EventEditor(QWidget):
         self.more_button.setAccessibleName("More")
         menu = QMenu(self)
         menu.addMenu(self.apply_menu)
-        self.presets = PresetMenu(self, RACE, self.preset, self.use_preset)
+        self.presets = PresetMenu(
+            self, RACE, self.preset, self.use_preset, PRESET_CONTENT, self.preset_text
+        )
         menu.addMenu(self.presets)
         self.more_button.setMenu(menu)
 
@@ -320,11 +326,30 @@ class EventEditor(QWidget):
         self.more_button.setEnabled(count <= 1)
 
     def preset(self) -> dict[str, object]:
-        """Everything but the track, the race type and the laps."""
-        names = SETTINGS.keys() - {"cars_allowed"}
+        """Everything but the track, the race type and the weather."""
+        names = RULES.keys() - {"cars_allowed"}
         values = {name: self.loop.get(self.index, name) for name in names}
         cars = self.loop.cars(self.index)
         return values | ({"cars_allowed": cars} if cars else {})
+
+    def preset_text(self, values: dict[str, object]) -> str:
+        parts = [
+            f"{values[name]} {word}{'s' if plural and values[name] != 1 else ''}"
+            for name, word, plural in (
+                ("laps", "lap", True), ("minutes", "min", False), ("bots", "bot", True)
+            )
+            if name in values
+        ]
+        if "cars" in values:
+            parts.append(f"max {values['cars']} cars")
+        if "damage" in values:
+            damage = values["damage"] or "normal"
+            parts.append(f"damage {self.damages.get(damage, damage)}")
+        if "flags" in values and (flags := split_flags(values["flags"], FLAGS)[0]):
+            parts.append(", ".join(sorted(flags)))
+        if "cars_allowed" in values:
+            parts.append(summary(values["cars_allowed"], {}).lower())
+        return ", ".join(parts)
 
     def use_preset(self, values: dict[str, object]) -> None:
         for name, value in values.items():

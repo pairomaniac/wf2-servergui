@@ -7,12 +7,13 @@ from . import platform
 from .cars import ALL, EXCEPT, ONLY
 from .cups import POINTS, parse_points
 from .files import write_atomic
-from .generator import SETTINGS
+from .generator import LAPS, SETTINGS
 
 DEFAULT = "Default"
 MAX_NAME = 64
 POINTS_KIND, CARS, RACE = "points", "cars", "race"
-DEFAULTS = {POINTS_KIND: parse_points(POINTS), CARS: (ALL, set()), RACE: SETTINGS}
+RULES = {"laps": LAPS} | SETTINGS  # of a race: all but its track, race type and weather
+DEFAULTS = {POINTS_KIND: parse_points(POINTS), CARS: (ALL, set()), RACE: RULES}
 
 
 def path() -> Path:
@@ -93,7 +94,7 @@ def _decode(kind: str, value: object) -> object:
         return rule, set(cars)
     if kind == RACE:
         found = {}
-        for name, default in SETTINGS.items():
+        for name, default in RULES.items():
             if name == "cars_allowed" and name in value:
                 found[name] = _decode(CARS, value[name])
             elif type(value.get(name)) is type(default):

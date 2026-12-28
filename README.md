@@ -129,7 +129,8 @@ the one to run. Drag a race to move it, or press Alt+Up and Alt+Down.
 **Shuffle** puts the races in a random order. Press F1 for all keys.
 
 **Presets** keep settings that you want to use again. They are in a race's **⋯**
-menu and in the windows for cars and points.
+menu and in the windows for cars and points. A race's preset has all its settings
+but the track, race type and weather.
 
 Select a race to change it on the right. You can set:
 

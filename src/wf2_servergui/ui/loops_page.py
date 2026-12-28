@@ -102,6 +102,7 @@ class LoopsPage(RacePage):
         self.jump_button = QPushButton("Jump to this race")
         self.jump_button.clicked.connect(self.jump)
         self.editor = EventEditor()
+        self.editor.presets.told.connect(tab.message)
         self.editor.changed.connect(tab.edited)
         self.editor.duplicate_button.clicked.connect(self.duplicate)
         self.editor.remove_button.clicked.connect(self.remove)

@@ -455,7 +455,7 @@ class MainWindow(QMainWindow):
             f"The server reported: {summary(self.start_errors)}", bool(self.start_errors)
         )
         warnings = [
-            f"{file.path.name}: {warning}"
+            f"{file.prefix}{warning}"
             for file in {id(f): f for f in (*self.changed_files(), *self.roles.files())}.values()
             for warning in file.warnings()
         ]
@@ -511,7 +511,7 @@ class MainWindow(QMainWindow):
             found = file.problems()
             if file is self.config and self.running and not found:
                 found = live_config.problems(file)
-            problems += [f"{file.path.name}: {each}" for each in found]
+            problems += [f"{file.prefix}{each}" for each in found]
         waits = self.running and bool(self.events.unapplied)
         if not waits:
             self.not_applied = ""

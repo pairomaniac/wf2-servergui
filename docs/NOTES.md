@@ -91,7 +91,7 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   selection away.
 - Presets are the user's own (`core/presets.py`), in `presets.json` beside the app's settings. The only one that comes
   with the app is *Default*. They exist for the rules of a race, allowed cars and the points of a cup. A race's preset
-  leaves out the track, the race type and the laps. Do not take values or texts from other tools.
+  leaves out the track, the race type and the weather. The window for its name says so. Do not take values or texts from other tools.
 
 ## Loading and saving
 
@@ -311,7 +311,7 @@ To look into:
 - Set aside by the user for now: a memory leak in the server, which the README of `olawton/wreckfest-2-egg` calls known.
   It suggests a restart each day. Measure it first. If it is there, a restart at a set time would help.
 
-Only if users ask: several servers or profiles, translations, telemetry settings, switching off a race without removing it.
+Only if users ask: several servers or profiles, translations, telemetry (measured in `FORMATS.md`), switching off a race without removing it.
 
 Not planned: a README section for players who cannot join, defaults that races can override, a web page for remote
 control, an app that updates itself.

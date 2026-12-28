@@ -50,6 +50,11 @@ class CupFile(CarRules):
     def full(self) -> bool:
         return self.strict and len(self.items) >= MAX_CUPS
 
+    prefix = ""  # the cup's name is enough
+
+    def label(self, index: int) -> str:
+        return self.get(index, "name").strip() or f"Cup {index + 1} (no name)"
+
     def outside_limits(self) -> list[str]:
         too_many = [f"at most {MAX_CUPS} cups"] if len(self.items) > MAX_CUPS else []
         return too_many + super().outside_limits()
@@ -58,9 +63,11 @@ class CupFile(CarRules):
         found = []
         for index in range(len(self.items)):
             if not self.get(index, "loop"):
-                found.append(f"cup {index + 1}: no event loop")
+                found.append(
+                    f"{self.label(index)} has no races yet. Choose an event loop under Races from"
+                )
             if not re.fullmatch(POINTS_FORMAT, self.get(index, "points")):
-                found.append(f"cup {index + 1}: points must be numbers separated by ;")
+                found.append(f"{self.label(index)}: points must be numbers separated by ;")
         return found
 
 
