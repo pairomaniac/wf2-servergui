@@ -74,7 +74,7 @@ class Dropdown(QComboBox):
         return super().event(event)
 
 
-ARROW = 14  # what the arrow of a menu takes from the text
+ARROW = 20  # what the arrow of a menu takes from the text
 
 
 class ShortButton(QPushButton):

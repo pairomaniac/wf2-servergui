@@ -299,7 +299,7 @@ class TextSize(QObject):
     changed = Signal()
 
     def follow(self, window: QWidget) -> None:
-        self.font, self.scale = QApplication.font(), scale()
+        self.font = QApplication.font()
         window.installEventFilter(self)
 
     def eventFilter(self, _watched: QObject, event: QEvent) -> bool:  # noqa: N802
@@ -311,9 +311,8 @@ class TextSize(QObject):
         if QApplication.font() == self.font:
             return
         self.font = QApplication.font()
-        if scale() != self.scale:  # the style sheet has sizes too
-            self.scale = scale()
-            apply(QApplication.instance(), current is DARK)
+        # Widgets with a style sheet keep the old font until it is set again. It has sizes too.
+        apply(QApplication.instance(), current is DARK)
         self.changed.emit()
 
 

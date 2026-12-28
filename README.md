@@ -139,6 +139,10 @@ you can show only those that allow a race type. Select one or more, press
 **Add to** and choose the event loop. With none selected, all in the list are
 added. New races take their rules from the last one in that loop.
 
+<p align="center">
+  <img src="assets/readme/add-to.png" alt="The Tracks page with three Suicide Racing layouts selected and the Add to menu open" width="560" />
+</p>
+
 Drag a race to move it, or press Alt+Up and Alt+Down. **Shuffle** puts the races
 in a random order. Hold Shift to select several races, and **Duplicate** or
 **Remove** them together. Press F1 for all keys.
@@ -155,6 +159,11 @@ Select a race to change it on the right. You can set:
 - how many of the cars are runners in Chase
 - the waypoint order in a Waypoint Race: sequential, random or free
 
+<p align="center">
+  <img src="assets/readme/apply-to-all.png" alt="The menu of a race with Apply to all races open" width="344" />
+  <img src="assets/readme/allowed-cars.png" alt="The window for allowed cars, with two cars ticked as banned" width="330" />
+</p>
+
 **Apply to all races** in the **⋯** menu beside **Remove** copies a setting to
 the rest of the loop.
 
@@ -163,7 +172,9 @@ note says so. **Update names** corrects them.
 
 ### Presets
 
-<img src="assets/readme/presets.png" alt="An event loop in the dark look, with the names of presets and the rules under the races" width="100%" />
+<p align="center">
+  <img src="assets/readme/presets.png" alt="The menu of a race with its presets open. The one in use is ticked" width="344" />
+</p>
 
 Presets keep settings that you want to use again. There are three kinds:
 
@@ -181,9 +192,10 @@ change something.
 
 **Generate** makes the races for you. Choose how many of each type you want,
 tick the tracks and pick the order: mixed, random or one race type after
-another. Every track is used before one comes again. The laps are the ones
-from `default_loop` or the server's cups, and you can change them. Nothing is
-saved until you press **Save**.
+another. **Mixed** spreads the special race types evenly over the loop. Every
+track is used before one comes again. The laps are the ones from `default_loop`
+or the server's cups, and you can change them. Nothing is saved until you press
+**Save**.
 
 ### Import, copy and reset
 
@@ -209,6 +221,10 @@ A cup is an event loop with points. You can set:
 - the multiplier for the last race
 - whether bots score
 - which cars are allowed or banned
+
+<p align="center">
+  <img src="assets/readme/points.png" alt="The window for points, with a number for each of the 24 positions and a preset in use" width="387" />
+</p>
 
 **+** beside **Cups** makes a new cup. Drag the cups to change their order, or
 use **Move up** and **Move down** in the **⋯** menu. The server takes nine cups
@@ -242,6 +258,10 @@ role. It can be permanent or end after a set time:
 <p align="center">
   <img src="assets/readme/play-now.png" alt="The Tracks page with a selected track, its map and the Play now button while the server runs" width="49.5%" />
   <img src="assets/readme/log.png" alt="The server's log with a line for console commands" width="49.5%" />
+</p>
+
+<p align="center">
+  <img src="assets/readme/players.png" alt="The Players window with made-up players and the buttons to kick, ban and give roles" width="80%" />
 </p>
 
 While the server runs, the top bar shows the current track and weather. You
@@ -293,6 +313,10 @@ The settings file and its backups hold the server password in plain text.
 Remember that before you send them to anyone.
 
 ### Backups
+
+<p align="center">
+  <img src="assets/readme/backups.png" alt="The Backups window with older versions of each file and the number of races in them" width="560" />
+</p>
 
 Every save first puts a copy of the old file in the folder `backups`, beside the
 server's files. The newest 20 of each file are kept, and older ones are deleted.

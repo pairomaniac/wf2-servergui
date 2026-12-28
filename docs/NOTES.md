@@ -414,7 +414,9 @@ It is a window of its own. It opens from *Generate…* above the races and from 
   races at the end or replace the old ones.
 - *How many races*: a number for each race type, and the total. The derbies share one number and are ticked by type. They
   are shared out evenly.
-- *Order*: mixed with the derbies spread out, random, or one race type after another.
+- *Order*: mixed, random, or one race type after another.
+  *Mixed* puts the special races (all but Banger Racing) at even distances and takes their types in turn. The derbies count
+  as one type. If a track would then follow itself, only the derbies are spread out. The user wanted this on 29 December 2026, because only the derbies were spread out and others came together.
 - *Every race*: bots, time limit, damage and rules for all races.
 - *Tracks*: every layout with a tick, the race types it allows, its laps and its own settings. Own settings replace the
   common ones. There is a search field, *Tick all* and *Untick all*.

@@ -17,7 +17,7 @@ from wf2_servergui.core import presets
 from . import theme
 from .section import ShortButton
 
-ROOM = 62  # beside the text of the button: its padding and the arrow
+ROOM = 72  # beside the text of the button: its padding and the arrow
 
 
 class Stored(QObject):

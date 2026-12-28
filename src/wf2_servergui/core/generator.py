@@ -2,7 +2,7 @@
 
 import random
 from collections import Counter
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
@@ -24,9 +24,10 @@ SETTINGS = {
     "flags": "",
     "cars_allowed": (ALL, set()),
 }
+PLAIN = "bangerrace"  # the usual race type. The others are the special ones.
 DERBY = "derby"  # in Plan.counts: a race of any type in Plan.derbies
 ORDERS = {
-    "mixed": "Mixed, derbies spread out",
+    "mixed": "Mixed, race types spread out",
     "random": "Random",
     "types": "One race type after another",
 }
@@ -114,7 +115,16 @@ def choose(plan: Plan, tracks: list[Track], before: str = "") -> list[tuple[Trac
             used[track.id] += 1
             here[track.id] += 1
             races.append((track, mode))
-    arrange = {"random": _shuffled, "types": _grouped}.get(plan.order, _mixed)
+    if plan.order == "random":
+        return _best(_shuffled, races, before)[0]
+    if plan.order == "types":
+        return _best(_grouped, races, before)[0]
+    order, repeats = _best(_mixed, races, before)
+    return _best(_derbies_apart, races, before)[0] if repeats else order
+
+
+def _best(arrange: Callable, races: list[tuple[Track, str]], before: str) -> tuple[list, int]:
+    """The order with the fewest tracks that follow themselves, and how many do."""
     best: list[tuple[Track, str]] = []
     fewest = len(races) + 1
     for _ in range(ATTEMPTS):
@@ -125,7 +135,7 @@ def choose(plan: Plan, tracks: list[Track], before: str = "") -> list[tuple[Trac
             best, fewest = order, repeats
         if not repeats:
             break
-    return best
+    return best, fewest
 
 
 def _shuffled(races: list[tuple[Track, str]], before: str) -> list[tuple[Track, str]]:
@@ -146,16 +156,48 @@ def _grouped(races: list[tuple[Track, str]], before: str) -> list[tuple[Track, s
 
 
 def _mixed(races: list[tuple[Track, str]], before: str) -> list[tuple[Track, str]]:
-    """A random order with the derbies spread out."""
+    """The special races evenly among the plain ones, and their types in turn. Derbies are one."""
+    kinds: dict[str, list[tuple[Track, str]]] = {}
+    for race in races:
+        kinds.setdefault(DERBY if race[1] in DERBIES else race[1], []).append(race)
+    plain = kinds.pop(PLAIN, [])
+    turns = _turns({kind: len(each) for kind, each in kinds.items()})
+    places = _places(len(turns), len(races))
+    result = []
+    for place in range(len(races)):
+        race = _next(kinds[turns.pop(0)] if place in places else plain, before)
+        before = race[0].id
+        result.append(race)
+    return result
+
+
+def _derbies_apart(races: list[tuple[Track, str]], before: str) -> list[tuple[Track, str]]:
+    """Only the derbies evenly among the others. With few tracks more cannot be had."""
     derbies = [race for race in races if race[1] in DERBIES]
     others = [race for race in races if race[1] not in DERBIES]
-    count = len(derbies)
-    places = {int((number + 0.5) * len(races) / count) for number in range(count)}
+    places = _places(len(derbies), len(races))
     result = []
     for place in range(len(races)):
         race = _next(derbies if place in places else others, before)
         before = race[0].id
         result.append(race)
+    return result
+
+
+def _places(count: int, total: int) -> set[int]:
+    """Even distances."""
+    return {int((number + 0.5) * total / count) for number in range(count)}
+
+
+def _turns(counts: dict[str, int]) -> list[str]:
+    """Each as often as its count, and as far from itself as it can be."""
+    owed, result = dict.fromkeys(counts, 0), []
+    for _ in range(sum(counts.values())):
+        for kind, count in counts.items():
+            owed[kind] += count
+        kind = max(owed, key=lambda kind: (owed[kind], random.random()))
+        owed[kind] -= sum(counts.values())
+        result.append(kind)
     return result
 
 

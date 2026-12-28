@@ -56,6 +56,31 @@ def test_orders(order):
         assert changes == 4 and modes[:12] == ["bangerrace"] * 7 + ["gauntlet"] * 5
 
 
+@pytest.mark.parametrize("attempt", range(20))
+def test_mixed_spreads_the_special_race_types(attempt):
+    tracks = [track(f"r{n}", ("bangerrace", "gauntlet")) for n in range(9)]
+    tracks += [track(f"s{n}", ("suiciderace",)) for n in range(6)]
+    tracks += [track(f"w{n}", ("waypointrace",)) for n in range(3)]
+    tracks += [track(f"d{n}", DERBIES) for n in range(5)]
+    counts = {"bangerrace": 21, "gauntlet": 3, "suiciderace": 3, "waypointrace": 3, "derby": 5}
+    modes = [mode for _, mode in choose(Plan(counts=counts), tracks)]
+    kinds = ["derby" if mode in DERBIES else mode for mode in modes]
+    assert Counter(kinds) == counts
+    special = [place for place, kind in enumerate(kinds) if kind != "bangerrace"]
+    assert {two - one for one, two in pairwise(special)} <= {2, 3}  # 14 of 35
+    for kind in counts.keys() - {"bangerrace"}:
+        places = [place for place, each in enumerate(kinds) if each == kind]
+        assert min(two - one for one, two in pairwise(places)) >= 4, kinds
+
+
+def test_mixed_with_few_or_only_special_races():
+    tracks = [track(f"r{n}", ("bangerrace", "gauntlet")) for n in range(9)]
+    tracks += [track(f"d{n}", DERBIES) for n in range(5)]
+    for counts in ({"derby": 4, "gauntlet": 4}, {"bangerrace": 1, "derby": 6}, {"gauntlet": 1}):
+        modes = [mode for _, mode in choose(Plan(counts=counts), tracks)]
+        assert len(modes) == sum(counts.values())
+
+
 def test_a_race_type_without_a_ticked_track():
     plan = Plan({"bangerrace": 1, "demolitionderby": 2, "waypointrace": 0})
     assert plan.impossible(TRACKS) == []

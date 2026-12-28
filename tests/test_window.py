@@ -4009,6 +4009,22 @@ def test_a_larger_text_size_while_the_app_is_open(window, cups, styled, times):
         assert sizes() == before
 
 
+def test_slightly_larger_text_reaches_the_lists_too(window, cups, styled):
+    app = QApplication.instance()
+    old, font = app.font(), app.font()
+    table = cups.loops_page.table
+    before = table.fontMetrics().height()
+    try:
+        font.setPointSizeF(old.pointSizeF() * 1.1)
+        app.setFont(font)
+        for _ in range(5):
+            QApplication.processEvents()
+        assert table.fontMetrics().height() > before
+    finally:
+        app.setFont(old)
+        QApplication.processEvents()
+
+
 def many_races(save_dir, name, count):
     event = {"level": [{"level id": "track01_1"}], "rules": [{"laps": 3}]}
     (save_dir / name).write_text(json.dumps({"events": [event] * count}), "utf-8")

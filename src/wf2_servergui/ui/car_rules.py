@@ -101,7 +101,7 @@ class CarRulesBox(QWidget):
         elif rule == ALL:
             note = "Every car can be used."
         elif not ticked:
-            note = "Tick at least one car. Without any, all cars are allowed."
+            note = "Tick at least one car, or all are allowed."
         else:
             note = f"{len(ticked)} car{'' if len(ticked) == 1 else 's'} ticked."
         self.note.setText(note)
