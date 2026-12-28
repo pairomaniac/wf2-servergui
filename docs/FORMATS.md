@@ -360,7 +360,8 @@ Editing the event loop from the console, on a server without players (U, 2026-12
 race at once. The server left edited cup and loop files alone, also at shutdown, but wrote over an edited
 `server_config.scnf`. The guide says to stop the server before any edit, and the GUI does that.
 
-The exe has the text "Level change currently not allowed!". When that happens has not been seen.
+During a race with a player, `eventloop select` changes nothing and is answered with "Level change not currently
+allowed!" (U, 2026-12-28).
 
 ## Console control on Linux
 

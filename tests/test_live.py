@@ -81,6 +81,14 @@ def test_change_with_a_visible_console(console, tmp_path):
     assert typed == ["laps 9"]
 
 
+def test_no_jump_during_a_race(console, tmp_path):
+    answers, _typed = console
+    answers["cup"] = "Cup is inactive. Cup commands:"
+    answers["eventloop select 5"] = "Level change not currently allowed!"  # as build 385103 says
+    with pytest.raises(control.ControlError, match="not currently allowed"):
+        live.change(tmp_path, ["eventloop select 5"], {"track": "track04_1"}, lambda *_: None)
+
+
 def test_no_jump_during_a_cup(console, tmp_path):
     answers, typed = console
     answers["cup"] = "Cup is active. Cup commands:"

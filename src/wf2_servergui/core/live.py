@@ -121,7 +121,7 @@ def refused(answer: str) -> str:
     """Why the server did not do it. Empty if it did, or gave no reason."""
     if reason := cup_refused(answer):
         return reason
-    match = re.search(r".*(?:can't be executed|not allowed|Invalid index).*", answer)
+    match = re.search(r".*(?:can't be executed|not (?:currently )?allowed|Invalid index).*", answer)
     return match[0].strip() if match else ""
 
 
