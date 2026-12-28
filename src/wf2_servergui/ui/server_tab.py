@@ -110,7 +110,7 @@ class SecondsBox(QDoubleSpinBox):
         return super().validate(text, position)
 
 
-NARROW = 760  # below this the flags go under the other settings
+NARROW = 105  # digits: below this width the flags go under the other settings
 OPTIONAL = ("public address",)  # can be added to a file from before the server had it
 
 
@@ -212,27 +212,30 @@ class ServerTab(QWidget):
 
         self.running_note = running_note("these settings")
         self.flag_panel = panel(flags)
+        self.narrow = False
         self.page = QGridLayout(self)
         self.page.addWidget(self.running_note, 0, 0, 1, 2)
-        self.page.addWidget(panel(identity, lobby), 1, 0)
+        self.main_panel = panel(identity, lobby)
+        self.page.addWidget(self.main_panel, 1, 0)
         self.page.addWidget(self.flag_panel, 1, 1)
         self.page.addWidget(panel(bans), 3, 0, 1, 2)
         self.page.setRowStretch(4, 1)
         self.page.setColumnStretch(0, 3)
         self.page.setColumnStretch(1, 2)
-        self.narrow = False
 
     def minimumSizeHint(self) -> QSize:  # noqa: N802
         """Narrower than the two panels beside each other. Then they go below each other."""
         hint = super().minimumSizeHint()
-        return QSize(min(hint.width(), 640), hint.height())
+        return hint if self.narrow else QSize(min(hint.width(), 640), hint.height())
 
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         super().resizeEvent(event)
-        narrow = self.width() < NARROW
+        narrow = self.width() < NARROW * self.fontMetrics().horizontalAdvance("0")
         if narrow != self.narrow:
             self.narrow = narrow
-            self.page.removeWidget(self.flag_panel)
+            for each in (self.main_panel, self.flag_panel):
+                self.page.removeWidget(each)
+            self.page.addWidget(self.main_panel, 1, 0, 1, 2 if narrow else 1)
             if narrow:
                 self.page.addWidget(self.flag_panel, 2, 0, 1, 2)
             else:
@@ -346,4 +349,5 @@ class ServerTab(QWidget):
 def label(text: str, tip: str) -> QLabel:
     result = QLabel(text)
     result.setToolTip(tip)
+    result.setWordWrap(True)  # in a narrow window
     return result

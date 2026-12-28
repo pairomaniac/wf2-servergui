@@ -26,6 +26,7 @@ from wf2_servergui.core.events import (
 from .event_editor import EventEditor
 from .race_page import RacePage, more_button
 from .reorder import TIP, Reorder
+from .row_button import selected
 
 if TYPE_CHECKING:
     from .events_tab import EventsTab
@@ -142,7 +143,7 @@ class LoopsPage(RacePage):
     def show_again(self) -> None:
         """After a change. Keeps the selected race."""
         if loop := self.loop():
-            row, bar = self.table.currentRow(), self.table.verticalScrollBar()
+            row, bar = selected(self.table), self.table.verticalScrollBar()
             position = bar.value()
             with QSignalBlocker(self.table):
                 self.show_rows(self.shown_loop, self.tab.used_by(self.shown_loop), loop.rows())
@@ -155,13 +156,13 @@ class LoopsPage(RacePage):
         self.select_race()
 
     def select_race(self) -> None:
-        loop, row = self.loop(), self.table.currentRow()
-        selected = loop is not None and 0 <= row < len(loop.items)
-        self.editor.load(loop if selected else None, row)
+        loop, row = self.loop(), selected(self.table)
+        found = loop is not None and 0 <= row < len(loop.items)
+        self.editor.load(loop if found else None, row)
         self.update_buttons()
 
     def selected_race(self) -> int:
-        return self.table.currentRow() if self.loop() and self.table.selectedItems() else -1
+        return selected(self.table) if self.loop() else -1
 
     def move_race(self, source: int, target: int) -> None:
         self.loop().move(source, target)
@@ -172,10 +173,10 @@ class LoopsPage(RacePage):
         self.restructured(0)
 
     def duplicate(self) -> None:
-        self.restructured(self.loop().duplicate(self.table.currentRow()))
+        self.restructured(self.loop().duplicate(selected(self.table)))
 
     def remove(self) -> None:
-        row = self.table.currentRow()
+        row = selected(self.table)
         self.loop().remove(row)
         self.restructured(row)
 
@@ -221,7 +222,7 @@ class LoopsPage(RacePage):
         self.select_race()
 
     def jump(self) -> None:
-        row = self.table.currentRow()  # counted from 0
+        row = selected(self.table)  # counted from 0
         self.tab.change.emit(
             [f"eventloop select {row}"], {"track": self.loop().get(row, "track")}
         )

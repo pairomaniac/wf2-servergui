@@ -141,6 +141,7 @@ def test_narrow_server_and_roles_pages(window):
     window.resize(720, 540)
     QApplication.processEvents()
     assert top(window.server.flag_panel) > top(window.server.voting)
+    assert window.server.flag_panel.width() == window.server.main_panel.width()
     roles = window.roles
     window.tabs.setCurrentWidget(roles)
     QApplication.processEvents()
@@ -857,6 +858,10 @@ def test_small_window(window, editing, cups):
     page.settings_button.click()
     assert page.editor.isVisible() and not page.list_part.isVisible()
     page.back_button.click()
+    for _ in range(3):  # each time that it opens
+        editing.entries_menu.aboutToShow.emit()
+        texts = {action.text().strip(): action for action in editing.entries_menu.actions()}
+        assert list(texts)[-3:] == new
     texts["Tracks"].trigger()
     assert editing.tracks_page.isVisible() and window.width() == 720
 
@@ -958,6 +963,48 @@ def test_generate_into_an_open_event_loop(window, editing, monkeypatch):
     assert order(editing) == old and not window.dirty
 
 
+def test_changes_while_the_generator_is_open(window, editing, save_dir, processes, monkeypatch):
+    errors = []
+    monkeypatch.setattr(QMessageBox, "critical", lambda *text: errors.append(text[-1]))
+    tracks = editing.tracks
+
+    def generate(meanwhile, target=""):
+        editing.tracks = tracks
+
+        def fill_in(dialog):
+            dialog.counts["bangerrace"].setValue(2)
+            dialog.name.setText("mix")
+            meanwhile()
+
+        answer_generator(monkeypatch, fill_in)
+        editing.generate(target)
+
+    generate(window.reload)  # its list of tracks stays
+    assert len(editing.loops["mix"].items) == 2
+    window.revert_button.click()
+
+    generate(lambda: (save_dir / "mix.becl").write_text('{"events": []}'))
+    assert errors.pop() == "mix exists already." and not window.dirty
+    (save_dir / "mix.becl").unlink()
+    window.reload()
+
+    def start():
+        processes.append((5, [SERVER]))
+        window.poll()
+
+    generate(start)
+    assert "Stop it first" in errors.pop() and not window.dirty
+    processes.clear()
+    window.poll()
+
+    def delete():
+        (save_dir / "default_loop.becl").unlink()
+        window.poll()
+
+    generate(delete, "default_loop")
+    assert "default_loop.becl" in errors.pop() and not window.dirty
+
+
 def test_generator_tracks(window, editing, monkeypatch):
     dialog = GeneratorDialog(editing, Plan())
     table = dialog.table
@@ -1008,6 +1055,24 @@ def test_generator_follows_the_theme(window, editing, styled):
         QApplication.processEvents()
         shown = [dialog.table.item(row, 0).foreground().color().name() for row in (0, 1)]
         assert shown == [colors["text"], colors["disabled"]]
+
+
+@pytest.mark.parametrize("running", [False, True])
+def test_selecting_with_the_mouse_held(window, editing, processes, running):
+    """From the empty area, or while nothing can be moved, the selection follows the mouse."""
+    window.tabs.setCurrentWidget(editing)
+    QApplication.processEvents()
+    if running:
+        processes.append((5, [SERVER]))
+        window.poll()
+    page = editing.loops_page
+    port = page.table.viewport()
+    page.table.selectRow(1)
+    for row in (0, 2):
+        cell = page.table.visualRect(page.table.model().index(row, 1)).center()
+        drag(page.table, QPoint(100, port.height() - 5), cell)
+        assert page.selected_race() == page.editor.index == row
+        assert page.position.text() == f"{row + 1} of 3"
 
 
 def test_escape_ends_a_drag(window, editing):

@@ -4,6 +4,7 @@ import random
 from collections import Counter
 from collections.abc import Iterable
 from dataclasses import dataclass, field
+from itertools import pairwise
 from pathlib import Path
 
 from .cars import ALL
@@ -22,6 +23,7 @@ SETTINGS = {
     "flags": "",
     "cars_allowed": (ALL, set()),
 }
+ATTEMPTS = 50  # orders to try until no track follows itself
 LAPS = 3  # for a track that no known event loop has
 
 
@@ -82,6 +84,21 @@ def choose(plan: Plan, tracks: list[Track], before: str = "") -> list[tuple[Trac
             track = random.choice([track for track in allowed if used[track.id] == least])
             used[track.id] += 1
             races.append((track, mode))
+    best: list[tuple[Track, str]] = []
+    fewest = len(races) + 1
+    for _ in range(ATTEMPTS):
+        order = _mixed(races, before)
+        names = [before, *(track.id for track, _ in order)]
+        repeats = sum(one == two for one, two in pairwise(names))
+        if repeats < fewest:
+            best, fewest = order, repeats
+        if not repeats:
+            break
+    return best
+
+
+def _mixed(races: list[tuple[Track, str]], before: str) -> list[tuple[Track, str]]:
+    """A random order with the derbies spread out."""
     derbies = [race for race in races if race[1] in DERBIES]
     others = [race for race in races if race[1] not in DERBIES]
     count = len(derbies)

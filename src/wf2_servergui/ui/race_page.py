@@ -11,6 +11,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWi
 from wf2_servergui.core.events import Event, read_events
 
 from .race_table import RaceTable
+from .row_button import selected
 from .section import SidePanel, link
 from .title import Title
 
@@ -74,7 +75,7 @@ class RacePage(QWidget):
             button.setAccessibleName(name)
             button.setToolTip(name)
             button.clicked.connect(
-                lambda _=False, step=step: self.table.selectRow(self.table.currentRow() + step)
+                lambda _=False, step=step: self.table.selectRow(selected(self.table) + step)
             )
         self.position = QLabel()
         self.navigation = QWidget()
@@ -115,7 +116,7 @@ class RacePage(QWidget):
         self.opened = self.opened and has_side
         self.list_part.setVisible(not (self.compact and self.opened))
         self.side.setVisible(has_side and (self.opened or not self.compact))
-        row, count = self.table.currentRow(), self.table.rowCount()
+        row, count = selected(self.table), self.table.rowCount()
         self.position.setText(f"{row + 1} of {count}")
         self.previous_button.setEnabled(row > 0)
         self.next_button.setEnabled(row < count - 1)

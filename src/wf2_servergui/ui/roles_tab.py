@@ -37,7 +37,7 @@ from .duration import DAY, DurationBox
 from .row_button import RowButton, selected
 from .section import Section, labelled, panel
 
-NARROW = 960  # below this the lists are above each other
+NARROW = 120  # digits: below this width the lists are above each other
 
 
 class RolesTab(QWidget):
@@ -124,7 +124,8 @@ class RolesTab(QWidget):
     def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
         super().resizeEvent(event)
         ways = QBoxLayout.Direction
-        self.lists.setDirection(ways.TopToBottom if self.width() < NARROW else ways.LeftToRight)
+        narrow = self.width() < NARROW * self.fontMetrics().horizontalAdvance("0")
+        self.lists.setDirection(ways.TopToBottom if narrow else ways.LeftToRight)
 
     def name_buttons(self) -> None:
         """Whether the typed Steam ID is on the list already."""

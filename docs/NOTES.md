@@ -316,7 +316,11 @@ Rules:
 - The laps of a track are first those of `default_loop`, else of a shipped cup, else 3.
 - All three derbies have a number of their own.
 - A race of a generated loop has the same fields as one that is added from *Tracks* to an empty loop.
-- Tried on a real server without players: 30 races of five types, saved, started and jumped to.
+- Tried on a real server without players: a loop of all 47 layouts and all seven race types. For each race the server's
+  `event`, `rules` and `bots` gave the generated track, race type, laps, limits, damage and flags. Its answers were
+  not compared for allowed cars and bot cars.
+- If the server starts or a file with the same name appears while the window is open, nothing is generated and a message
+  says why.
 
 ## Open questions
 

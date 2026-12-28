@@ -40,11 +40,12 @@ from .loops_page import LoopsPage
 from .notice import running_note
 from .race_page import RacePage
 from .reorder import TIP, Reorder
+from .row_button import selected
 from .section import link
 from .tracks_page import TracksPage
 
 SHOW = Qt.ItemDataRole.UserRole  # function that shows the entry on the right
-EDGE = 28  # width of the second column
+EDGE = 34  # width of the second column
 HANDLE = "≡"
 COMPACT_DIGITS = 118  # a tab narrower than so many digits has the small window's layout
 SMALLEST = 690
@@ -148,7 +149,8 @@ class EventsTab(QWidget):
                 action.triggered.connect(lambda _=False, item=item: self.tree.setCurrentItem(item))
         menu.addSeparator()
         for action in (self.new_loop_action, self.generate_action):
-            menu.addAction(action)
+            # Not the same action: PySide drops those of a menu that is cleared.
+            menu.addAction(action.text(), action.trigger).setEnabled(action.isEnabled())
         action = menu.addAction("New cup", self.new_cup_button.click)
         action.setEnabled(self.new_cup_button.isEnabled())
 
@@ -179,7 +181,7 @@ class EventsTab(QWidget):
         self.save_dir = save_dir
         current, table = self.tree.currentItem(), self.page.table
         shown = current.data(0, KEY) if current else ""
-        row, position = table.currentRow(), table.verticalScrollBar().value()
+        row, position = selected(table), table.verticalScrollBar().value()
         with QSignalBlocker(self.tree):
             self.tree.clear()
         self.loops = {}
@@ -383,18 +385,21 @@ class EventsTab(QWidget):
         if not dialog.exec():
             return
         plan, name = dialog.plan, dialog.target()
-        if plan.target:
-            try:
+        try:  # the server and the files can have changed while the window was open
+            if self.locked:
+                raise ValueError("The server is running or starting. Stop it first.")
+            if plan.target:
                 loop = self.open(name)
-            except (OSError, ValueError) as error:
-                QMessageBox.critical(self, "Not generated", f"{name}.becl cannot be read: {error}")
-                return
-        else:
-            loop = EventLoop(loop_path(self.save_dir, name), {"events": []})
-            loop.strict = self.config.strict
+            else:
+                self.check_name(name)
+                loop = EventLoop(loop_path(self.save_dir, name), {"events": []})
+                loop.strict = self.config.strict
+        except (OSError, ValueError) as error:
+            QMessageBox.critical(self, "Not generated", str(error))
+            return
         count = 0 if plan.replace else len(loop.items)
         before = loop.get(count - 1, "track") if count else ""
-        put(plan, choose(plan, self.tracks, before), loop)
+        put(plan, choose(plan, dialog.tracks, before), loop)
         self.loops[name] = loop
         if name not in self.loop_items:
             self.loop_items[name] = self.loop_entry(name)

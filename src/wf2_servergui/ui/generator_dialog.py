@@ -56,6 +56,7 @@ class GeneratorDialog(QDialog):
         super().__init__(tab)
         self.tab = tab
         self.plan = plan = copy.deepcopy(plan)
+        self.tracks = list(tab.tracks)  # the tab may read its files again meanwhile
         self.setWindowTitle("Generate an event loop")
         self.resize(1120, 700)
         self.strict = tab.config.strict
@@ -83,7 +84,7 @@ class GeneratorDialog(QDialog):
         many = Section("How many races")
         grid = QGridLayout(many)
         grid.setColumnStretch(1, 1)
-        allowed = {mode for track in tab.tracks for mode in track.modes}
+        allowed = {mode for track in self.tracks for mode in track.modes}
         modes = [*(m for m in MODES if m in allowed), *sorted(allowed - MODES.keys())]
         self.counts: dict[str, QSpinBox] = {}
         self.reasons: dict[str, QLabel] = {}
@@ -226,7 +227,7 @@ class GeneratorDialog(QDialog):
         self.show_own()
 
     def write_cell(self, item: QTableWidgetItem) -> None:
-        track = self.tab.tracks[item.row()]
+        track = self.tracks[item.row()]
         if item.column() == TRACK:
             on = item.checkState() == Qt.CheckState.Checked
             (self.plan.unticked.discard if on else self.plan.unticked.add)(track.id)
@@ -237,7 +238,7 @@ class GeneratorDialog(QDialog):
 
     def tick_all(self, on: bool) -> None:
         with QSignalBlocker(self.table):
-            for row, track in enumerate(self.tab.tracks):
+            for row, track in enumerate(self.tracks):
                 if not self.table.isRowHidden(row):
                     (self.plan.unticked.discard if on else self.plan.unticked.add)(track.id)
                     self.show_tick(row)
@@ -246,7 +247,7 @@ class GeneratorDialog(QDialog):
 
     def filter(self, text: str) -> None:
         words = text.lower().split()
-        for row, track in enumerate(self.tab.tracks):
+        for row, track in enumerate(self.tracks):
             types = " ".join(map(mode_name, track.modes))
             found = f"{track.venue} {track.layout} {types} {short_types(track.modes)}".lower()
             self.table.setRowHidden(row, not all(word in found for word in words))
@@ -265,7 +266,7 @@ class GeneratorDialog(QDialog):
         row = selected(self.table)
         if row < 0:
             return
-        track = self.tab.tracks[row]
+        track = self.tracks[row]
         old = self.plan.common | self.plan.own.get(track.id, {})
         title = f"{track.venue}, {track.layout}"
         values = self.ask(title, old, ("laps",))
@@ -295,7 +296,7 @@ class GeneratorDialog(QDialog):
             strip.setStyleSheet(f"background: {color}; border: none;")
 
     def fill_table(self) -> None:
-        tracks = self.tab.tracks
+        tracks = self.tracks
         with QSignalBlocker(self.table):
             self.table.setRowCount(len(tracks))
             for row, track in enumerate(tracks):
@@ -321,9 +322,9 @@ class GeneratorDialog(QDialog):
         self.show_own()
 
     def show_tick(self, row: int) -> None:
-        on = self.tab.tracks[row].id not in self.plan.unticked
+        on = self.tracks[row].id not in self.plan.unticked
         text = QColor(theme.current["text" if on else "disabled"])
-        kinds = {COLORS.get(mode, "") for mode in self.tab.tracks[row].modes}
+        kinds = {COLORS.get(mode, "") for mode in self.tracks[row].modes}
         kind = kinds.pop() if len(kinds) == 1 else ""
         with QSignalBlocker(self.table):
             state = Qt.CheckState.Checked if on else Qt.CheckState.Unchecked
@@ -335,7 +336,7 @@ class GeneratorDialog(QDialog):
 
     def show_own(self) -> None:
         with QSignalBlocker(self.table):
-            for row, track in enumerate(self.tab.tracks):
+            for row, track in enumerate(self.tracks):
                 text = self.own_text(self.plan.own.get(track.id, {}))
                 self.table.item(row, OWN).setText(text)
                 self.table.item(row, OWN).setToolTip(text)
@@ -370,7 +371,7 @@ class GeneratorDialog(QDialog):
 
     def check(self) -> None:
         """The total, the types that no track allows, and whether races can be made."""
-        plan, tracks = self.plan, self.tab.tracks
+        plan, tracks = self.plan, self.tracks
         impossible = plan.impossible(tracks)
         for mode, reason in self.reasons.items():
             bad = mode in impossible
