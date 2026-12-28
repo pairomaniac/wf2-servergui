@@ -34,7 +34,9 @@ NUMBERS = {
     "cars": ("Max cars (with bots)", ""),
     "bots": ("Bots", ""),
     "reset_delay": ("Car reset delay", " s"),
+    "runners": ("Runners (Chase)", " %"),
 }
+CHASE = "gauntlet"  # the only race type with teams
 MAX_NUMBER = 2**31 - 1  # the highest that a QSpinBox takes
 OPTIONS = {  # flag: (label, tooltip)
     "disable car resets": ("No car resets", "Players cannot reset their car during the race."),
@@ -105,6 +107,9 @@ class EventEditor(QGroupBox):
             box.setSuffix(suffix)
             box.valueChanged.connect(lambda value, field=field: self.write(field, value))
             self.numbers[field] = box
+        self.numbers["runners"].setToolTip(
+            "Share of the cars that are runners. The others chase them. Auto is half."
+        )
         self.flags = {}
         for flag, (label, tip) in OPTIONS.items():
             check = QCheckBox(label)
@@ -196,6 +201,9 @@ class EventEditor(QGroupBox):
             low, high = loop.limits(field)
             with QSignalBlocker(box):
                 set_number(box, low, high, value)
+        runners = self.numbers["runners"]
+        runners.setSpecialValueText("Auto" if runners.minimum() == 0 else "")
+        self.show_teams()
         self.show_flags()
         self.cars_button.setText(summary(loop.cars(index), self.car_names) + "…")
 
@@ -223,8 +231,13 @@ class EventEditor(QGroupBox):
             # The server ignores the classes when none is allowed.
             check.setEnabled(allowed != [flag])
 
+    def show_teams(self) -> None:
+        self.numbers["runners"].setEnabled(self.combos["mode"].currentData() == CHASE)
+
     def write(self, field: str, value: str | int) -> None:
         self.loop.set(self.index, field, value)
+        if field == "mode":
+            self.show_teams()
         self.changed.emit()
 
     def write_flag(self, flag: str, on: bool) -> None:

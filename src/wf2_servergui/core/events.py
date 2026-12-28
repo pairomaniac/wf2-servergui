@@ -56,6 +56,7 @@ class EventLoop(CarRules):
         "minutes": ("rules", "time limit", 5),
         "cars": ("rules", "max number of participants", 24),
         "reset_delay": ("rules", "car reset delay (seconds)", 2),
+        "runners": ("rules", "team split (%)", 0),
         "flags": ("rules", "flags", ""),
         "damage": ("rules", "vehicle damage id", ""),
         "bots": ("", "bot count", 0),
@@ -66,6 +67,7 @@ class EventLoop(CarRules):
         "cars": (1, 24),
         "bots": (0, 24),
         "reset_delay": (0, 20),
+        "runners": (0, 100),  # 0 is the race type's own split
     }
 
     def set_track(self, index: int, track: Track, old: Track | None) -> None:

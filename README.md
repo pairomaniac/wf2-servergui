@@ -118,6 +118,7 @@ loop** picks the one to run. For each race you can set:
 - damage and car reset delay
 - whether to allow resets, upgrades and tuning
 - on-board view only
+- how many of the cars are runners in Chase
 
 **Apply to all races** copies a setting to the rest of the loop.
 

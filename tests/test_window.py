@@ -606,6 +606,24 @@ def test_change_track(editing):
     assert loop.get(1, "mode") == "deathmatch"
 
 
+def test_runners_only_in_chase(editing):
+    editing.table.selectRow(1)
+    loop, runners = editing.loop(), editing.editor.numbers["runners"]
+    types = editing.editor.combos["mode"]
+    types.setCurrentIndex(types.findData("bangerrace"))
+    assert not runners.isEnabled()
+    types.setCurrentIndex(types.findData("gauntlet"))
+    assert runners.isEnabled() and runners.text() == "Auto"
+    runners.setValue(25)
+    assert loop.get(1, "runners") == 25 and runners.text() == "25 %"
+    editing.editor.apply_to_all(("runners",))
+    assert loop.get(0, "runners") == 25
+    loop.set(1, "runners", -5)
+    editing.editor.load(loop, 1)
+    assert runners.value() == -5 and "Auto" not in runners.text()
+    assert any("team split (%)" in problem for problem in loop.outside_limits())
+
+
 def test_race_type_of_another_track_is_kept(editing):
     editing.loop().set(0, "mode", "deathmatch")
     editing.table.selectRow(1)
