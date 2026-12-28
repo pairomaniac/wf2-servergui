@@ -2140,15 +2140,18 @@ def test_decimal_seconds(window, text, language):
     assert box.value() == 45.5
 
 
-def test_long_name_does_not_widen_the_window(window, editing):
+@pytest.mark.parametrize("points", [10, 18])  # the font's size: Windows has wider fonts
+def test_long_name_does_not_widen_the_window(window, editing, points):
+    def width():
+        for _ in range(20):  # the layouts pass a new size on one by one
+            QApplication.processEvents()
+        return window.minimumSizeHint().width(), window.width()
+
+    window.setStyleSheet(f"* {{ font-size: {points}pt }}")
     window.tabs.setCurrentWidget(editing)
-    QApplication.processEvents()
-    before = window.minimumSizeHint().width(), window.width()
+    before = width()
     editing.title.setText("long name " * 50)
-    assert editing.title.isVisible()
-    for _ in range(5):  # the layouts pass the new size on one by one
-        QApplication.processEvents()
-    assert (window.minimumSizeHint().width(), window.width()) == before
+    assert editing.title.isVisible() and width() == before
 
 
 def test_nothing_is_selected_when_tracks_open(window, editing):
