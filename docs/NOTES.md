@@ -185,6 +185,42 @@ On Windows, compare the full path of each process. If only the file name is know
   that is still starting drops it. Not if the server's window is visible, since the answer is then only there.
 - If sending fails, say so. Do not silently kill the server; offer a forced stop as a separate action.
 
+## Planned
+
+The README lists these for users. None of it is built. The order is a suggestion.
+
+1. **Window for unexpected errors.** An error in a button's code only goes to stderr now, and the app carries on. Show it
+   in a window with *Copy details*, without passwords or Steam IDs. Small, and it makes bug reports better.
+2. **Split `ui/events_tab.py`** into event loops, cups and tracks before live editing is added to it.
+3. **Server settings while it runs**, through console commands only: `name`, `password`, the flags, `countdown` and
+   `race_end`. Most of these are untested. The port and the ban settings have no command.
+4. **Event loops and cups while the server runs.** See the open questions.
+5. **Notice of server updates.** Compare the installed build with the newest one on Steam. How to ask Steam is not
+   decided. wf2s uses SteamCMD without a login.
+6. **Reset the server.**
+   - Only while the server is stopped. Files are renamed to `.bak`, never deleted.
+   - The user's own event loops stay.
+   - The password and the name go too, so an online server must not start again by itself.
+7. **Remote servers over SSH.**
+
+Smaller things:
+
+- CI should install the wheel on Linux and run `--selfcheck`. It only starts the Windows build now.
+- A README section for players who cannot join: other game version, CGNAT, a router that does not loop back, a
+  changed local address. The causes come from wf2s. Confirm them first.
+- The notice about reachability could show this computer's local address.
+- Creating or deleting an event loop and resetting the cups do not check again for a running server when they write. It
+  matters only if the server is started elsewhere while the question is open. Left as it is on purpose.
+
+Only if users ask: several servers or profiles, translations, telemetry settings, switching off a race without removing it.
+
+Not planned: defaults that races can override, a web page for remote control, an app that updates itself.
+
 ## Open questions
 
-None at the moment.
+- **Live event loops and cups: apply at once, or save when the server stops?** Bugbear's guide says to stop the server
+  before any edit. `eventloop reload` and `cup reload` took edited files on a server without players, and the
+  server left those files alone (FORMATS.md, *Server console*). Applying at once restarts the race, does not work during a
+  cup, and needs an exception to the rule in `CLAUDE.md` against editing files while the server runs. The README
+  names an *Apply now* button.
+- **Reset: are roles and bans kept?** Suggested: kept, unless the user ticks a box.
