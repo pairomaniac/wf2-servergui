@@ -133,10 +133,12 @@ A race as the server saves it with `eventloop save` (U, build 385103):
 
   | Layouts | Types, the server's own choice first |
   |---|---|
-  | Racing (33) | `bangerrace`, `gauntlet` |
-  | Derby (5) | `deathmatch`, `demolitionderby`, `lastmanstanding` |
-  | Suicide (6) | `suiciderace` |
-  | Waypoint (3) | `waypointrace` |
+  | Racing (33) | `bangerrace` (Banger Racing), `gauntlet` (Chase) |
+  | Derby (5) | `deathmatch` (Deathmatch), `demolitionderby` (Demolition Derby), `lastmanstanding` (Last Man Standing) |
+  | Suicide (6) | `suiciderace` (Suicide Racing) |
+  | Waypoint (3) | `waypointrace` (Waypoint Race) |
+
+  The names are those in the game's lobby, seen by a player (U, 2026-12-28).
 
   In the unpacked `.evse` file the uint32 at offset 8
   is 1 for racing and 2 for derby. Suicide and waypoint layouts name their type as
@@ -170,8 +172,8 @@ A race as the server saves it with `eventloop save` (U, build 385103):
 - With a player on the server (U, one player, 2026-12-28): in a race that allowed only `car25`, the player's Buggy
   was replaced by a Blade, and in the next race without the rule the Buggy was back. `level` kept the rule on
   another track. The game did not let the player pick another car.
-- `gauntlet` is the only team race type on the tracks: runners against chasers. The game calls it Chase (U). `team split (%)` is the runners' share
-  of the cars, and 0 is the mode's own split. Seen by a player among 12 cars (U, 2026-12-28): 0 gave 6 runners and 6
+- `gauntlet` is the only team race type on the tracks: runners against chasers (U). `team split (%)` is the runners'
+  share of the cars, and 0 is the mode's own split. Seen by a player among 12 cars (U, 2026-12-28): 0 gave 6 runners and 6
   chasers, 25 gave 3 and 9. The exe says "Custom events and multiplayer only" about it (R).
   The server cuts what is outside 0-100, and the `team_split` command refuses it. The command takes `auto` too, and
   changes the teams at once: 6 and 6 became 3 and 9 in the lobby (U, one player). Not tried during a race.
@@ -203,6 +205,9 @@ A race as the server saves it with `eventloop save` (U, build 385103):
 - The last number of `point distribution` also counts for all positions after it: `3;2;1` is `3;2;1;1;1`. At most
   128 characters (G).
 - Start orders: `random`, `points`, `points reversed`, `last race`, `last race reversed`.
+- `cup list` in the server config can point to another cup file (G). Not tried, and the app always edits
+  `server_cup_config.ccnl`.
+- G says not to use `data/property/...` event loops for community cups. The cups that the server makes itself use them (U).
 - `event loop`: shipped cups use `data/property/settings/cup/<name>.becl`. Custom ones are relative to the
   save directory (`my.becl`, `sub/my.becl`). A `save/` prefix is rejected (T).
 - Car restriction entry: `{"allowed car type": "motorhome", "flags": "reverse rule"}`.
@@ -240,8 +245,7 @@ have been noticed.
 
 - No file lists the flags, start orders, collecting orders, roles, ban types or limits.
 - No readable file has the names that players see for the race types. Bugbear's telemetry header says Gauntlet where the
-  game says Chase. The lobby shows Banger Racing, Chase, Deathmatch, Demolition Derby, Last Man Standing, Suicide Racing
-  and Waypoint Race (U, 2026-12-28, all seven seen by a player).
+  game says Chase. The names in *Event* come from the lobby (U).
 - No file lists the ids of the race types. The files of single tracks and `default_event_rotation.becl` name some.
 - `telemetry/TelemetryDataFormatPino.h` lists the game's race types by number (R). Besides the seven on the tracks it has
   folk race, time trial, team derby and team deathmatch. Their ids are not known. 26 guesses, such as `folkrace`,

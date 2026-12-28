@@ -107,7 +107,9 @@ On Windows, compare the full path of each process. If only the file name is know
 - *Runners* is `team split (%)`, and *Auto* is 0. It is on only for Chase (`gauntlet`), the only race type with teams. There
   is no setting for `number of teams`, which showed no effect (FORMATS.md, *Event*).
 - *Apply to all races* copies one field, or all but the track and race type. Unknown flags stay in their race.
-- The race types on offer are the ones that the track's file allows (FORMATS.md, *Event*).
+- The race types on offer are the ones that the track's file allows (FORMATS.md, *Event*). The file of a racing or derby
+  layout does not name them, so the app holds those lists itself. A type without a name in the app shows its id and
+  "(unknown)".
 - Bot cars that the server does not know are pointed out. *Update names* gives them today's names, or all cars.
 - An event loop that is in use, or that a cup uses, cannot be deleted: without its loop one cup stops them all.
   *Reset* on `default_loop` and on *Cups* removes the file, and the server writes its own at the next start.
