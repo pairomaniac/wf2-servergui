@@ -393,9 +393,21 @@ Seen by one player on a local server, and in its log (U, 2026-12-28):
   `eventloop save` drops `ai difficulty` from an event loop, also inside `rules` and `level`. Hosting guides that name
   an `ai_difficulty` line seem to mean the first Wreckfest.
 
+Files changed while the server runs, on local servers without players (U, 2026-12-28):
+
+- `eventloop load NAME` switches to that event loop and loads its first race. The server writes the name to
+  `server_config.scnf` at once, and it is still there after a stop. An unknown name changes nothing, without a message.
+- `eventloop reload` with an empty event loop, or without the file, loads no level. The server keeps running. Without the
+  file it logs "Event loop 'save/NAME.becl' doesn't exist!" and does not make a new one.
+- `cup reload` answers "Cup config reloaded." and does not interrupt the race. During a cup it answers "Failed to load cup
+  config."
+- After `cup reload` a cup also starts with the edited races of its event loop.
+- Edited event loops and cups were byte for byte the same after `shutdown`, also without a reload. An edited event loop
+  was the same after the server was killed. The next start used them.
+
 `cup reload` takes an edited cup file, but not during a cup. `eventloop reload` takes an edited loop, and loads its first
 race at once. The server left edited cup and loop files alone, also at shutdown, but wrote over an edited
-`server_config.scnf`. The guide says to stop the server before any edit, and the app does that.
+`server_config.scnf`. The guide says to stop the server before any edit. The app does that for all files but event loops and cups.
 
 During a race with a player, `eventloop select` changes nothing and is answered with "Level change not currently
 allowed!" (U, 2026-12-28).

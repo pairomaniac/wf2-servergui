@@ -1,10 +1,11 @@
 import json
 from collections import Counter
+from itertools import pairwise
 
 import pytest
 
 from wf2_servergui.core.events import EventLoop
-from wf2_servergui.core.generator import Plan, choose, put, usual_laps
+from wf2_servergui.core.generator import ORDERS, Plan, choose, put, usual_laps
 from wf2_servergui.core.tracks import DERBIES, Track
 
 RACING = ("bangerrace", "gauntlet")
@@ -30,6 +31,29 @@ def test_tracks_are_used_evenly_and_never_twice_in_a_row(attempt):
     assert {used[f"arena{n}"] for n in range(3)} == {1, 2}
     places = [place for place, (_, mode) in enumerate(races) if mode in DERBIES]
     assert all(4 <= two - one <= 5 for one, two in zip(places, places[1:], strict=False))
+
+
+def test_one_number_for_the_derbies():
+    plan = Plan({"bangerrace": 3, "derby": 7})
+    found = Counter(mode for _, mode in choose(plan, TRACKS))
+    assert found.pop("bangerrace") == 3
+    assert set(found) == set(DERBIES) and sorted(found.values()) == [2, 2, 3]
+    plan.derbies = {"deathmatch"}
+    assert Counter(mode for _, mode in choose(plan, TRACKS)) == {"bangerrace": 3, "deathmatch": 7}
+    plan.derbies = set()
+    assert plan.impossible(TRACKS) == ["derby"]
+
+
+@pytest.mark.parametrize("order", ORDERS)
+def test_orders(order):
+    plan = Plan({"gauntlet": 5, "derby": 6, "bangerrace": 7}, order=order)
+    races = choose(plan, TRACKS, before="race0")
+    names = ["race0", *(track.id for track, _ in races)]
+    assert len(races) == 18 and all(one != two for one, two in pairwise(names))
+    modes = [mode for _, mode in races]
+    changes = sum(one != two for one, two in pairwise(modes))
+    if order == "types":
+        assert changes == 4 and modes[:12] == ["bangerrace"] * 7 + ["gauntlet"] * 5
 
 
 def test_a_race_type_without_a_ticked_track():

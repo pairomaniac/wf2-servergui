@@ -101,6 +101,17 @@ The app asks GitHub for the newest release when it opens, and a notice tells
 you if there is one. It sends nothing about you or your server. You download
 and install the new version yourself.
 
+## Server updates
+
+**Check for updates** under **Settings** asks Steam for the newest version of
+the server. It uses Valve's SteamCMD, which needs no account. The app downloads
+it the first time, after asking you. It takes about 260 MB.
+
+From then on the app checks each time it opens. That takes a few seconds in the
+background. If there is a new version, a notice says so. Stop the server to
+update it: Steam does that itself, or press **Update server** if you installed
+it without Steam.
+
 ## Virus warnings
 
 The exe is signed with a Certum open-source code signing certificate
@@ -127,7 +138,7 @@ Select a race to change it on the right. You can set:
 - whether to allow upgrades, tuning, car resets and the outside camera
 - how many of the cars are runners in Chase
 
-**Apply to all races** in the **⋯** menu copies a setting to the rest of the
+**Apply to all races** in the **⋯** menu beside **Remove** copies a setting to the rest of the
 loop.
 
 To add races, press **Add races** or open **Tracks**. It lists every layout, and you can show only
@@ -135,10 +146,18 @@ those that allow a race type. Select one or more, press **Add to** and choose
 the event loop. With none selected, all in the list are added. New races take
 their rules from the last one in that loop.
 
-**+** beside **Event loops** makes an empty loop, or generates one: choose how
-many races of each type you want and tick the tracks. It mixes them, uses every
-track before one comes again and spreads the derbies out. Nothing is saved
-until you press **Save**.
+**+** beside **Event loops** makes an empty loop.
+
+**Generate** makes the races for you. Choose how many of each type you want,
+tick the tracks and pick the order: mixed, random or one race type after
+another. Every track is used before one comes again. The laps are the ones
+from `default_loop` or the server's cups, and you can change them. Nothing is
+saved until you press **Save**.
+
+**Import** takes event loops and cups from files, such as ones from a friend or
+another tool. Select **Event loops** or **Cups** on the left to see the button.
+It opens `.becl` and `.ccnl` files. The event loops of the cups come along if
+they are in the same folder.
 
 **Copy** in the **⋯** menu
 makes a second one from the loop you are looking at. **Reset** brings back what
@@ -163,6 +182,9 @@ server takes nine cups at most.
 **Edit races** opens the cup's races as an event loop. The races of the
 standard cups come with the server and cannot be changed. The app makes a
 copy of them for you to edit.
+
+**Import** can add cups from a file to yours or replace yours. Nothing changes
+until you press **Save**.
 
 ## Roles and bans
 
@@ -197,9 +219,16 @@ can use:
 - **Players** - see who is on the server. Kick them, ban them or give them a
   role.
 - **Jump to this race** - go to a race in the event loop.
+- **Use this** - switch to another event loop.
 - **Start this cup** and **End cup** - the event loop carries on after a cup.
 - **Log** - read the server's log, chat with the players and send console
   commands. The answers show up there too.
+
+You can also edit event loops and cups while the server runs. **Save** writes
+the files, and **Apply now** makes the server read them. That starts the event
+loop again from race 1. Changes to cups alone do not interrupt the race.
+Without **Apply now** the server uses the changes from its next start. It
+cannot be done while a cup is being played.
 
 The server's console window stays hidden. If you start the server from Steam,
 the window is visible and the answers show up only in it.
@@ -209,8 +238,8 @@ it. The app finds it again when you open it.
 
 ## Your files
 
-You can edit the settings, events and cups only while the server is stopped.
-It reads those files when it starts and can write over them while it runs.
+You can edit the settings on the **Server** tab only while the server is
+stopped. It can write over that file while it runs.
 
 Every save first makes a `.bak` copy beside the file. Settings that the app
 does not know are left alone.
@@ -225,6 +254,10 @@ Steam IDs of roles and bans are always included.
 The zip holds a `Wreckfest 2` folder laid out like the server's own. To use it
 again, stop the server and unpack it where that folder is:
 `%LOCALAPPDATA%` on Windows, or `AppData/Local` in the server's Proton prefix.
+
+**Reset server** under **Settings** starts over with the server's own settings,
+`default_loop` and cups. The old files are kept as `.bak` files. Your other
+event loops, roles and bans stay.
 
 The settings file and its backups hold the server password in plain text.
 Remember that before you send them to anyone.
@@ -241,15 +274,8 @@ Remember that before you send them to anyone.
 
 ## Planned
 
-- **Edit event loops and cups while the server runs** - an *Apply now* button
-  loads the changes. It restarts the current race.
 - **Change server settings while it runs** - name, password, flags and
   countdown, and a button to end the race.
-- **Import event loops** - open a `.becl` file made with another tool.
-- **Notice of server updates** - check for a new version of the dedicated server
-  and say when it is out.
-- **Reset the server** - a button that puts the files aside as backups, so that
-  the server starts with its own defaults.
 - **Show unexpected errors** - a window with the details, ready to copy into a
   bug report.
 - **Remote servers over SSH** - set up and run a server on another computer.

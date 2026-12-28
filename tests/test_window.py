@@ -33,6 +33,7 @@ from wf2_servergui.core import (
     steamcmd,
     update,
 )
+from wf2_servergui.core.cups import MAX_CUPS
 from wf2_servergui.core.events import Event, create_loop
 from wf2_servergui.core.generator import Plan
 from wf2_servergui.core.settings import load_settings
@@ -633,8 +634,7 @@ def test_play_now_needs_a_running_server(window, save_dir):
     window.events.set_game_data(None, [track], {}, {}, {})
     window.events.load(window.config, save_dir)
     show_tracks(window, "", 0)
-    assert not window.events.tracks_page.play_button.isHidden()
-    assert not window.events.tracks_page.play_button.isEnabled()
+    assert window.events.tracks_page.play_button.isHidden()
 
 
 RACES = [("track01_1", "bangerrace"), ("track02_1", "bangerrace"), ("track03_1", "deathmatch")]
@@ -699,10 +699,10 @@ def test_change_track(editing):
     assert [loop.get(0, field) for field in ("track", "mode", "weather")] == [
         "track04_1", "waypointrace", ""
     ]
-    types = editing.loops_page.editor.modes
-    assert list(types.buttons) == ["waypointrace"]
+    types = editing.loops_page.editor.mode
+    assert [types.itemData(row) for row in range(types.count())] == ["waypointrace"]
     editing.page.table.selectRow(1)
-    types.buttons["gauntlet"].click()
+    types.setCurrentIndex(types.findData("gauntlet"))
     combo.setCurrentIndex(combo.findData("track01"))
     assert loop.get(1, "mode") == "gauntlet"  # not the usual one, so it is kept if possible
     combo.setCurrentIndex(combo.findData("track03"))
@@ -712,10 +712,10 @@ def test_change_track(editing):
 def test_runners_only_in_chase(editing):
     editing.page.table.selectRow(1)
     loop, runners = editing.loops_page.loop(), editing.loops_page.editor.numbers["runners"]
-    types = editing.loops_page.editor.modes.buttons
-    types["bangerrace"].click()
+    types = editing.loops_page.editor.mode
+    types.setCurrentIndex(types.findData("bangerrace"))
     assert editing.loops_page.editor.runners.isHidden()
-    types["gauntlet"].click()
+    types.setCurrentIndex(types.findData("gauntlet"))
     assert not editing.loops_page.editor.runners.isHidden() and runners.text() == "Auto"
     runners.setValue(25)
     assert loop.get(1, "runners") == 25 and runners.text() == "25 %"
@@ -727,13 +727,27 @@ def test_runners_only_in_chase(editing):
     assert any("team split (%)" in problem for problem in loop.outside_limits())
 
 
+def test_the_settings_keep_their_width(window, editing):
+    """Whatever the race type and its name."""
+    window.tabs.setCurrentWidget(editing)
+    page, found = editing.loops_page, set()
+    page.table.selectRow(1)
+    for name in ("bangerrace", "gauntlet", "a very long race type of a later server build"):
+        page.loop().set(1, "mode", name)
+        page.editor.load(page.loop(), 1)
+        for _ in range(5):
+            QApplication.processEvents()
+        found.add((page.side.width(), page.editor.numbers["laps"].mapTo(window, QPoint()).y()))
+    assert len(found) == 1
+
+
 def test_race_type_of_another_track_is_kept(editing):
     editing.loops_page.loop().set(0, "mode", "deathmatch")
     editing.page.table.selectRow(1)
     editing.page.table.selectRow(0)
-    types = editing.loops_page.editor.modes
-    assert types.current() == "deathmatch"
-    assert types.buttons["deathmatch"].text() == "Deathmatch (not here)"
+    types = editing.loops_page.editor.mode
+    assert types.currentData() == "deathmatch"
+    assert types.currentText() == "Deathmatch (not here)"
     assert editing.loops_page.loop().get(0, "mode") == "deathmatch"
 
 
@@ -742,7 +756,7 @@ def test_new_race_type_of_a_track_is_offered(editing):
     track = editor.tracks["track01_1"]
     editor.tracks["track01_1"] = replace(track, modes=("bangerrace", "newrace"))
     editor.load(editing.loops_page.loop(), 0)
-    names = [button.text() for button in editor.modes.buttons.values()]
+    names = [editor.mode.itemText(row) for row in range(editor.mode.count())]
     assert names == ["Banger Racing", "newrace (unknown)"]
 
 
@@ -807,8 +821,8 @@ def test_drag_a_race(window, editing, processes):
     assert order(editing) == ["track02_1", "track01_1", "track03_1"]
     assert editing.loops_page.reorder.line.isHidden()
     window.revert_button.click()
-    processes.append((5, [SERVER]))
-    window.poll()
+    window.starting_since = time.monotonic()
+    window.refresh()
     drag(table, middle(0), middle(2) + below)
     press(table, Qt.Key.Key_Down)
     assert order(editing) == ["track01_1", "track02_1", "track03_1"]
@@ -849,8 +863,8 @@ def test_small_window(window, editing, cups):
 
     editing.fill_entries_menu()
     texts = {action.text().strip(): action for action in editing.entries_menu.actions()}
-    new = ["New event loop…", "Generate an event loop…", "New cup"]
-    assert list(texts)[-3:] == new
+    new = ["New event loop…", "Generate an event loop…", "New cup", "Import…"]
+    assert list(texts)[-4:] == new
     texts["Two"].trigger()
     page = editing.cups_page
     assert page.shown_cup == 1 and page.chooser.text() == "Two"
@@ -861,7 +875,7 @@ def test_small_window(window, editing, cups):
     for _ in range(3):  # each time that it opens
         editing.entries_menu.aboutToShow.emit()
         texts = {action.text().strip(): action for action in editing.entries_menu.actions()}
-        assert list(texts)[-3:] == new
+        assert list(texts)[-4:] == new
     texts["Tracks"].trigger()
     assert editing.tracks_page.isVisible() and window.width() == 720
 
@@ -889,7 +903,9 @@ def test_generate_a_new_event_loop(window, editing, save_dir, monkeypatch):
     def fill_in(dialog):
         assert not dialog.generate_button.isEnabled()
         dialog.counts["bangerrace"].setValue(4)
-        dialog.counts["demolitionderby"].setValue(1)
+        dialog.counts["derby"].setValue(1)
+        dialog.derbies["deathmatch"].click()
+        dialog.derbies["lastmanstanding"].click()
         dialog.name.setText("default_loop")
         assert "exists" in dialog.problem.text() and not dialog.generate_button.isEnabled()
         dialog.name.setText("mix")
@@ -917,8 +933,9 @@ def test_generate_a_new_event_loop(window, editing, save_dir, monkeypatch):
     assert stored(save_dir)["game server config"][0]["event loop name"] == "mix"
 
     editing.tracks = tracks  # there is no server to read them from again
+    window.refresh()
     opened = answer_generator(monkeypatch, lambda dialog: dialog.counts["gauntlet"].setValue(2))
-    page.again_button.click()
+    page.generate_button.click()
     assert opened[0].counts["bangerrace"].value() == 4 and opened[0].plan.replace
     assert len(page.loop().items) == 7 and window.dirty
     window.revert_button.click()
@@ -939,7 +956,7 @@ def test_generated_loop_is_gone_after_revert(window, editing, monkeypatch):
 def test_generate_into_an_open_event_loop(window, editing, monkeypatch):
     tracks = editing.tracks
     opened = answer_generator(monkeypatch, lambda dialog: dialog.counts["gauntlet"].setValue(2))
-    editing.loops_page.generate_action.trigger()
+    editing.loops_page.generate_button.click()
     assert opened[0].target() == "default_loop" and opened[0].name_field.isHidden()
     old = ["track01_1", "track02_1", "track03_1"]
     assert order(editing)[:3] == old and len(order(editing)) == 5
@@ -953,13 +970,13 @@ def test_generate_into_an_open_event_loop(window, editing, monkeypatch):
         dialog.how.setCurrentIndex(1)
 
     answer_generator(monkeypatch, replace_all)
-    editing.loops_page.generate_action.trigger()
+    editing.loops_page.generate_button.click()
     assert sorted(order(editing)) == ["track01_1", "track02_1"]
     window.revert_button.click()
     editing.tracks = tracks
     window.refresh()
     answer_generator(monkeypatch, replace_all, accept=False)
-    editing.loops_page.generate_action.trigger()
+    editing.loops_page.generate_button.click()
     assert order(editing) == old and not window.dirty
 
 
@@ -989,13 +1006,13 @@ def test_changes_while_the_generator_is_open(window, editing, save_dir, processe
     window.reload()
 
     def start():
-        processes.append((5, [SERVER]))
-        window.poll()
+        window.starting_since = time.monotonic()
+        window.refresh()
 
     generate(start)
-    assert "Stop it first" in errors.pop() and not window.dirty
-    processes.clear()
-    window.poll()
+    assert "is starting" in errors.pop() and not window.dirty
+    window.starting_since = None
+    window.refresh()
 
     def delete():
         (save_dir / "default_loop.becl").unlink()
@@ -1045,6 +1062,30 @@ def test_generator_tracks(window, editing, monkeypatch):
     monkeypatch.setattr(RulesDialog, "exec", common)
     dialog.rules.click()
     assert dialog.rules.text() == "No upgrades…"
+
+
+def test_generator_derbies_and_order(window, editing):
+    dialog = GeneratorDialog(editing, Plan())
+    dialog.name.setText("mix")
+    dialog.counts["derby"].setValue(4)
+    assert dialog.generate_button.isEnabled()
+    for check in dialog.derbies.values():
+        check.click()
+    assert "type of derby" in dialog.reasons["derby"].text()
+    assert not dialog.reasons["derby"].isHidden() and not dialog.generate_button.isEnabled()
+    dialog.derbies["deathmatch"].click()
+    assert dialog.plan.derbies == {"deathmatch"} and dialog.generate_button.isEnabled()
+    dialog.untick_button.click()
+    assert "No ticked track" in dialog.reasons["derby"].text()
+    dialog.order.setCurrentIndex(dialog.order.findData("types"))
+    assert dialog.plan.order == "types"
+
+
+def test_generate_from_the_heading(window, editing, monkeypatch):
+    editing.tree.setCurrentItem(editing.loop_group)
+    opened = answer_generator(monkeypatch, lambda _: None, accept=False)
+    editing.loops_page.generate_button.click()
+    assert opened[0].plan.target == ""
 
 
 def test_generator_follows_the_theme(window, editing, styled):
@@ -1174,9 +1215,9 @@ def test_add_selected_layouts_of_a_race_type(window, editing):
     show_tracks(window, "gauntlet")
     page = editing.tracks_page
     page.table.selectAll()
-    assert page.add_button.text() == "Add 2 to" and page.about.isHidden()
+    assert page.add_button.text() == "Add 2 to" and page.heading.text() == "2 tracks selected"
     editing.page.table.selectRow(1)
-    assert page.add_button.text() == "Add to" and not page.about.isHidden()
+    assert page.add_button.text() == "Add to" and "Id: track02_1" in page.about.text()
     assert editing.page.table.isColumnHidden(4)
     add_to(editing, "default_loop")
     assert editing.loops["default_loop"].rows()[-1].track == "track02_1"
@@ -1195,7 +1236,7 @@ def test_names_can_be_updated_from_the_notice(window, editing, processes, save_d
     processes.append((5, [SERVER]))
     window.check_server()
     window.refresh()
-    assert not window.names_button.isHidden() and not window.names_button.isEnabled()
+    assert not window.names_button.isHidden() and window.names_button.isEnabled()
     processes.clear()
     window.check_server()
     window.refresh()
@@ -1282,10 +1323,16 @@ def test_reset_to_the_servers_own(window, cups, save_dir, monkeypatch, processes
     assert "when it starts" in cups.page.text.text()
     assert not (save_dir / "default_loop.becl").exists()
     assert not window.dirty and window.start_button.isEnabled()
+    (save_dir / "default_loop.becl").write_text('{"events": []}', "utf-8")
+    (save_dir / "server_cup_config.ccnl").write_text('{"cups": []}', "utf-8")
     window.reload()
-    processes.append((5, [SERVER]))
-    window.poll()
-    assert not cups.new_loop_button.isEnabled()
+    for running in (False, True):  # the server would go on without the file
+        processes.extend([(5, [SERVER])] * running)
+        window.poll()
+        cups.tree.setCurrentItem(cups.loop_items["default_loop"])
+        assert cups.loops_page.delete_action.isEnabled() != running
+        cups.tree.setCurrentItem(cups.cup_group)
+        assert cups.cups_page.reset_action.isEnabled() != running
 
 
 def test_revert_and_lock(window, editing, processes):
@@ -1293,10 +1340,115 @@ def test_revert_and_lock(window, editing, processes):
     assert window.dirty
     window.revert_button.click()
     assert len(editing.loops_page.loop().items) == 3 and not window.dirty
+    window.starting_since = time.monotonic()
+    window.refresh()
+    assert not editing.loops_page.editor.isEnabled() and not editing.new_loop_button.isEnabled()
+    assert not editing.loops_page.editor.remove_button.isEnabled()
+    window.starting_since = None
     processes.append((5, [SERVER]))
     window.poll()
-    assert not editing.loops_page.editor.isEnabled()
-    assert not editing.loops_page.editor.remove_button.isEnabled()
+    assert editing.loops_page.editor.isEnabled()
+
+
+@pytest.fixture
+def console(window, processes, monkeypatch):
+    """A running server that takes every command. Its answers, and what was typed."""
+    answers = {"cup": "Cup is inactive. Cup commands:"}
+    typed = []
+
+    def send(folder, command):
+        typed.append(command)
+        return answers.get(command, "")
+
+    monkeypatch.setattr(control, "send", send)
+    processes.append((5, [SERVER]))
+    window.poll()
+    return answers, typed
+
+
+def test_save_and_apply_an_event_loop(window, editing, console, save_dir, errors):
+    answers, typed = console
+    assert window.unapplied.isHidden()
+    editing.loops_page.editor.numbers["laps"].setValue(9)
+    assert editing.loops_page.jump_row.isHidden()
+    window.save_button.click()
+    assert saved_loop(save_dir)[0]["rules"][0]["laps"] == 9 and typed == []
+    assert "from race 1" in window.unapplied.label.text() and not window.unapplied.isHidden()
+    assert editing.loops_page.jump_row.isHidden()  # the server has the old races
+    answers["event"] = '"eventId": "track01_1"'
+    answers["rules"] = '"laps": 3'  # not taken
+    window.apply_button.click()
+    wait_until(lambda: errors)
+    assert "did not take all" in errors[0] and not window.unapplied.isHidden()
+    answers["rules"] = '"laps": 9'
+    window.apply_button.click()
+    wait_until(lambda: window.unapplied.isHidden())
+    assert typed[-4:-2] == ["cup", "eventloop reload"] and set(typed[-2:]) == {"event", "rules"}
+    assert not editing.loops_page.jump_row.isHidden() and len(errors) == 1
+
+
+def test_saved_changes_wait_for_the_end_of_a_cup(window, cups, console, save_dir, errors):
+    answers, typed = console
+    cups.cups_page.editor.lines["name"].textEdited.emit("Uno")
+    window.save_button.click()
+    assert saved_cups(save_dir)[0]["cup name"] == "Uno"
+    assert "does not interrupt" in window.unapplied.label.text()
+    assert cups.cups_page.start_button.isHidden()
+    answers["cup"] = "Cup is active. Cup commands:"
+    window.apply_button.click()
+    wait_until(lambda: errors)
+    assert "End cup first" in errors[0] and typed == ["cup"] and not window.unapplied.isHidden()
+    answers["cup"] = "Cup is inactive. Cup commands:"
+    window.apply_button.click()
+    wait_until(lambda: window.unapplied.isHidden())
+    assert typed[1:] == ["cup", "cup reload"] and not cups.cups_page.start_button.isHidden()
+
+
+def test_stopping_ends_the_wait_for_apply(window, editing, console, processes):
+    editing.loops_page.shuffle_button.click()
+    editing.loops_page.editor.numbers["laps"].setValue(9)
+    window.save_button.click()
+    assert not window.unapplied.isHidden()
+    processes.clear()
+    window.poll()
+    assert window.unapplied.isHidden() and editing.unapplied == set()
+
+
+def test_use_another_event_loop_while_running(window, editing, console, save_dir):
+    answers, typed = console
+    create_loop(save_dir, "second", save_dir / "default_loop.becl")
+    create_loop(save_dir, "empty")
+    window.poll()
+    page = editing.loops_page
+    editing.tree.setCurrentItem(editing.loop_items["empty"])
+    assert not page.use_button.isEnabled() and "no races" in page.use_button.toolTip()
+    editing.tree.setCurrentItem(editing.loop_items["second"])
+    page.editor.numbers["laps"].setValue(9)
+    assert not page.use_button.isEnabled()
+    window.save_button.click()
+    assert window.unapplied.isHidden()  # the server does not run this one
+    answers |= {"event": '"eventId": "track01_1"', "rules": '"laps": 9'}
+    page.use_button.click()
+    wait_until(lambda: len(typed) == 4)
+    assert typed[:2] == ["cup", "eventloop load second"] and set(typed[2:]) == {"event", "rules"}
+    wait_until(lambda: not window.changing)
+    assert not window.dirty
+    data = stored(save_dir)
+    data["game server config"][0]["event loop name"] = "second"  # as the server does
+    (save_dir / FIXTURE.name).write_text(json.dumps(data), "utf-8")
+    window.poll()
+    assert editing.loop_items["second"].text(0) == "second (in use)"
+
+
+def test_server_settings_are_not_saved_while_running(window, processes, save_dir, errors):
+    window.server.description.setPlainText("New")
+    before = stored(save_dir)
+    processes.append((5, [SERVER]))  # started elsewhere
+    window.poll()
+    assert window.dirty and not window.save_button.isEnabled()
+    assert "Stop the server" in window.save_button.toolTip()
+    window.save()
+    assert stored(save_dir) == before
 
 
 def test_bad_number_blocks_saving(window, editing):
@@ -1511,7 +1663,6 @@ def test_start_and_end_cup(window, cups, processes, monkeypatch):
     processes.append((5, [SERVER]))
     window.poll()
     cups.tree.setCurrentItem(group(window, 1)[1])
-    assert not cups.cups_page.editor.isEnabled()
     cups.cups_page.start_button.click()
     wait_until(lambda: commands == ["cup start 2"])
     wait_until(lambda: not window.changing)
@@ -1822,6 +1973,22 @@ def test_track_map(window, save_dir, monkeypatch):
     assert not shown(tab.tracks_page.map, tab)
 
 
+def test_map_in_a_small_window(window, editing):
+    window.tabs.setCurrentWidget(editing)
+    window.resize(720, 540)
+    QApplication.processEvents()
+    page = editing.tracks_page
+    show_tracks(window)
+    assert page.map_button.isHidden() and page.list_part.isVisible() and not page.side.isVisible()
+    page.table.selectRow(1)
+    page.map_button.click()
+    assert page.side.isVisible() and not page.list_part.isVisible()
+    page.next_button.click()
+    assert page.heading.text() == "Venue 3" and page.position.text() == "3 of 4"
+    page.back_button.click()
+    assert page.list_part.isVisible() and window.width() == 720
+
+
 def test_apply_to_all_races(editing):
     loop = editing.loops_page.loop()
     loop.set(2, "flags", "disable car resets | new flag")
@@ -1987,7 +2154,7 @@ def test_values_the_file_lacks_are_shown_as_the_server_reads_them(editing):
     before = copy.deepcopy(loop.data)
     editing.page.table.selectRow(1)
     editor = editing.loops_page.editor
-    assert editor.modes.current() == "bangerrace"
+    assert editor.mode.currentData() == "bangerrace"
     assert editor.damage.currentText() == "Normal"
     assert editor.car_set.currentText() == "All Cars"
     assert editor.car.isHidden()
@@ -2359,7 +2526,8 @@ def test_install_without_steam(library, processes, monkeypatch, tmp_path):
     )
     results = [control.ControlError("no network"), None, control.ControlError("busy")]
 
-    def install(server):
+    def install(server, progress):
+        progress("42")
         if error := results.pop(0):
             raise error
         server.mkdir(parents=True)
@@ -2379,9 +2547,10 @@ def test_install_without_steam(library, processes, monkeypatch, tmp_path):
     assert window.settings.update_button.isHidden()
     assert "one of the buttons" in window.notice.text()
     window.no_steam_button.click()
-    assert "downloading" in window.notice.text() and window.no_steam_button.isHidden()
+    assert "Downloading" in window.notice.text() and window.no_steam_button.isHidden()
     assert not window.start_button.isEnabled()
     wait_until(lambda: errors)
+    assert window.progress == "42"
     assert errors == ["Not installed: no network"] and not window.no_steam_button.isHidden()
     window.no_steam_button.click()
     wait_until(lambda: not window.installing)
@@ -2399,6 +2568,96 @@ def test_install_without_steam(library, processes, monkeypatch, tmp_path):
     assert "your own SteamCMD" in window.settings.build.text()
     window.hide()
     window.deleteLater()
+
+
+@pytest.fixture
+def valve(window, tmp_path, monkeypatch):
+    """Steam's answers about the newest build, and which program was asked."""
+    answers, asked = [], []
+
+    def newest_build(program):
+        asked.append(program)
+        answer = answers.pop(0)
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(platform, "cache_dir", lambda: tmp_path / "cache")
+    monkeypatch.setattr(steamcmd, "newest_build", newest_build)
+    manifest = window.server_dir.parent.parent / "appmanifest_3519390.acf"
+    manifest.write_text('"installdir" "Wreckfest 2 Dedicated Server" "buildid" "100"', "utf-8")
+    window.reload()
+    return answers, asked, manifest
+
+
+def test_server_update(window, valve, errors, processes, monkeypatch):
+    answers, asked, manifest = valve
+    window.check_server_build()  # SteamCMD is not there, and nothing is downloaded unasked
+    assert not window.checking
+    replies = [QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Yes]
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: replies.pop(0))
+    button = window.settings.check_button
+    button.click()
+    assert not window.checking and not asked
+    answers.append(control.ControlError("no network"))
+    button.click()
+    assert button.text() == "Checking…" and not button.isEnabled()
+    wait_until(lambda: errors)
+    assert errors == ["no network"] and button.isEnabled() and window.server_update.isHidden()
+
+    program = steamcmd.checker(window.server_dir)
+    program.parent.mkdir(parents=True)
+    program.touch()
+    answers += ["100", control.ControlError("no network"), "250"]
+    button.click()  # without a question now
+    wait_until(lambda: not window.checking)
+    assert "newest build" in window.settings.build.text() and window.server_update.isHidden()
+    window.check_server_build()
+    wait_until(lambda: not window.checking)
+    assert len(errors) == 1  # nobody asked
+    window.check_server_build()
+    wait_until(lambda: not window.checking)
+    text = window.server_update.label.text()
+    assert "build 250" in text and "You have 100" in text and not window.server_update.isHidden()
+    assert not window.steam_button.isHidden() and window.update_button.isHidden()
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert "Stop the server" in window.server_update.label.text()
+    processes.clear()
+    manifest.write_text(manifest.read_text("utf-8").replace("100", "250"), "utf-8")
+    window.poll()
+    assert window.server_update.isHidden() and window.build == "250"
+
+
+def test_reset(window, save_dir, processes, errors, monkeypatch):
+    (save_dir / "server_cup_config.ccnl").write_text('{"cups": []}', "utf-8")
+    roles = save_dir / "server_privilege.sprv"
+    roles.write_text('{"roles": [], "bans": []}', "utf-8")
+    window.reload()
+    window.mode.setCurrentIndex(1)
+    before = {path.name: path.read_bytes() for path in save_dir.iterdir()}
+    replies = [QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Yes]
+    monkeypatch.setattr(QMessageBox, "warning", lambda *_: replies.pop(0))
+    button = window.settings.reset_button
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert not button.isEnabled()
+    processes.clear()
+    window.poll()
+    window.server.port.setValue(30200)
+    assert not button.isEnabled()
+    window.revert_button.click()
+    button.click()
+    assert {path.name: path.read_bytes() for path in save_dir.iterdir()} == before
+    button.click()
+    left = {path.name for path in save_dir.iterdir() if path.suffix != ".bak"}
+    assert left == {"other.becl", "server_privilege.sprv"} and not errors
+    for name in before.keys() - left:
+        (backup,) = backups(save_dir, name)
+        assert backup.read_bytes() == before[name]
+    assert load_settings().mode == "local" and not window.dirty
+    assert "is missing" in window.notice.text() and window.start_button.isEnabled()
+    assert not button.isEnabled()
 
 
 @pytest.mark.parametrize("answer", ["Yes", "No", "Cancel"])
@@ -2462,7 +2721,9 @@ def test_only_some_notices_can_be_closed(window):
     crosses = {
         row for row in window.notice.rows for b in row.findChildren(QPushButton) if b.text() == "×"
     }
-    assert crosses == {window.unreachable, window.ids_shown, window.release}
+    assert crosses == {
+        window.unreachable, window.ids_shown, window.server_update, window.release
+    }
     window.names_missing = True
     window.refresh()
     close(window.ids_shown)
@@ -2768,3 +3029,114 @@ def test_note_when_only_class_a_is_allowed(window, editing):
     editing.loops_page.loop().strict = False  # another server build
     editor.show_flags()
     assert editor.class_note.isHidden()
+
+
+@pytest.fixture
+def chosen(tmp_path, monkeypatch):
+    """The files that the file window returns, the folder of a friend, and the messages."""
+    files, messages = [], []
+    folder = tmp_path / "friend"
+    folder.mkdir()
+    monkeypatch.setattr(
+        QFileDialog, "getOpenFileNames", lambda *_: ([str(path) for path in files], "")
+    )
+    monkeypatch.setattr(QMessageBox, "information", lambda *args: messages.append(args[2]))
+    return files, folder, messages
+
+
+def answer_with(monkeypatch, name):
+    """Press this button in the question about the cups, and note which were there."""
+    offered = []
+
+    def run(box):
+        buttons = {button.text().replace("&", ""): button for button in box.buttons()}
+        offered.append(list(buttons))
+        buttons[name].click()
+
+    monkeypatch.setattr(QMessageBox, "exec", run)
+    return offered
+
+
+def test_import_loops(window, editing, save_dir, chosen, monkeypatch):
+    files, folder, messages = chosen
+    before = (save_dir / "default_loop.becl").read_bytes()
+    good = {"events": [{"level": [{"level id": "track01_1"}]}, {"level": [{"level id": "mod"}]}]}
+    for name in ("My loop.becl", "default_loop.becl"):
+        (folder / name).write_text(json.dumps(good), "utf-8")
+    (folder / "bad.becl").write_text("no", "utf-8")
+    editing.tree.setCurrentItem(group_item(window, 0))
+    button = editing.loops_page.import_button
+    assert shown(button, editing)
+    button.click()  # nothing chosen
+    assert not messages
+    files += [folder / "My loop.becl", folder / "bad.becl", folder / "default_loop.becl"]
+    asked = []
+    monkeypatch.setattr(
+        QInputDialog, "getText", lambda *_, text: asked.append(text) or (" friend ", True)
+    )
+    button.click()
+    assert asked == ["default_loop_2"] and editing.loops_page.shown_loop == "friend"
+    assert not shown(button, editing)
+    names = {"default_loop", "My_loop", "friend"}
+    assert names <= set(editing.loop_items)
+    for name in ("My_loop", "friend"):
+        assert json.loads((save_dir / f"{name}.becl").read_text("utf-8")) == good
+    assert (save_dir / "default_loop.becl").read_bytes() == before and not window.dirty
+    (message,) = messages
+    assert "bad.becl was not imported" in message and message.count("does not have: mod") == 2
+
+
+def test_import_cups(window, cups, save_dir, chosen, monkeypatch):
+    files, folder, messages = chosen
+    cup_file = save_dir / "server_cup_config.ccnl"
+    before = cup_file.read_bytes()
+    entries = [{"cup name": "Theirs", "event loop": "fast.becl"},
+               {"cup name": "Lost", "event loop": "gone.becl"}]
+    (folder / "friend.ccnl").write_text(json.dumps({"cups": entries}), "utf-8")
+    (folder / "fast.becl").write_text('{"events": []}', "utf-8")
+    files.append(folder / "friend.ccnl")
+    button = cups.cups_page.import_button
+    cups.tree.setCurrentItem(group_item(window, 1))
+    answer_with(monkeypatch, "Cancel")
+    button.click()
+    assert len(cups.cups.items) == 2 and not window.dirty and not messages
+    assert not (save_dir / "fast.becl").exists()
+
+    offered = answer_with(monkeypatch, "Add to mine")
+    button.click()
+    assert set(offered[0]) == {"Add to mine", "Replace mine", "Cancel"}
+    assert [cup["cup name"] for cup in cups.cups.items] == ["One", "Two", "Theirs", "Lost"]
+    assert cups.cups_page.shown_cup == 2 and "fast" in cups.loop_items and window.dirty
+    assert "gone.becl" in messages[0] and cup_file.read_bytes() == before
+    window.revert_button.click()
+    assert len(cups.cups.items) == 2 and (save_dir / "fast.becl").exists()
+
+    cups.tree.setCurrentItem(group_item(window, 1))
+    answer_with(monkeypatch, "Replace mine")
+    button.click()
+    window.save_button.click()
+    saved = json.loads(cup_file.read_text("utf-8"))["cups"]
+    assert [cup["cup name"] for cup in saved] == ["Theirs", "Lost"] and not window.dirty
+
+    many = [{"cup name": str(n), "event loop": "fast.becl"} for n in range(MAX_CUPS)]
+    (folder / "friend.ccnl").write_text(json.dumps({"cups": many}), "utf-8")
+    offered = answer_with(monkeypatch, "Cancel")
+    cups.tree.setCurrentItem(group_item(window, 1))
+    button.click()
+    assert "Add to mine" not in offered[0] and len(offered[0]) == 2
+
+
+def test_import_loops_and_cups_together(window, cups, save_dir, chosen, monkeypatch):
+    files, folder, _ = chosen
+    (save_dir / "fast.becl").write_text('{"events": []}', "utf-8")
+    window.reload()
+    race = {"level": [{"level id": "track01_1"}]}
+    (folder / "fast.becl").write_text(json.dumps({"events": [race]}), "utf-8")
+    entry = {"cup name": "Theirs", "event loop": "fast.becl"}
+    (folder / "friend.ccnl").write_text(json.dumps({"cups": [entry]}), "utf-8")
+    files += [folder / "friend.ccnl", folder / "fast.becl"]
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_, text: ("theirs", True))
+    answer_with(monkeypatch, "Add to mine")
+    window.events.import_files()
+    events = window.events
+    assert events.cups.get(2, "loop") == "theirs.becl" and "fast_2" not in events.loop_items

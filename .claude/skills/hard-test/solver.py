@@ -7,7 +7,7 @@ from collections import Counter
 from functools import cache
 from itertools import pairwise
 
-from wf2_servergui.core.generator import Plan, choose
+from wf2_servergui.core.generator import DERBY, ORDERS, Plan, choose
 from wf2_servergui.core.tracks import DERBIES, Track
 
 RACING = ("bangerrace", "gauntlet")
@@ -47,6 +47,25 @@ def avoidable(races, before):
     return possible(0, *pools, before)
 
 
+def check_orders(counts, tracks, before):
+    """Every order, with one number for the derbies."""
+    derbies = set(random.sample(DERBIES, random.randint(1, 3)))
+    counts = {mode: count for mode, count in counts.items() if mode not in DERBIES}
+    counts[DERBY] = random.randint(0, 7)
+    order = random.choice(list(ORDERS))
+    races = choose(Plan(counts, derbies, order), tracks, before)
+    shown = f"{order}, {counts}, {derbies}: {[(t.id, mode) for t, mode in races]}"
+    found = Counter(mode for _, mode in races)
+    kinds = [found.pop(mode, 0) for mode in derbies]
+    assert max(kinds) - min(kinds) <= 1 and sum(kinds) == counts.pop(DERBY), f"derbies: {shown}"
+    assert found == +Counter(counts), f"counts: {shown}"
+    assert all(mode in t.modes for t, mode in races), f"race type: {shown}"
+    if order == "types":
+        modes = [mode for _, mode in races]
+        changes = sum(one != two for one, two in pairwise(modes))
+        assert changes == max(len(set(modes)) - 1, 0), f"not grouped: {shown}"
+
+
 def check():
     tracks = [
         *(track(f"race{n}", RACING) for n in range(random.randint(1, 4))),
@@ -57,6 +76,7 @@ def check():
     counts = {mode: random.randint(0, 5) for mode in MODES if random.random() < 0.6}
     before = random.choice(["", *(t.id for t in tracks)])
     races = choose(Plan(counts), tracks, before)
+    check_orders(counts, tracks, before)
     shown = f"{counts}, after {before!r}: {[(t.id, mode) for t, mode in races]}"
     assert Counter(mode for _, mode in races) == +Counter(counts), f"counts: {shown}"
     assert all(mode in t.modes for t, mode in races), f"race type: {shown}"

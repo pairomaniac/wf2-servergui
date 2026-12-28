@@ -28,6 +28,7 @@ def main() -> int:
         icon = app.windowIcon().availableSizes()  # empty without the file or Qt's ico plugin
         return 0 if HELPER.is_file() and LOGO.is_file() and icon else 1
     window.check_update()
+    window.check_server_build()
     return app.exec()
 
 

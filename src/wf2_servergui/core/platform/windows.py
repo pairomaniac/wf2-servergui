@@ -9,6 +9,7 @@ from pathlib import Path
 
 TH32CS_SNAPPROCESS = 2
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+STEAMCMD = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip", "steamcmd.exe"
 INVALID_HANDLE = ctypes.c_void_p(-1).value
 
 
@@ -29,6 +30,11 @@ class ProcessEntry(ctypes.Structure):
 
 def config_dir() -> Path:
     return Path(os.environ.get("APPDATA") or Path.home() / "AppData/Roaming") / "wf2-servergui"
+
+
+def cache_dir() -> Path:
+    base = os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local"
+    return Path(base) / "wf2-servergui"
 
 
 def set_app_id() -> None:
@@ -155,9 +161,19 @@ def run_helper(
     return result.returncode, result.stdout.decode("utf-8", "replace")
 
 
-def run_in_window(command: list[str]) -> int:
-    """Run a console program where the user can see it. Returns its exit code."""
-    return subprocess.run(command, creationflags=subprocess.CREATE_NEW_CONSOLE).returncode
+def start_hidden(command: list[str], home: Path) -> subprocess.Popen:
+    """Run a console program without its window and read what it prints."""
+    return subprocess.Popen(
+        command,
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        creationflags=subprocess.CREATE_NO_WINDOW,
+    )
+
+
+def end_hidden(process: subprocess.Popen) -> None:
+    process.kill()
 
 
 def kill(pid: int) -> None:

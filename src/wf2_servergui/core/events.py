@@ -46,6 +46,7 @@ class Event:
 
 
 class EventLoop(CarRules):
+    live = True
     """A custom event loop."""
 
     LIST = "events"

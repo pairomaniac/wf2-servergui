@@ -20,6 +20,7 @@ from wf2_servergui.core.control import command_line
 from wf2_servergui.core.process import EXECUTABLE
 from wf2_servergui.core.settings import Settings
 from wf2_servergui.core.steam import TESTED_BUILD, is_steams, protons, server_build
+from wf2_servergui.core.steamcmd import is_newer
 from wf2_servergui.core.update import NAME, PROJECT, VERSION
 
 from .notice import running_note
@@ -34,6 +35,8 @@ FOLDERS = [
 class SettingsTab(QWidget):
     changed = Signal()
     update_server = Signal()
+    check_server = Signal()
+    reset_server = Signal()
     export = Signal()
 
     def __init__(self) -> None:
@@ -69,8 +72,13 @@ class SettingsTab(QWidget):
         self.update_button.setToolTip("Download the newest version with SteamCMD")
         self.update_button.clicked.connect(self.update_server)
         self.buttons.append(self.update_button)
+        self.newest = ""  # Steam's newest build, once it is known
+        self.check_button = QPushButton("Check for updates")
+        self.check_button.setToolTip("Ask Steam for the newest build, with SteamCMD")
+        self.check_button.clicked.connect(self.check_server)
         row = QHBoxLayout()
         row.addWidget(self.build, 1)
+        row.addWidget(self.check_button)
         row.addWidget(self.update_button)
         form.addRow("Server build", row)
 
@@ -97,6 +105,19 @@ class SettingsTab(QWidget):
         self.export_button.clicked.connect(self.export)
         row.addWidget(self.export_button)
 
+        again = Section("Reset")
+        row = QHBoxLayout(again)
+        text = QLabel(
+            "Start over with the server's own settings, default_loop and cups. The old files are "
+            "kept as backups. Your other event loops, roles and bans stay."
+        )
+        text.setWordWrap(True)
+        row.addWidget(text, 1)
+        self.reset_button = QPushButton("Reset server…")
+        self.reset_button.setObjectName("danger")
+        self.reset_button.clicked.connect(self.reset_server)
+        row.addWidget(self.reset_button)
+
         about = Section("About")
         row = QHBoxLayout(about)
         self.about = QLabel(f'{NAME} {VERSION} · <a href="{PROJECT}">Project page on GitHub</a>')
@@ -106,7 +127,7 @@ class SettingsTab(QWidget):
         self.running_note = running_note("these settings")
         layout = QVBoxLayout(self)
         layout.addWidget(self.running_note)
-        layout.addWidget(panel(folders, launch, copy, about), 1)
+        layout.addWidget(panel(folders, launch, copy, again, about), 1)
 
     def load(self, settings: Settings) -> None:
         self.settings = settings
@@ -148,6 +169,9 @@ class SettingsTab(QWidget):
             text = f"{build} (tested with this version of the app)"
         else:
             text = f"{build or 'Not known'} (the app was last tested with {TESTED_BUILD})"
+        if self.newest and build:
+            newer = is_newer(self.newest, build)
+            text += f"\nNewest on Steam: {self.newest}" if newer else "\nThis is the newest build"
         if server and is_steams(server):
             text += "\nUpdated by Steam"
         elif server and self.update_button.isHidden():

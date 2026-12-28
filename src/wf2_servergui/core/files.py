@@ -42,6 +42,7 @@ def write_atomic(path: Path, raw: bytes) -> None:
 class JsonFile:
     """Edit `data` in place, then save. Unknown keys and key order stay as they were."""
 
+    live = False  # True: the server leaves the file alone, so it can be saved while it runs
     strict = True  # False: values outside the tested build's limits can be saved
 
     def __init__(self, path: Path, default: dict | None = None) -> None:
@@ -101,14 +102,14 @@ class JsonFile:
     def save(self, is_running: Callable[[], bool]) -> Path | None:
         """Back up the old file, write the new one and return the backup's path.
 
-        Raises SaveRefused if there are problems, the server runs or the file has changed since it
-        was loaded.
+        Raises SaveRefused if there are problems, the file has changed since it was loaded, or the
+        server runs and may write over it.
         """
         problems = self.problems()
         if problems:
             raise SaveRefused("\n".join(problems))
         raw = self.encoded()
-        if is_running():
+        if not self.live and is_running():
             raise SaveRefused("The server is running and can overwrite the file.")
         exists = self.path.exists()
         if exists != bool(self._raw) or (exists and self.path.read_bytes() != self._raw):

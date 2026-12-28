@@ -25,7 +25,8 @@ CHOOSER_WIDTH = 120  # of its text
 class RacePage(QWidget):
     """The tab holds the opened files and whether they can be changed."""
 
-    side: QWidget | None = None  # the tracks have none
+    side: QWidget | None = None
+    editor: QWidget | None = None  # the tracks have none
 
     def __init__(self, tab: EventsTab) -> None:
         super().__init__()
@@ -69,8 +70,8 @@ class RacePage(QWidget):
         self.back_button.clicked.connect(lambda: self.open_side(False))
         self.previous_button, self.next_button = link("‹"), link("›")
         for button, name, step in (
-            (self.previous_button, "Previous race", -1),
-            (self.next_button, "Next race", 1),
+            (self.previous_button, "Previous", -1),
+            (self.next_button, "Next", 1),
         ):
             button.setAccessibleName(name)
             button.setToolTip(name)
@@ -99,7 +100,8 @@ class RacePage(QWidget):
         self.chooser.setVisible(compact)
         if self.side:
             self.navigation.setVisible(compact)
-            self.editor.set_wide(compact)
+            if self.editor:
+                self.editor.set_wide(compact)
             self.opened = False
             self.show_side(self.has_side)
 

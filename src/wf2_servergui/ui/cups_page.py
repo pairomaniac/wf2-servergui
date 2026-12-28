@@ -26,6 +26,9 @@ class CupsPage(RacePage):
         self.end_button = QPushButton("End cup")
         self.end_button.setToolTip("Ends the cup that is being played, whichever it is")
         self.end_button.clicked.connect(lambda: tab.change.emit(["cup abandon"], {}))
+        self.import_button = QPushButton("Import…")
+        self.import_button.setToolTip("Copy cups or event loops from files")
+        self.import_button.clicked.connect(tab.import_files)
         self.more_button = more_button()
         menu = QMenu(self)
         menu.setToolTipsVisible(True)
@@ -45,6 +48,7 @@ class CupsPage(RacePage):
         for button in (
             self.start_button,
             self.end_button,
+            self.import_button,
             self.more_button,
             self.edit_races_button,
             self.settings_button,
@@ -155,11 +159,14 @@ class CupsPage(RacePage):
         if cups and cups.full:
             self.duplicate_action.setEnabled(False)
         self.reset_action.setVisible(cup < 0 and (tab.save_dir / FILE_NAME).exists())
-        self.reset_action.setEnabled(not tab.locked)
+        self.reset_action.setEnabled(not (tab.locked or tab.running))
         self.more_button.setVisible(cup >= 0 or self.reset_action.isVisible())
-        self.start_button.setVisible(cup >= 0 and tab.can_send and not cups.changed)
+        known = cup >= 0 and not cups.changed and "cups" not in tab.unapplied
+        self.start_button.setVisible(known and tab.can_send)
         self.start_button.setText("Changing…" if tab.changing else "Start this cup")
         self.start_button.setEnabled(ready)
+        self.import_button.setVisible(cup < 0)
+        self.import_button.setEnabled(not tab.locked)
         self.end_button.setVisible(tab.can_send)
         self.end_button.setEnabled(ready)
         self.edit_races_button.setVisible(cup >= 0 and bool(cups.get(cup, "loop")))

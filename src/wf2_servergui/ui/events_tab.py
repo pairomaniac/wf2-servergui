@@ -7,6 +7,7 @@ from pathlib import Path
 from PySide6.QtCore import QRect, QSignalBlocker, QSize, Qt, Signal
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
+    QFileDialog,
     QHBoxLayout,
     QHeaderView,
     QInputDialog,
@@ -21,7 +22,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from wf2_servergui.core.cups import CupFile
+from wf2_servergui.core import imports
+from wf2_servergui.core.cups import MAX_CUPS, CupFile
 from wf2_servergui.core.events import (
     EventLoop,
     check_new_name,
@@ -29,7 +31,7 @@ from wf2_servergui.core.events import (
     event_loops,
     loop_path,
 )
-from wf2_servergui.core.files import ListFile
+from wf2_servergui.core.files import JsonFile, ListFile
 from wf2_servergui.core.generator import Plan, choose, put
 from wf2_servergui.core.server_config import ServerConfig
 from wf2_servergui.core.tracks import Track, weathers
@@ -41,11 +43,11 @@ from .notice import running_note
 from .race_page import RacePage
 from .reorder import TIP, Reorder
 from .row_button import selected
-from .section import link
 from .tracks_page import TracksPage
 
 SHOW = Qt.ItemDataRole.UserRole  # function that shows the entry on the right
 EDGE = 34  # width of the second column
+PLUS = 20  # size of the + buttons
 HANDLE = "≡"
 COMPACT_DIGITS = 118  # a tab narrower than so many digits has the small window's layout
 SMALLEST = 690
@@ -75,6 +77,8 @@ class EventsTab(QWidget):
         self.loop_at_load = ""  # the loop in use according to the saved file
         self.plans: dict[str, Plan] = {}  # how event loops were generated, by name
         self.locked = False
+        self.running = False  # then files are saved first and applied with a command
+        self.unapplied: set[str] = set()  # "loop" and "cups", saved since the server read them
         self.can_send = False
         self.changing = False  # a command is on its way
 
@@ -117,7 +121,10 @@ class EventsTab(QWidget):
         split.setSizes([190, 850])
         split.setStretchFactor(1, 1)
         split.setChildrenCollapsible(False)
-        self.running_note = running_note("event loops and cups")
+        self.running_note = running_note("")
+        self.running_note.setText(
+            "The server is running. Changes reach it after Save and Apply now."
+        )
         layout = QVBoxLayout(self)
         layout.addWidget(self.running_note)
         layout.addWidget(split, 1)
@@ -153,6 +160,7 @@ class EventsTab(QWidget):
             menu.addAction(action.text(), action.trigger).setEnabled(action.isEnabled())
         action = menu.addAction("New cup", self.new_cup_button.click)
         action.setEnabled(self.new_cup_button.isEnabled())
+        menu.addAction("Import…", self.import_files).setEnabled(not self.locked)
 
     def set_game_data(
         self,
@@ -185,14 +193,18 @@ class EventsTab(QWidget):
         with QSignalBlocker(self.tree):
             self.tree.clear()
         self.loops = {}
-        active = self.loop_at_load = self.active_loop()
+        active = self.active_loop()
+        if active != self.loop_at_load:  # the server has read the other one now
+            self.unapplied.discard("loop")
+        self.loop_at_load = active
 
         page = self.loops_page
         self.loop_group = self.group("Event loops", page, page.show_loops)
         self.new_loop_button = self.plus(self.loop_group, "New event loop")
         menu = QMenu(self.new_loop_button)
         self.new_loop_action = menu.addAction("New event loop…", lambda: self.create(None))
-        self.generate_action = menu.addAction("Generate an event loop…", self.generate)
+        self.generate_action = menu.addAction("Generate an event loop…", lambda: self.generate())
+        self.import_action = menu.addAction("Import…", self.import_files)
         self.new_loop_button.setMenu(menu)
         names = {*event_loops(save_dir), active} - {""}
         self.loop_items = {name: self.loop_entry(name) for name in sorted(names)}
@@ -240,10 +252,16 @@ class EventsTab(QWidget):
         return item
 
     def plus(self, heading: QTreeWidgetItem, name: str) -> QPushButton:
-        button = link("+")
+        button = QPushButton("+")
+        button.setObjectName("plus")
         button.setAccessibleName(name)
         button.setToolTip(name)
-        self.tree.setItemWidget(heading, 1, button)
+        button.setFixedSize(PLUS, PLUS)
+        place = QWidget()
+        row = QHBoxLayout(place)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(button)
+        self.tree.setItemWidget(heading, 1, place)
         return button
 
     def cup_rects(self) -> list[QRect]:
@@ -366,8 +384,7 @@ class EventsTab(QWidget):
             QMessageBox.critical(self, "Not created", str(error))
             return ""
         name = name.strip()
-        self.loop_items[name] = self.loop_entry(name)
-        self.tree.setCurrentItem(self.loop_items[name])
+        self.show_new_loop(name)
         if not source:
             self.message.emit("Add races to it from Tracks, on the left.")
         return name
@@ -378,16 +395,106 @@ class EventsTab(QWidget):
         if name.lower() in (loop.lower() for loop in self.loop_items):
             raise ValueError(f"{name} exists already.")
 
-    def generate(self, target: str = "", again: bool = False) -> None:
-        """Open the window that makes the races. The result is not saved."""
-        plan = self.plans.get(target) if again else None
-        dialog = GeneratorDialog(self, plan or Plan(target=target))
+    def import_files(self) -> None:
+        """Event loops are copied at once, like with Copy. Cups are added and not saved."""
+        kinds = "Event loops and cups (*.becl *.ccnl);;All files (*)"
+        chosen, _ = QFileDialog.getOpenFileNames(self, "Import", "", kinds)
+        # First the event loops: cups from the same choice then use them.
+        paths = sorted(map(Path, chosen), key=lambda path: path.suffix.lower() == ".ccnl")
+        renamed: dict[str, str] = {}
+        done, notes = [], []
+        for path in paths:
+            try:
+                if self.locked:
+                    raise ValueError("the server is starting. Try again when it runs.")
+                if path.suffix.lower() == ".ccnl":
+                    done += self.import_cups(path, renamed, notes)
+                elif name := self.import_loop(path, notes):
+                    renamed[path.name.lower()] = name
+                    done.append(name)
+            except (OSError, ValueError) as error:
+                notes.append(f"{path.name} was not imported: {error}")
+        self.mark_loops()
+        self.update_buttons()
+        self.changed.emit()
+        if done:
+            self.message.emit(f"Imported {', '.join(done)}.")
+        if notes:
+            QMessageBox.information(self, "Import", "\n\n".join(notes))
+
+    def import_loop(self, path: Path, notes: list[str]) -> str:
+        """Returns its name here, or an empty text. Raises OSError or ValueError."""
+        taken = {name.lower() for name in self.loop_items}
+        wanted = imports.usual_name(path)
+        name = imports.free_name(self.save_dir, wanted, taken)
+        if name != wanted:
+            label = f"You have an event loop {wanted} already. Name for the imported one:"
+            name, ok = QInputDialog.getText(self, "Import", label, text=name)
+            if not ok:
+                return ""
+            name = name.strip()
+            self.check_name(name)
+        tracks = imports.import_loop(self.save_dir, path, name)
+        self.show_new_loop(name)
+        known = {track.id for track in self.tracks}
+        if known and (unknown := sorted(set(tracks) - known)):
+            notes.append(f"{name} has tracks that this server does not have: {', '.join(unknown)}")
+        return name
+
+    def import_cups(self, path: Path, renamed: dict[str, str], notes: list[str]) -> list[str]:
+        """Returns what was imported, for showing. Raises OSError or ValueError."""
+        if self.cups is None:
+            raise ValueError(self.cups_error)
+        found = imports.read_cups(path)
+        if not found.items:
+            raise ValueError("it has no cups.")
+        replace = self.ask_replace(path.name, len(found.items))
+        if replace is None:
+            return []
+        taken = {name.lower() for name in self.loop_items}
+        new, missing = imports.bring_loops(self.save_dir, found, taken, renamed)
+        for name in new:
+            self.show_new_loop(name)
+        if missing:
+            notes.append(
+                f"These event loops of the cups were not found beside {path.name}, or cannot be "
+                f"read: {', '.join(missing)}. No cup can be started until each has its races."
+            )
+        self.cups_restructured(imports.put_cups(self.cups, found, replace))
+        count = len(found.items)
+        return [f"{count} cup{'' if count == 1 else 's'} (not saved yet)", *new]
+
+    def ask_replace(self, name: str, count: int) -> bool | None:
+        """Whether imported cups replace the old ones. None to import nothing."""
+        old = len(self.cups.items)
+        if not old:
+            return False
+        fits = not self.cups.strict or old + count <= MAX_CUPS
+        text = f"{name} has {count} cup{'' if count == 1 else 's'}, and you have {old}."
+        if not fits:
+            text += f" The server takes {MAX_CUPS} at most, so they cannot be added to yours."
+        box = QMessageBox(QMessageBox.Icon.Question, "Import cups", text, parent=self)
+        role = QMessageBox.ButtonRole
+        add = box.addButton("Add to mine", role.AcceptRole) if fits else None
+        swap = box.addButton("Replace mine", role.DestructiveRole)
+        box.addButton(QMessageBox.StandardButton.Cancel)
+        box.exec()
+        clicked = box.clickedButton()
+        return clicked is swap if clicked in (add, swap) and clicked else None
+
+    def show_new_loop(self, name: str) -> None:
+        self.loop_items[name] = self.loop_entry(name)
+        self.tree.setCurrentItem(self.loop_items[name])
+
+    def generate(self, target: str = "") -> None:
+        """Open the window that makes the races, with the last choices. The result is not saved."""
+        dialog = GeneratorDialog(self, self.plans.get(target) or Plan(target=target))
         if not dialog.exec():
             return
         plan, name = dialog.plan, dialog.target()
         try:  # the server and the files can have changed while the window was open
             if self.locked:
-                raise ValueError("The server is running or starting. Stop it first.")
+                raise ValueError("The server is starting. Try again when it runs.")
             if plan.target:
                 loop = self.open(name)
             else:
@@ -403,7 +510,7 @@ class EventsTab(QWidget):
         self.loops[name] = loop
         if name not in self.loop_items:
             self.loop_items[name] = self.loop_entry(name)
-        # Again means other races instead of these, not more of them.
+        # The next time means other races instead of these, not more of them.
         self.plans[name] = replace(plan, target=name, replace=True)
         self.tree.setCurrentItem(self.loop_items[name])
         self.show_item(self.loop_items[name])
@@ -445,6 +552,13 @@ class EventsTab(QWidget):
         track = next((track for track in self.tracks if track.id == track_id), None)
         return weathers(self.server_dir, track) if track and self.server_dir else {}
 
+    def saved(self, file: JsonFile) -> None:
+        """Remember what the running server has not read yet."""
+        if file is self.cups or self.used_by(file.path.stem):
+            self.unapplied.add("cups")
+        if file.path.stem == self.active_loop() and file is not self.cups:
+            self.unapplied.add("loop")
+
     def files(self) -> list[ListFile]:
         return [*self.loops.values(), *([self.cups] if self.cups else [])]
 
@@ -456,6 +570,11 @@ class EventsTab(QWidget):
     def set_locked(self, locked: bool) -> None:
         self.locked = locked
         self.update_buttons()
+
+    def set_running(self, running: bool) -> None:
+        self.running = running
+        if not running:  # the next start reads all files
+            self.unapplied.clear()
 
     def set_can_send(self, can_send: bool, changing: bool) -> None:
         self.can_send = can_send
@@ -473,6 +592,7 @@ class EventsTab(QWidget):
         self.new_loop_button.setEnabled(not self.locked)
         self.new_loop_action.setEnabled(not self.locked)
         self.generate_action.setEnabled(not self.locked and bool(self.tracks))
+        self.import_action.setEnabled(not self.locked)
         self.new_cup_button.setEnabled(can_edit and not self.cups.full)
         self.reorder.set_enabled(can_edit)
         for index in range(self.cup_group.childCount()):

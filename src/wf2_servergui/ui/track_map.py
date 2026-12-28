@@ -9,7 +9,8 @@ from PySide6.QtWidgets import QSizePolicy, QWidget
 from wf2_servergui.core.track_map import TrackMap
 
 MARGIN = 12
-MAX_SIZE = 420
+MAX_WIDTH = 420
+HEIGHT = 240
 MAIN_WIDTH = 5
 OTHER_WIDTH = 2.5
 
@@ -30,9 +31,8 @@ class TrackMapView(QWidget):
     def __init__(self) -> None:
         super().__init__()
         self.map: TrackMap | None = None
-        self.setMinimumHeight(160)
-        self.setMaximumHeight(MAX_SIZE)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
+        self.setFixedHeight(HEIGHT)  # the same for all, so that the text below stays in place
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.hide()
 
     def show_map(self, track_map: TrackMap | None) -> None:
@@ -50,15 +50,15 @@ class TrackMapView(QWidget):
         bounds = main.boundingRect()
         for line in lines:
             bounds = bounds.united(line.boundingRect())
-        area = QRectF(0, 0, min(self.width(), MAX_SIZE), self.height())
+        area = QRectF(0, 0, min(self.width(), MAX_WIDTH), self.height())
         area.adjust(MARGIN, MARGIN, -MARGIN, -MARGIN)
         scale = min(area.width() / max(bounds.width(), 1), area.height() / max(bounds.height(), 1))
 
         painter = QPainter(self)
         painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-        painter.translate(area.topLeft())
+        painter.translate(area.center())
         painter.scale(scale, scale)
-        painter.translate(-bounds.topLeft())
+        painter.translate(-bounds.center())
 
         def pen(role: QPalette.ColorRole, width: float) -> QPen:
             style = Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin

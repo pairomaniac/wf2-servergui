@@ -23,6 +23,12 @@ SETTINGS = {
     "flags": "",
     "cars_allowed": (ALL, set()),
 }
+DERBY = "derby"  # in Plan.counts: a race of any type in Plan.derbies
+ORDERS = {
+    "mixed": "Mixed, derbies spread out",
+    "random": "Random",
+    "types": "One race type after another",
+}
 ATTEMPTS = 50  # orders to try until no track follows itself
 LAPS = 3  # for a track that no known event loop has
 
@@ -31,7 +37,9 @@ LAPS = 3  # for a track that no known event loop has
 class Plan:
     """The choices, kept so that the same can be generated again."""
 
-    counts: dict[str, int] = field(default_factory=dict)  # by race type
+    counts: dict[str, int] = field(default_factory=dict)  # by race type, or DERBY
+    derbies: set[str] = field(default_factory=lambda: set(DERBIES))
+    order: str = "mixed"  # one of ORDERS
     common: dict[str, object] = field(default_factory=lambda: dict(SETTINGS))
     unticked: set[str] = field(default_factory=set)  # track ids
     laps: dict[str, int] = field(default_factory=dict)  # by track id
@@ -44,7 +52,23 @@ class Plan:
         return sum(self.counts.values())
 
     def tracks_for(self, mode: str, tracks: Iterable[Track]) -> list[Track]:
-        return [track for track in tracks if mode in track.modes and track.id not in self.unticked]
+        modes = {m for m in DERBIES if m in self.derbies} if mode == DERBY else {mode}
+        return [
+            track for track in tracks
+            if modes.intersection(track.modes) and track.id not in self.unticked
+        ]
+
+    def by_type(self, tracks: list[Track]) -> dict[str, int]:
+        """The counts with the derbies shared out evenly among their race types."""
+        wanted: Counter[str] = Counter()
+        for mode, count in self.counts.items():
+            modes = [mode]
+            if mode == DERBY:
+                modes = [m for m in DERBIES if m in self.derbies and self.tracks_for(m, tracks)]
+                random.shuffle(modes)
+            for number in range(count):
+                wanted[modes[number % len(modes)]] += 1
+        return dict(wanted)
 
     def impossible(self, tracks: list[Track]) -> list[str]:
         """The race types that are wanted, but that no ticked track allows."""
@@ -72,22 +96,28 @@ def choose(plan: Plan, tracks: list[Track], before: str = "") -> list[tuple[Trac
     """The races in order: (track, race type). `before` is the track that they come after.
 
     No ticked track comes again before all others that allow its race type have been used, and
-    none comes twice in a row if that can be avoided. The derbies are spread out evenly.
+    none comes twice in a row if the order allows it.
     """
     used: Counter[str] = Counter()
     races = []
-    wanted = [(mode, plan.tracks_for(mode, tracks)) for mode, n in plan.counts.items() if n]
+    counts = plan.by_type(tracks)
+    wanted = [(mode, plan.tracks_for(mode, tracks)) for mode in counts]
     # First the race types with the fewest tracks: the others have more to choose from.
     for mode, allowed in sorted(wanted, key=lambda each: len(each[1])):
-        for _ in range(plan.counts[mode]):
-            least = min(used[track.id] for track in allowed)
-            track = random.choice([track for track in allowed if used[track.id] == least])
+        here: Counter[str] = Counter()  # in this race type
+        for _ in range(counts[mode]):
+            least = min((used[track.id], here[track.id]) for track in allowed)
+            track = random.choice(
+                [track for track in allowed if (used[track.id], here[track.id]) == least]
+            )
             used[track.id] += 1
+            here[track.id] += 1
             races.append((track, mode))
+    arrange = {"random": _shuffled, "types": _grouped}.get(plan.order, _mixed)
     best: list[tuple[Track, str]] = []
     fewest = len(races) + 1
     for _ in range(ATTEMPTS):
-        order = _mixed(races, before)
+        order = arrange(races, before)
         names = [before, *(track.id for track, _ in order)]
         repeats = sum(one == two for one, two in pairwise(names))
         if repeats < fewest:
@@ -95,6 +125,23 @@ def choose(plan: Plan, tracks: list[Track], before: str = "") -> list[tuple[Trac
         if not repeats:
             break
     return best
+
+
+def _shuffled(races: list[tuple[Track, str]], before: str) -> list[tuple[Track, str]]:
+    left, result = list(races), []
+    while left:
+        result.append(_next(left, before))
+        before = result[-1][0].id
+    return result
+
+
+def _grouped(races: list[tuple[Track, str]], before: str) -> list[tuple[Track, str]]:
+    """The race types one after another, the derbies last. Each one's tracks are mixed."""
+    result = []
+    for mode in sorted({mode for _, mode in races}, key=lambda mode: (mode in DERBIES, mode)):
+        result += _shuffled([race for race in races if race[1] == mode], before)
+        before = result[-1][0].id
+    return result
 
 
 def _mixed(races: list[tuple[Track, str]], before: str) -> list[tuple[Track, str]]:
@@ -116,8 +163,8 @@ def _next(races: list[tuple[Track, str]], before: str) -> tuple[Track, str]:
     left = Counter(track.id for track, _ in races)
     good = [race for race in races if race[0].id != before] or races
     most = max(good, key=lambda race: left[race[0].id])
-    # A track that has half of the places left must come now, or it follows itself later.
-    race = most if left[most[0].id] * 2 >= len(races) else random.choice(good)
+    # A track that has more than half of the races left must come now, or it follows itself later.
+    race = most if left[most[0].id] * 2 > len(races) else random.choice(good)
     races.remove(race)
     return race
 

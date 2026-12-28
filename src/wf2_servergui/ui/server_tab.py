@@ -241,6 +241,8 @@ class ServerTab(QWidget):
             else:
                 self.page.addWidget(self.flag_panel, 1, 1)
             self.page.setColumnStretch(1, 0 if narrow else 2)
+            for text in self.findChildren(QLabel, "row"):  # no room for one line then
+                text.setWordWrap(narrow)
 
     def line(self, section: str, key: str) -> QLineEdit:
         edit = QLineEdit()
@@ -349,5 +351,5 @@ class ServerTab(QWidget):
 def label(text: str, tip: str) -> QLabel:
     result = QLabel(text)
     result.setToolTip(tip)
-    result.setWordWrap(True)  # in a narrow window
+    result.setObjectName("row")
     return result

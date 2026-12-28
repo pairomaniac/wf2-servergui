@@ -30,13 +30,14 @@ the server elsewhere, the notice says to clear the field.
 
 If the server is not found, *Install in Steam* opens `steam://install/3519390`. Steam does the rest, and also keeps
 the server up to date. The window looks every second for the server, and then for the save folder that its first
-start makes. The link has not been tried on a computer without the server.
+start makes. A friend of the author has tried the button.
 
 There is no Linux version of the server. Asked for one, SteamCMD answers `Invalid platform` (28 December 2026).
 
 *Install without Steam* is for Windows only: on Linux the server needs Steam's Proton. `core/steamcmd.py`
-downloads Valve's SteamCMD to `steamcmd/` beside the server's folder and runs it in a window of its own, which
-shows the progress. *Update server* runs the same command again.
+downloads Valve's SteamCMD to `steamcmd/` beside the server's folder and runs it without a window. The notice shows
+the percentage. *Update server* runs the same command again. Not tried on Windows since the window was removed: SteamCMD
+may hold its text back there until it ends, and then the notice has no percentage.
 
 - The login is anonymous. Tried on Windows without an account: the server installs, and starts both with
   `--local-server` and `--server`.
@@ -71,7 +72,7 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
 
 ## Loading and saving
 
-- Refuse to save while the server runs.
+- Refuse to save while the server runs, except event loops and cups.
 - Preserve `bbmeta`, every unknown key and key order.
 - Keep Steam IDs as Python int; pass them through Qt as strings.
 - Keep unknown flags and show them in the UI: the server silently ignores tokens it does not know.
@@ -85,6 +86,8 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   `os.replace`. Backups are never deleted.
 - Mask passwords in the UI and never log them.
 
+- *Reset server* renames `server_config.scnf`, `default_loop.becl` and `server_cup_config.ccnl` to `.bak`
+  (`core/reset.py`). Other event loops, roles and bans stay. The mode goes to *Local*, because the password is gone too.
 - *Export* packs the files as they are on disk, so it waits until changes are saved. The backups and the log are left
   out. It asks before it includes the password. There is no import. The zip has the layout of the save folder, in a
   folder named `Wreckfest 2`. It includes `telemetry/config.json` and the mod list, which the app does not edit.
@@ -94,6 +97,21 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
 At start the app asks for `releases/latest` on GitHub, which forwards to the newest release. The tag at the end of the
 address is compared with the app's version. No answer means no notice. A release that is replaced under the same
 version is not noticed.
+
+## Server updates
+
+*Check for updates* in Settings runs SteamCMD with `app_info_print` and compares the build of the public branch with
+the installed one (`core/steamcmd.py`).
+
+- It is downloaded only after a question, to `~/.cache/wf2-servergui` or `%LOCALAPPDATA%\wf2-servergui`. If the server
+  was installed without Steam, its own SteamCMD is used.
+- Measured on Linux (28 December 2026): 18 s the first time, when it updates itself, and 3 s after that. It takes 264 MB.
+- If it is there, the app checks at each start. An error is shown only after a press of the button.
+- It keeps its files in a home folder of its own, so nothing is written to `~/Steam`.
+- The app does not update a server that Steam installed. *Open Steam* opens `steam://open/downloads`. That link is from
+  the Valve Developer Community's wiki and has not been tried.
+- The notice goes away when the installed build changes.
+- Not tried on Windows. The Windows SteamCMD did not start under Proton, so its output could not be checked either.
 
 ## Detecting a running server
 
@@ -111,9 +129,15 @@ On Windows, compare the full path of each process. If only the file name is know
   named, because the server ignores it.
 - *Shuffle* changes the file's order once.
 - *Tracks* lists all layouts, with the venues in the game's own order. They can be limited to those that allow a race
-  type. The selected one shows its map and text. *Add to* adds the selected ones, or all if none is selected, with the
+  type. The map and text of the selected one are at the right, always in the same place, with *Play now*. *Add to* adds the selected ones, or all if none is selected, with the
   chosen race type or else the track's usual one. The button is a menu of the event loops, the one in use first, so
   nothing depends on what was opened before.
+- Event loops and cups can be edited while the server runs. *Save* writes the files. A notice then has *Apply now*,
+  which sends `cup reload`, `eventloop reload` or both, and reads the first race back. It is refused during a cup.
+  - Until then *Jump to this race* and *Start this cup* are hidden, because the server counts in its old list.
+  - *Use this* sends `eventloop load`. It waits until all changes are saved.
+  - Deleting an event loop and resetting the cups wait until the server is stopped.
+  - The app forgets what was not applied when it is closed. The files are saved, so the next start uses them.
 - While the server runs, *Play now* sends `level`, *Jump to this race* sends `eventloop select`, *Start this
   cup* sends `cup start` and *End cup* sends `cup abandon`.
   If the server refuses to start a cup, a message says why.
@@ -170,6 +194,14 @@ On Windows, compare the full path of each process. If only the file name is know
   the save folder first, under a name that the user gives, and the cup is pointed at the copy.
 - The files are read again when the server changes them, also while it runs, unless there are unsaved changes.
   The selected entry and race stay as they were, also after a save.
+- *Import…* takes `.becl` and `.ccnl` files (`core/imports.py`). It is on the *Event loops* and *Cups* headings, in
+  the menu of the first **+** and in the small window's dropdown.
+  - An event loop is copied at once, as with *Copy…*. If its name is taken the app asks for another one.
+  - The cups are added to the old ones or replace them, and are not saved until *Save*.
+  - The event loops of the cups come along if they lie beside the cup file. One with the same name but other races gets
+    a number, and the cup uses that one. Files that are not found are named in a message.
+  - Tracks that the server does not have are named too. The races are kept.
+  - Reverting the cups leaves the imported event loops in the save folder.
 - A new cup starts from defaults, not from the last cup. At most 9 cups.
 - A cup's cars are all, only the ticked ones, or all but the ticked ones. Other car rules are kept, and
   cannot be edited.
@@ -200,20 +232,13 @@ On Windows, compare the full path of each process. If only the file name is know
 
 The README lists these for users. Only the first is built. The order is a suggestion.
 
-1. **New layout** for the whole app. See *New layout* below. What is left is the user's look at it and a check on Windows.
+1. **New layout** for the whole app. See *New layout* below. The user has seen it and wants some polish later. What is
+   left is a check on Windows.
 2. **Window for unexpected errors.** An error in a button's code only goes to stderr now, and the app carries on. Show it
    in a window with *Copy details*, without passwords or Steam IDs. Small, and it makes bug reports better.
 3. **Server settings while it runs**, through console commands only: `name`, `password`, the flags, `countdown` and
    `race_end`. Most of these are untested. The port and the ban settings have no command.
-4. **Event loops and cups while the server runs.** See the open questions.
-5. **Notice of server updates.** Compare the installed build with the newest one on Steam. How to ask Steam is not
-   decided. wf2s uses SteamCMD without a login.
-6. **Reset the server.**
-   - Only while the server is stopped. Files are renamed to `.bak`, never deleted.
-   - The user's own event loops stay.
-   - The password and the name go too, so an online server must not start again by itself.
-7. **Import a `.becl` file** with a button. Copying it into the save folder works now.
-8. **Remote servers over SSH.** `olawton/wreckfest-2-headless-server` runs the server with real standard input and
+4. **Remote servers over SSH.** `olawton/wreckfest-2-headless-server` runs the server with real standard input and
    output. It injects a DLL and has no licence, so read it only as a reference.
 
 Smaller things:
@@ -256,8 +281,8 @@ Events:
 - A special race type has its own colour, on the text and as a strip at the row's edge.
 - Races and cups have a handle and are dragged into order. *Move up* and *Move down* go away. Moving must also work
   from the keyboard. A line shows where the race lands.
-- Right: the settings of the selected race, in the groups *Race*, *Cars* and *Allowed*. The race type is a row of
-  buttons with the types that the track allows.
+- Right: the settings of the selected race, in the groups *Race*, *Cars* and *Allowed*. The race type is a
+  list of the types that the track allows. The user did not like the buttons in the mockups.
 - *Allowed* says what is on, such as *Tuning* instead of *No tuning*. The flags in the file do not change.
 - *Duplicate*, *Remove* and a **⋯** menu with *Apply to all races* are at the top of these settings.
 - Missing from the mockups, but needed: *Runners* for Chase, the note about class A, unknown flags, and the buttons
@@ -282,10 +307,10 @@ Build order. Test and commit each step by itself:
 1. Done: `ui/events_tab.py` is split into event loops, cups and tracks. Nothing visible changed.
 2. Done, and the user approved it: the style for the whole app. Server and Roles & Bans get labels above their fields
    with their new layout.
-3. Built, and not yet seen by the user: the new Events tab with cups. Rules are always on a second line.
-4. Built, and not yet seen by the user: Server, and Roles & Bans. *Remove* is a button that lies on the selected row.
+3. Done: the new Events tab with cups. Rules are always on a second line.
+4. Done: Server, and Roles & Bans. *Remove* is a button that lies on the selected row.
    In a narrow window the panels go below each other.
-5. Built, and not yet seen by the user: small windows. Tried at 720 × 540.
+5. Done: small windows. Tried at 720 × 540.
    - The Events tab changes below the width of 118 digits (`COMPACT_DIGITS`), so that a larger font changes it earlier.
    - The dropdown also has *New event loop* and *New cup*. Cups cannot be dragged there.
    - A click or Enter on a race opens its settings. A cup has a *Settings* button.
@@ -293,16 +318,16 @@ Build order. Test and commit each step by itself:
 
 ## Event loop generator
 
-The user approved this on 28 December 2026. It is built (`core/generator.py`, `ui/generator_dialog.py`), and the user has
-not yet seen it. The mockups are `generator-*.png` in
+The user approved this on 28 December 2026. It is built (`core/generator.py`, `ui/generator_dialog.py`). The mockups are `generator-*.png` in
 `docs/reference/mockups/`, drawn by `generator.py`. The idea is from wreckevents.com.
 
-It is a window of its own. It opens from the **+** beside *Event loops* and from the **⋯** menu of an open loop.
+It is a window of its own. It opens from *Generate…* above the races and from the **+** beside *Event loops*.
 
 - *Put the races in*: a new event loop with a name, or an existing one. For an existing one it asks whether to add the
   races at the end or replace the old ones.
-- *How many races*: a number for each race type, and the total.
-- *Order*: mixed, with the derbies spread out. There is no choice yet, because the others are not decided.
+- *How many races*: a number for each race type, and the total. The derbies share one number and are ticked by type. They
+  are shared out evenly.
+- *Order*: mixed with the derbies spread out, random, or one race type after another.
 - *Every race*: bots, time limit, damage and rules for all races.
 - *Tracks*: every layout with a tick, the race types it allows, its laps and its own settings. Own settings replace the
   common ones. There is a search field, *Tick all* and *Untick all*.
@@ -312,9 +337,10 @@ Rules:
 - Use every ticked track once before one is repeated. Avoid the same track twice in a row where possible.
 - A race type that no ticked track allows gets a red number and a reason. Nothing is generated until that is corrected.
 - The result is a normal event loop, open in the Events tab and not saved until *Save*.
-- *Generate again…* opens the window with the same choices and replaces the races. The app forgets them when it closes.
-- The laps of a track are first those of `default_loop`, else of a shipped cup, else 3.
-- All three derbies have a number of their own.
+- For a generated event loop the window opens with the same choices and replaces the races. The app forgets them when it
+  closes, and the user is fine with that.
+- The laps of a track are first those of `default_loop`, else of a shipped cup, else 3. Every race in a file needs a
+  number of laps. The server's own `default_loop` has one for 40 of the 42 layouts that are not derbies.
 - A race of a generated loop has the same fields as one that is added from *Tracks* to an empty loop.
 - Tried on a real server without players: a loop of all 47 layouts and all seven race types. For each race the server's
   `event`, `rules` and `bots` gave the generated track, race type, laps, limits, damage and flags. Its answers were
@@ -324,9 +350,4 @@ Rules:
 
 ## Open questions
 
-- **Live event loops and cups: apply at once, or save when the server stops?** Bugbear's guide says to stop the server
-  before any edit. `eventloop reload` and `cup reload` took edited files on a server without players, and the
-  server left those files alone (FORMATS.md, *Server console*). Applying at once restarts the race, does not work during a
-  cup, and needs an exception to the rule in `CLAUDE.md` against editing files while the server runs. The README
-  names an *Apply now* button.
-- **Reset: are roles and bans kept?** Suggested: kept, unless the user ticks a box.
+None at the moment.

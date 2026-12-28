@@ -11,7 +11,9 @@ from lab import Lab
 
 from wf2_servergui.core import control, live
 from wf2_servergui.core.events import FLAGS
+from wf2_servergui.core.generator import DERBY
 from wf2_servergui.core.server_config import split_flags
+from wf2_servergui.core.tracks import DERBIES
 from wf2_servergui.ui.generator_dialog import GeneratorDialog
 
 SECONDS = 80  # run.sh stops everything after 100
@@ -24,7 +26,8 @@ def fill_in(dialog):
     """One race for each layout, and random settings of its own for some."""
     counts = Counter()
     for track in dialog.tracks:
-        counts[random.choice(track.modes)] += 1
+        mode = random.choice(track.modes)
+        counts[DERBY if mode in DERBIES else mode] += 1
         values = {
             "bots": random.randint(0, 12),
             "minutes": random.randint(1, 60),

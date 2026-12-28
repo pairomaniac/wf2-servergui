@@ -9,6 +9,7 @@ from . import platform
 SERVER_APP = "3519390"
 GAME_APP = "1203190"
 INSTALL_LINK = f"steam://install/{SERVER_APP}"
+DOWNLOADS_LINK = "steam://open/downloads"
 TESTED_BUILD = "27480574"  # Steam's id for the server that calls itself build 385103
 
 

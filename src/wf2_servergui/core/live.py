@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from . import control
+from .events import read_events
 
 
 @dataclass
@@ -106,8 +107,8 @@ def change(
 
     `answered` gets each command and its answer. Raises ControlError.
     """
-    if any(command.startswith("eventloop ") for command in typed):
-        # During a cup the server would take the cup's own list of races instead.
+    if any(command.startswith(("eventloop ", "cup reload")) for command in typed):
+        # During a cup the server takes the cup's own list of races, and no edited cups.
         if "Cup is active" in (control.send(server_dir, "cup") or ""):
             raise control.ControlError(
                 "A cup is being played. Press End cup first, on any page under Cups."
@@ -122,11 +123,36 @@ def change(
     return read_values(server_dir, list(wanted)) if wanted or answer is not None else None
 
 
+def apply(loop: Path | None, cups: bool) -> tuple[list[str], dict[str, str | int]]:
+    """The commands that make the server read saved files again, and the race it should then have.
+
+    `loop` is the event loop in use, if that was saved. The server starts it again from race 1.
+    Raises OSError or ValueError.
+    """
+    typed = ["cup reload"] if cups else []
+    if loop is None:
+        return typed, {}
+    return [*typed, "eventloop reload"], first_race(loop)
+
+
+def first_race(loop: Path) -> dict[str, str | int]:
+    """What the server should have after it has loaded the event loop."""
+    events = read_events(loop)
+    if not events or not events[0].track:
+        return {}
+    laps = events[0].laps
+    return {"track": events[0].track} | ({"laps": int(laps)} if laps.isdigit() else {})
+
+
 def refused(answer: str) -> str:
     """Why the server did not do it. Empty if it did, or gave no reason."""
     if reason := cup_refused(answer):
         return reason
-    match = re.search(r".*(?:can't be executed|not (?:currently )?allowed|Invalid index).*", answer)
+    match = re.search(
+        r".*(?:can't be executed|not (?:currently )?allowed|Invalid index"
+        r"|Failed to load cup config).*",
+        answer,
+    )
     return match[0].strip() if match else ""
 
 

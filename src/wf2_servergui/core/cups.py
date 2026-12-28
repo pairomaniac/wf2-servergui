@@ -17,6 +17,7 @@ POSITIONS = 24
 
 
 class CupFile(CarRules):
+    live = True
     LIST = "cups"
     NOUN = "cup"
     FIELDS = {
@@ -32,8 +33,8 @@ class CupFile(CarRules):
     }
     LIMITS = {"best_lap": (0, 1000), "high_score": (0, 1000), "multiplier": (1, 4)}
 
-    def __init__(self, save_dir: Path) -> None:
-        super().__init__(save_dir / FILE_NAME, {"cups": []})
+    def __init__(self, folder: Path, name: str = FILE_NAME) -> None:
+        super().__init__(folder / name, {"cups": []})
 
     def points(self, index: int) -> list[int]:
         """Points for each position. Empty if the text in the file is not valid."""

@@ -4,29 +4,37 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtCore import QSignalBlocker, QTimer
-from PySide6.QtWidgets import QAbstractItemView, QComboBox, QMenu, QPushButton
+from PySide6.QtCore import QSignalBlocker
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QComboBox,
+    QHBoxLayout,
+    QMenu,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from wf2_servergui.core import live
 from wf2_servergui.core.events import Event
 from wf2_servergui.core.track_map import read_map
 from wf2_servergui.core.tracks import Track
 
-from .event_editor import MODES, mode_name
+from .event_editor import MODES, mode_name, short_types
 from .race_page import RacePage, text_label
 from .race_table import HEADERS, MODE, RACE, TRACK
+from .title import Title
 from .track_map import TrackMapView
 
 if TYPE_CHECKING:
     from .events_tab import EventsTab
 
 
-QWIDGETSIZE_MAX = (1 << 24) - 1  # Qt's own name for no limit
-SMALL_MAP = 110
+HINT = "Select a track to see its map. With Ctrl or Shift you can add several at once."
 
 
 class TracksPage(RacePage):
-    """All layouts, or those that allow the chosen race type. The selected one has its map."""
+    """All layouts, or those that allow a race type. The map of the selected one is at the right."""
 
     def __init__(self, tab: EventsTab) -> None:
         super().__init__(tab)
@@ -51,17 +59,27 @@ class TracksPage(RacePage):
         self.add_button.setObjectName("primary")
         self.add_button.setMenu(self.add_menu)
         self.add_button.setProperty("opensMenu", True)  # room for the arrow
-        for widget in (self.type_filter, self.weather, self.play_button, self.add_button):
+        self.map_button = QPushButton("Map")
+        self.map_button.setToolTip("The map of the selected track, and Play now")
+        self.map_button.clicked.connect(lambda: self.open_side())
+        for widget in (self.type_filter, self.map_button, self.add_button):
             self.top.addWidget(widget)
-        self.about = text_label()  # the selected track
+        self.heading = Title()
+        self.layout_name = text_label()
+        self.layout_name.setObjectName("muted")
         self.map = TrackMapView()
-        self.body.addWidget(self.about)
-        self.body.addWidget(self.map, 1)
-        self.body.addStretch()
-
-    def set_compact(self, compact: bool) -> None:
-        super().set_compact(compact)
-        self.map.setMaximumHeight(SMALL_MAP if compact else QWIDGETSIZE_MAX)
+        self.about = text_label()
+        details = QWidget()
+        layout = QVBoxLayout(details)
+        layout.setContentsMargins(12, 8, 12, 10)
+        for widget in (self.heading, self.layout_name, self.map, self.about):
+            layout.addWidget(widget)
+        row = QHBoxLayout()
+        row.addWidget(self.weather, 1)
+        row.addWidget(self.play_button)
+        layout.addLayout(row)
+        layout.addStretch()
+        self.add_side(details, "All tracks")
 
     def leave(self) -> None:
         self.shown_track = None
@@ -86,13 +104,12 @@ class TracksPage(RacePage):
             self.show_rows("Tracks", "", rows)
         for row, track in enumerate(self.shown_tracks):
             item = self.table.item(row, RACE)
-            item.setText(", ".join(map(mode_name, track.modes)))
+            item.setText(short_types(track.modes))
+            item.setToolTip(", ".join(map(mode_name, track.modes)))
             if len(track.modes) > 1:
                 item.setData(MODE, "")  # no colour for several types
         self.table.setColumnHidden(RACE, bool(mode))
         self.count.setText(f"{len(rows)} layout{'' if len(rows) == 1 else 's'}")
-        self.text.setText("Select one for its map, or several with Ctrl or Shift.")
-        self.text.show()
         self.show_track()
 
     def filter_tracks(self) -> None:
@@ -112,7 +129,11 @@ class TracksPage(RacePage):
         """The map and text of the selected layout, if it is only one."""
         selected = self.selected_tracks()
         self.shown_track = track = selected[0] if len(selected) == 1 else None
-        self.about.setVisible(track is not None)
+        many = f"{len(selected)} tracks selected"
+        self.heading.setText(track.venue if track else many if selected else "No track selected")
+        self.layout_name.setText(track.layout if track else "")
+        self.layout_name.setVisible(track is not None)
+        self.about.setText(HINT)
         folder = self.tab.server_dir
         self.map.show_map(read_map(folder, track) if track and folder else None)
         if track:
@@ -123,8 +144,6 @@ class TracksPage(RacePage):
             self.weather.addItem("Any weather", "")
             for weather, name in self.tab.weathers(track.id).items():
                 self.weather.addItem(name, weather)
-            # The map takes room from the list, which can hide the selected row.
-            QTimer.singleShot(0, self.table, lambda: self.table.scrollTo(self.table.currentIndex()))
 
     def fill_add_menu(self) -> None:
         """All event loops, the one in use first."""
@@ -159,16 +178,15 @@ class TracksPage(RacePage):
 
     def update_buttons(self) -> None:
         tab, one = self.tab, self.shown_track is not None
-        self.play_button.setEnabled(tab.can_send and not tab.changing and one)
+        self.play_button.setVisible(one and tab.can_send)
+        self.play_button.setEnabled(not tab.changing)
         self.play_button.setText("Changing…" if tab.changing else "Play now")
         self.play_button.setToolTip(
             "Changes the track. Laps and other rules stay as they are, and so does the race type "
             "if the track allows it."
-            if tab.can_send and one
-            else "Select one track in the list first"
-            if tab.can_send
-            else "The server is not running"
         )
+        self.show_side(one or not self.compact)
+        self.map_button.setVisible(one and self.compact)
         self.weather.setVisible(one and tab.can_send)
         self.count.setVisible(not self.compact)
         self.add_button.setVisible(bool(self.shown_tracks))

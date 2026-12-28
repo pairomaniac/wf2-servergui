@@ -3,11 +3,18 @@ import shlex
 import signal
 import subprocess
 from collections.abc import Iterator
+from contextlib import suppress
 from pathlib import Path
+
+STEAMCMD = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz", "steamcmd.sh"
 
 
 def config_dir() -> Path:
     return Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "wf2-servergui"
+
+
+def cache_dir() -> Path:
+    return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "wf2-servergui"
 
 
 def set_app_id() -> None:
@@ -138,9 +145,23 @@ def run_helper(
     return result.returncode, result.stdout.decode("utf-8", "replace")
 
 
-def run_in_window(command: list[str]) -> int:
-    """Only Windows opens a window."""
-    return subprocess.run(command).returncode
+def start_hidden(command: list[str], home: Path) -> subprocess.Popen:
+    """Run a console program and read what it prints. It keeps its own files in `home`."""
+    home.mkdir(parents=True, exist_ok=True)
+    return subprocess.Popen(
+        command,
+        env={**os.environ, "HOME": str(home)},
+        stdin=subprocess.DEVNULL,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.DEVNULL,
+        start_new_session=True,
+    )
+
+
+def end_hidden(process: subprocess.Popen) -> None:
+    """End what start_hidden() started, with the programs that it started itself."""
+    with suppress(ProcessLookupError):
+        os.killpg(process.pid, signal.SIGKILL)
 
 
 def kill(pid: int) -> None:

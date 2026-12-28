@@ -10,6 +10,7 @@ from PySide6.QtCore import QEvent, QSignalBlocker, Qt
 from PySide6.QtGui import QColor
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QCheckBox,
     QComboBox,
     QDialog,
     QDialogButtonBox,
@@ -31,11 +32,20 @@ from PySide6.QtWidgets import (
 
 from wf2_servergui.core.cups import cup_loop_path, cup_loops
 from wf2_servergui.core.events import DEFAULT_LOOP, MAX_EVENTS, Event, EventLoop, loop_path
-from wf2_servergui.core.generator import LAPS, SETTINGS, Plan, usual_laps
+from wf2_servergui.core.generator import DERBY, LAPS, ORDERS, SETTINGS, Plan, usual_laps
 from wf2_servergui.core.tracks import DERBIES
 
 from . import theme
-from .event_editor import MODES, NUMBERS, EventEditor, fill, mode_name, note, set_number
+from .event_editor import (
+    MODES,
+    NUMBERS,
+    EventEditor,
+    fill,
+    mode_name,
+    note,
+    set_number,
+    short_types,
+)
 from .race_table import COLORS, rules_text
 from .row_button import RowButton, selected
 from .section import Section, SidePanel, labelled, pairs
@@ -49,6 +59,7 @@ TRACK, LAYOUT, GOOD_FOR, LAPS_COLUMN, OWN, EDIT = range(6)
 HEADERS = ["Track", "Layout", "Good for", "Laps", "Own settings", ""]
 END, REPLACE = "end", "replace"
 MOST = 500  # of one race type
+NO_TRACK = "No ticked track allows this."
 
 
 class GeneratorDialog(QDialog):
@@ -85,7 +96,10 @@ class GeneratorDialog(QDialog):
         grid = QGridLayout(many)
         grid.setColumnStretch(1, 1)
         allowed = {mode for track in self.tracks for mode in track.modes}
-        modes = [*(m for m in MODES if m in allowed), *sorted(allowed - MODES.keys())]
+        modes = [m for m in MODES if m in allowed and m not in DERBIES]
+        modes += sorted(allowed - MODES.keys())
+        if allowed.intersection(DERBIES):
+            modes.append(DERBY)
         self.counts: dict[str, QSpinBox] = {}
         self.reasons: dict[str, QLabel] = {}
         self.strips: dict[str, QFrame] = {}
@@ -95,21 +109,35 @@ class GeneratorDialog(QDialog):
             box = self.counts[mode] = QSpinBox()
             box.setRange(0, MOST)
             box.setValue(plan.counts.get(mode, 0))
-            box.setAccessibleName(mode_name(mode))
+            name = "Derby" if mode == DERBY else mode_name(mode)
+            box.setAccessibleName(name)
             box.valueChanged.connect(lambda value, mode=mode: self.write_count(mode, value))
-            reason = self.reasons[mode] = note("No ticked track allows this.")
+            reason = self.reasons[mode] = note(NO_TRACK)
             reason.setObjectName("problem")
             grid.addWidget(strip, 2 * row, 0)
-            grid.addWidget(QLabel(mode_name(mode)), 2 * row, 1)
+            grid.addWidget(QLabel(name), 2 * row, 1)
             grid.addWidget(box, 2 * row, 2)
             grid.addWidget(reason, 2 * row + 1, 1, 1, 2)
         self.color_strips()
+        kinds = QVBoxLayout()
+        kinds.setContentsMargins(0, 0, 0, 0)
+        kinds.setSpacing(4)
+        self.derbies: dict[str, QCheckBox] = {}
+        for mode in (m for m in DERBIES if m in allowed):
+            check = self.derbies[mode] = QCheckBox(mode_name(mode))
+            check.setChecked(mode in plan.derbies)
+            check.setToolTip("The derbies are shared out evenly among the ticked types")
+            check.toggled.connect(lambda on, mode=mode: self.write_derby(mode, on))
+            kinds.addWidget(check)
         self.total = QLabel()
         for column, label in ((1, QLabel("In all")), (2, self.total)):
             label.setStyleSheet("font-weight: bold;")
-            grid.addWidget(label, 2 * len(modes), column)
-        order = note("The order is mixed, with the derbies spread out.")
-        order.setObjectName("muted")
+            grid.addWidget(label, 2 * len(modes) + 1, column)
+        grid.addLayout(kinds, 2 * len(modes), 1, 1, 2)
+        self.order = QComboBox()
+        fill(self.order, ORDERS, plan.order)
+        self.order.currentIndexChanged.connect(self.write_order)
+        order = labelled("Order of the races", self.order)
 
         every = Section("Every race")
         self.numbers = {}
@@ -222,6 +250,13 @@ class GeneratorDialog(QDialog):
         self.plan.counts[mode] = value
         self.check()
 
+    def write_derby(self, mode: str, on: bool) -> None:
+        (self.plan.derbies.add if on else self.plan.derbies.discard)(mode)
+        self.check()
+
+    def write_order(self) -> None:
+        self.plan.order = self.order.currentData()
+
     def write_common(self, name: str, value: object) -> None:
         self.plan.common[name] = value
         self.show_own()
@@ -292,7 +327,7 @@ class GeneratorDialog(QDialog):
 
     def color_strips(self) -> None:
         for mode, strip in self.strips.items():
-            color = theme.current[COLORS.get(mode, "muted")]
+            color = theme.current["derby" if mode == DERBY else COLORS.get(mode, "muted")]
             strip.setStyleSheet(f"background: {color}; border: none;")
 
     def fill_table(self) -> None:
@@ -376,6 +411,8 @@ class GeneratorDialog(QDialog):
         for mode, reason in self.reasons.items():
             bad = mode in impossible
             reason.setVisible(bad)
+            if mode == DERBY:
+                reason.setText(NO_TRACK if plan.derbies else "Tick a type of derby.")
             box = self.counts[mode]
             if box.property("bad") != bad:
                 box.setProperty("bad", bad)
@@ -457,6 +494,9 @@ class LapsDelegate(QStyledItemDelegate):
 def track_table() -> QTableWidget:
     table = QTableWidget(0, len(HEADERS))
     table.setHorizontalHeaderLabels(HEADERS)
+    table.horizontalHeaderItem(LAPS_COLUMN).setToolTip(
+        f"From default_loop, or else from the cups that come with the server, or else {LAPS}"
+    )
     table.verticalHeader().hide()
     table.setShowGrid(False)
     table.setAlternatingRowColors(True)
@@ -474,12 +514,6 @@ def track_table() -> QTableWidget:
     header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
     header.setSectionResizeMode(OWN, QHeaderView.ResizeMode.Stretch)
     return table
-
-
-def short_types(modes: tuple[str, ...]) -> str:
-    """All derbies are allowed together, and their three names are long."""
-    names = ["Derby"] if set(modes) == set(DERBIES) else map(mode_name, modes)
-    return ", ".join(names)
 
 
 def memory_loop(strict: bool) -> EventLoop:

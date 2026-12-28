@@ -1,19 +1,27 @@
-"""Install and update the server with Valve's SteamCMD: no Steam, no account. Windows only."""
+"""Valve's SteamCMD: the newest build of the server, and on Windows also the server itself.
 
+It needs no Steam and no account.
+"""
+
+import re
 import sys
+import tarfile
 import zipfile
+from collections.abc import Callable
 from io import BytesIO
 from pathlib import Path
+from threading import Lock, Timer
 from urllib.request import urlopen
 
 from . import platform, steam
 from .control import ControlError
 from .process import EXECUTABLE, find_server
 
-AVAILABLE = sys.platform == "win32"  # on Linux the server needs Steam's Proton
-URL = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip"
+AVAILABLE = sys.platform == "win32"  # to install with: on Linux the server needs Steam's Proton
 FOLDER = "Wreckfest 2 Dedicated Server"
 ATTEMPTS = 3  # one can go to updating SteamCMD itself, one to "Missing configuration"
+CHECK_SECONDS = 120  # the first run also updates SteamCMD itself
+one_at_a_time = Lock()
 
 
 def program(server_dir: Path) -> Path:
@@ -21,11 +29,42 @@ def program(server_dir: Path) -> Path:
     return server_dir.parent / "steamcmd/steamcmd.exe"
 
 
-def install(server_dir: Path) -> Path:
-    """Download the server or its update. Takes minutes. Returns the folder."""
+def checker(server_dir: Path | None) -> Path:
+    """The SteamCMD to ask for the newest build with. It may not be there yet."""
+    if AVAILABLE and server_dir and program(server_dir).is_file():
+        return program(server_dir)
+    return platform.cache_dir() / "steamcmd" / platform.STEAMCMD[1]
+
+
+def newest_build(steamcmd: Path) -> str:
+    """Steam's id for the newest public version of the server. Raises ControlError."""
+    query = ("+app_info_update", "1", "+app_info_print", steam.SERVER_APP)
+    command = [str(steamcmd), "+login", "anonymous", *query, "+quit"]
+    with one_at_a_time:
+        prepare(steamcmd)
+        for _ in range(ATTEMPTS):
+            _, output = run(command, limit=CHECK_SECONDS)
+            if found := public_build(output):
+                return found
+    raise ControlError(f"Steam did not say what the newest build is. {see_log(steamcmd)}")
+
+
+def public_build(output: str) -> str:
+    """From the answer to app_info_print. Empty if it is not there."""
+    match = re.search(r'"branches"\s*\{\s*"public"\s*\{[^{}]*?"buildid"\s+"(\d+)"', output)
+    return match[1] if match else ""
+
+
+def is_newer(newest: str, installed: str) -> bool:
+    return newest.isdigit() and installed.isdigit() and int(newest) > int(installed)
+
+
+def install(server_dir: Path, progress: Callable[[str], None] = lambda _: None) -> Path:
+    """Download the server or its update. Takes minutes. Returns the folder.
+
+    `progress` gets the percentage as text, if SteamCMD says it.
+    """
     steamcmd = program(server_dir)
-    if not str(steamcmd).isascii():
-        raise ControlError("SteamCMD needs a folder whose path has no letters such as ä or é.")
     libraries = [(library / "steamapps").resolve() for library in steam.libraries()]
     if any(library in server_dir.resolve().parents for library in libraries):
         raise ControlError("That folder belongs to Steam. Choose one outside its steamapps folder.")
@@ -38,19 +77,65 @@ def install(server_dir: Path) -> Path:
         *("+app_update", steam.SERVER_APP, "validate"),
         "+quit",
     ]
-    try:
-        if server_dir.exists() and find_server(server_dir):
+    with one_at_a_time:
+        try:
+            running = server_dir.exists() and find_server(server_dir)
+        except OSError as error:
+            raise ControlError(str(error)) from error
+        if running:
             raise ControlError("Stop the server first.")
-        if not steamcmd.is_file():
-            with urlopen(URL, timeout=30) as answer:
-                archive = zipfile.ZipFile(BytesIO(answer.read()))
-            archive.extract(steamcmd.name, steamcmd.parent)
+        prepare(steamcmd)
         for _ in range(ATTEMPTS):
-            if platform.run_in_window(command) == 0 and (server_dir / EXECUTABLE).is_file():
+            if run(command, progress)[0] == 0 and (server_dir / EXECUTABLE).is_file():
                 return server_dir
-    except (OSError, KeyError, zipfile.BadZipFile) as error:
-        raise ControlError(f"SteamCMD could not be used: {error}") from error
     raise ControlError(
-        f"SteamCMD did not finish. Its log is in {steamcmd.parent / 'logs'}. Trying again goes on "
-        "from where it stopped."
+        f"SteamCMD did not finish. {see_log(steamcmd)} Trying again goes on from where it stopped."
     )
+
+
+def see_log(steamcmd: Path) -> str:
+    return f"Its log is in {steamcmd.parent / 'logs'}."
+
+
+def prepare(steamcmd: Path) -> None:
+    """Download SteamCMD if it is not there. Raises ControlError."""
+    if not str(steamcmd).isascii():
+        raise ControlError("SteamCMD needs a folder whose path has no letters such as ä or é.")
+    if steamcmd.is_file():
+        return
+    url, _ = platform.STEAMCMD
+    try:
+        with urlopen(url, timeout=30) as answer:
+            data = BytesIO(answer.read())
+        steamcmd.parent.mkdir(parents=True, exist_ok=True)
+        if url.endswith(".zip"):
+            zipfile.ZipFile(data).extract(steamcmd.name, steamcmd.parent)
+        else:
+            with tarfile.open(fileobj=data) as archive:
+                archive.extractall(steamcmd.parent, filter="data")
+    except (OSError, KeyError, zipfile.BadZipFile, tarfile.TarError) as error:
+        raise ControlError(f"SteamCMD could not be downloaded: {error}") from error
+
+
+def run(
+    command: list[str], progress: Callable[[str], None] = lambda _: None, limit: int = 0
+) -> tuple[int, str]:
+    """Returns the exit code and what it printed. Raises ControlError."""
+    try:
+        process = platform.start_hidden(command, Path(command[0]).parent / "home")
+    except OSError as error:
+        raise ControlError(f"SteamCMD could not be used: {error}") from error
+    timer = Timer(limit, platform.end_hidden, (process,)) if limit else None
+    if timer:
+        timer.start()
+    lines = []
+    try:
+        with process:
+            for raw in process.stdout:
+                lines.append(raw.decode("utf-8", "replace"))
+                if match := re.search(r"downloading, progress: (\d+)", lines[-1]):
+                    progress(match[1])
+    finally:
+        if timer:
+            timer.cancel()
+    return process.returncode, "".join(lines)
