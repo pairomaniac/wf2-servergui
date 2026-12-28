@@ -183,7 +183,7 @@ class EventEditor(QGroupBox):
         self.track.setVisible(track is not None)
         allowed = track.modes if track else ()
         self.choices["mode"] = {
-            mode: label for mode, label in MODES.items() if not allowed or mode in allowed
+            mode: MODES.get(mode, f"{mode} (unknown)") for mode in allowed or MODES
         }
         # What the server uses when the file has no value.
         usual = {"mode": allowed[0] if allowed else "", "damage": "normal"}

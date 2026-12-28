@@ -2,6 +2,7 @@ import copy
 import json
 import shutil
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -630,6 +631,17 @@ def test_race_type_of_another_track_is_kept(editing):
     editing.table.selectRow(0)
     assert editing.editor.combos["mode"].currentText() == "Deathmatch (not here)"
     assert editing.loop().get(0, "mode") == "deathmatch"
+
+
+def test_new_race_type_of_a_track_is_offered(editing):
+    editor = editing.editor
+    track = editor.tracks["track01_1"]
+    editor.tracks["track01_1"] = replace(track, modes=("bangerrace", "newrace"))
+    editor.load(editing.loop(), 0)
+    types = editor.combos["mode"]
+    assert [types.itemText(i) for i in range(types.count())] == [
+        "Banger Racing", "newrace (unknown)"
+    ]
 
 
 def order(editing):
