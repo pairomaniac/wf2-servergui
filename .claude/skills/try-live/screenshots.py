@@ -50,7 +50,7 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     window.tabs.setCurrentWidget(window.log)
     lab.wait(0.3)
     window.log.note.setText("~/Wreckfest 2/server.log")
-    window.grab().save(str(out / "log.png"))
+    lab.save_picture(out / "log.png")
     lab.stop()
 for path in sorted(out.glob("*.png")):
     old = QImage(str(REPO / "assets/readme" / path.name))

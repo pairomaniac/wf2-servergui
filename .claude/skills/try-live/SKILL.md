@@ -66,5 +66,6 @@ Players, online mode and Windows cannot be tried this way. Say so in the answer.
 Put what was seen into `docs/FORMATS.md` with its source mark. After a server update run
 `tools/check_server.py` first: it compares every value the app can write.
 
-Retake them after any change to the top bar, colours or texts. The script lists which pictures differ from `assets/readme/`. Look at those and copy them there. `log.png`
+Their corners are round and see-through: save pictures for the README with
+`lab.picture` or `lab.save_picture`, not with `grab`. Retake them after any change to the top bar, colours or texts. The script lists which pictures differ from `assets/readme/`. Look at those and copy them there. `log.png`
 and `roles-and-bans.png` always differ by their times. They use made-up names and IDs.

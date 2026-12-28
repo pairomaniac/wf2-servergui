@@ -332,7 +332,9 @@ They are drawings, not screenshots. Where they differ from this text, the text i
 
 Style: plain and dense, like a normal desktop program.
 
-- Square corners, thin borders, normal checkboxes. No pills, rounded cards or toggle switches.
+- Slightly rounded corners, thin borders, normal checkboxes. No pills or toggle switches. The corners were square in the
+  mockups, and the user asked for round ones on 29 December 2026. `SIZES` in `ui/theme.py` has how round: `round` for
+  buttons, fields and panels, `slight` for ticks and tables. Rows inside a table stay square.
 - Sections have a bold heading with a line after it. Labels are above their fields. Numbers have − and + buttons.
 - Colours stay close to `ui/theme.py`. Orange stays for the main action and the open tab. *Add races* is also orange.
 - It stays Qt Widgets with the Fusion style, on Windows and Linux.

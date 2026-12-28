@@ -67,7 +67,9 @@ DARK = {
     "notice_text": "#f5dcb2",
 }
 USUAL_HEIGHT = 18  # of a line of text, in pixels
-SIZES = {"icon": 12, "box": 16, "touch": 24, "step": 26, "heading": 30}  # in the style sheet
+SIZES = {  # in the style sheet. The last two are how round the corners are
+    "icon": 12, "box": 16, "touch": 24, "step": 26, "heading": 30, "round": 5, "slight": 3,
+}
 ORANGE = "#e8912d"  # where a dragged row lands, the first three places
 current = LIGHT  # for what is painted by the app itself
 symbols: dict[str, str] = {}  # their addresses
@@ -77,7 +79,7 @@ STYLE = """
 #notice, #problem {{ background: {notice}; border-left: 4px solid {notice}; }}
 #problem {{ border-left-color: {danger}; }}
 #notice QLabel, #problem QLabel {{ color: {notice_text}; }}
-#panel {{ background: {panel}; border: 1px solid {border}; }}
+#panel {{ background: {panel}; border: 1px solid {border}; border-radius: {round}px; }}
 #bottom {{ border-top: 1px solid {border}; }}
 QLabel#muted {{ color: {muted}; }}
 QLabel#problem {{ color: {danger}; }}
@@ -103,15 +105,27 @@ QTabBar::tab {{
 }}
 QTabBar::tab:hover, QTabBar::tab:focus {{ color: {text}; }}
 QTabBar::tab:selected {{ color: {text}; border-bottom-color: {tab}; }}
-QTabBar::tab:selected:focus {{ background: {header}; }}
+QTabBar::tab:selected:focus {{
+    background: {header};
+    border-top-left-radius: {round}px; border-top-right-radius: {round}px;
+}}
 QTabBar::tab:disabled {{ color: {disabled}; }}
 
 #sidebar {{ background: {window}; border: none; outline: none; }}
 #sidebar::item {{ padding: 0 6px; }}
+#sidebar::item:first {{
+    border-top-left-radius: {round}px; border-bottom-left-radius: {round}px;
+}}
+#sidebar::item:last {{
+    border-top-right-radius: {round}px; border-bottom-right-radius: {round}px;
+}}
+#sidebar::item:only-one {{ border-radius: {round}px; }}
 #sidebar::item:hover:!selected {{ background: {header}; }}
 #sidebar::item:selected {{ background: {highlight}; color: #ffffff; }}
 #sidebar::branch {{ background: {window}; }}
-QTableView, QListView {{ border: 1px solid {border}; outline: none; }}
+QTableView, QListView {{
+    border: 1px solid {border}; border-radius: {slight}px; outline: none;
+}}
 QListView::item {{ padding: 4px 0; }}
 QDialogButtonBox, QMessageBox {{ dialogbuttonbox-buttons-have-icons: 0; }}
 QHeaderView {{ background: {header}; border: none; }}
@@ -123,6 +137,7 @@ QHeaderView::section {{
 
 QLineEdit, QPlainTextEdit, QAbstractSpinBox, QComboBox {{
     background: {input}; color: {text}; border: 1px solid {field}; padding: 5px 6px;
+    border-radius: {round}px;
 }}
 QPlainTextEdit {{ padding: 1px 2px; }}
 QAbstractSpinBox {{ padding: 4px 0 4px 4px; }}
@@ -142,6 +157,7 @@ QComboBox::down-arrow:disabled {{ image: url({down_off}); }}
 QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{
     subcontrol-origin: padding; subcontrol-position: center right;
     width: {step}px; height: {touch}px; border: none; background: transparent;
+    border-radius: {slight}px;
 }}
 QAbstractSpinBox::down-button {{ right: {step}px; }}
 QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {{ background: {header}; }}
@@ -156,6 +172,7 @@ QCheckBox {{ spacing: 8px; min-height: {touch}px; }}
 QCheckBox:focus {{ color: {link}; }}
 QCheckBox::indicator, QAbstractItemView::indicator {{
     width: {box}px; height: {box}px; border: 1px solid {muted}; background: {input};
+    border-radius: {slight}px;
 }}
 QCheckBox::indicator:checked, QAbstractItemView::indicator:checked {{
     background: {highlight}; border-color: {highlight}; image: url({check});
@@ -171,6 +188,7 @@ QCheckBox::indicator:checked:disabled, QAbstractItemView::indicator:checked:disa
 /* The same size in every state: a button keeps the width that it was first given. */
 QPushButton {{
     background: {button}; color: {text}; border: 1px solid {field}; padding: 6px 16px;
+    border-radius: {round}px;
 }}
 QPushButton:hover {{ background: {base}; }}
 QPushButton:pressed {{ background: {border}; }}

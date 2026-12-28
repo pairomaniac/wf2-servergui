@@ -19,6 +19,8 @@ if os.environ.get("WAYLAND_DISPLAY") or os.environ.get("XAUTHORITY", "").startsw
     raise SystemExit("Run this through run.sh: Wine would open windows on the user's desktop.")
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
 
+from PySide6.QtCore import QRectF, Qt  # noqa: E402
+from PySide6.QtGui import QBrush, QImage, QPainter  # noqa: E402
 from PySide6.QtWidgets import QApplication  # noqa: E402
 
 from wf2_servergui.core import platform  # noqa: E402
@@ -26,6 +28,7 @@ from wf2_servergui.core.platform import linux  # noqa: E402
 from wf2_servergui.core.settings import Settings, load_settings, save_settings  # noqa: E402
 
 REPO = Path(__file__).resolve().parents[3]
+CORNER = 10  # of the pictures, in the window's pixels
 
 
 class Lab:
@@ -125,7 +128,22 @@ class Lab:
         assert self.window.tabs.currentWidget() is tab, "not a page of the window"
         self.window.message = ""
         self.wait(0.3)
-        self.window.grab().save(str(path))
+        self.save_picture(path)
+
+    def save_picture(self, path):
+        """The window as it is now, with round and see-through corners."""
+        shot = self.window.grab()
+        whole, ratio = QRectF(shot.rect()), shot.devicePixelRatio()
+        shot.setDevicePixelRatio(1)
+        picture = QImage(shot.size(), QImage.Format.Format_ARGB32_Premultiplied)
+        picture.fill(Qt.GlobalColor.transparent)
+        painter = QPainter(picture)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(QBrush(shot))
+        painter.drawRoundedRect(whole, CORNER * ratio, CORNER * ratio)
+        painter.end()
+        picture.save(str(path))
 
     def __exit__(self, *_):
         for pid, _arguments in list(self.processes()):

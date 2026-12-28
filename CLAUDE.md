@@ -45,5 +45,7 @@ and the open questions. Ask about an open question, do not guess.
   A function needs that only if its name does not say it.
 - Docs: plain English. Say what a thing does first, then how. One point per sentence.
   Keep every id, path, limit and number exact.
+- README pictures come from the skill `try-live` (`screenshots.py`), which rounds their corners like the app's. Retake
+  them when the look changes.
 - The README is for people running a server: no project history, no session details.
 - Docs state only what has been seen, tested or read, with its source. Mark anything untested as such.
