@@ -246,6 +246,7 @@ have been noticed.
 - `telemetry/TelemetryDataFormatPino.h` lists the game's race types by number (R). Besides the seven on the tracks it has
   folk race, time trial, team derby and team deathmatch. Their ids are not known. 26 guesses, such as `folkrace`,
   `timetrial`, `teamderby` and `teamdeathmatch`, were rejected as "Invalid game mode id" (U).
+  Its comments give each revision a month: team derby and team deathmatch came in revision 7, December 2026 (R).
 
 ### Track maps
 

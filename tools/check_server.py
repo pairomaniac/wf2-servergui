@@ -34,6 +34,9 @@ PORT = 30390
 START_SECONDS = 60
 NOT_ENFORCED = ("bots",)  # the server keeps higher values in the file
 COMMANDS = ("cup", "damage", "eventloop", "level", "roles", "shutdown")  # what the GUI sends
+HEADER = "telemetry/TelemetryDataFormatPino.h"  # Bugbear numbers the game's race types in it
+LAST_IN_HEADER = 10  # team deathmatch. 255 is "other".
+NOT_YET = ("folkrace", "timetrial", "teamderby", "teamdeathmatch")  # guessed ids, not accepted
 NOT_GIVEN = ("invalid", "default")  # listed by the server, but not roles to give
 CUP_FLAGS = " | ".join(cups.FLAGS)
 CONFIG = {
@@ -162,7 +165,7 @@ def race(track, mode, part="", key="", value=None):
 
 def make_races(tracks, sets, damage):
     """Return [(what is tested, track, event, part, key, value sent, whether it should stay)]."""
-    modes = {mode for track in tracks for mode in track.modes}.union(*MODES.values())
+    modes = {mode for track in tracks for mode in track.modes}.union(*MODES.values(), NOT_YET)
     result = []
     for track in tracks:
         for mode in sorted(modes):
@@ -203,6 +206,12 @@ def check(root, folder, proton):
     found += [f"{track.id}: no map" for track in tracks if not read_map(folder, track)]
     if not any(track.modes == MODES[1] for track in tracks):
         raise Failed("No racing track could be read, so nothing can be compared.")
+    header = (folder / HEADER).read_text("utf-8", "replace")
+    found += [
+        f"new race type in the telemetry header: {name}"
+        for name, number in re.findall(r"GAME_MODE_(\w+) = (\d+)", header)
+        if LAST_IN_HEADER < int(number) < 255
+    ]
     sets = {**BUILT_IN_AI_SETS, **ai_sets(folder), **events.shipped_ai_sets(folder)}
 
     server = Server(root, "values", folder, proton, make_config("check", 1, 0))

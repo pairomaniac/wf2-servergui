@@ -22,7 +22,8 @@ CI runs lint and tests on Ubuntu and Windows. They never start a Wreckfest 2 ser
 
 `check_server.py` starts four throwaway servers, one after the other, on UDP port 30390. It takes about 25
 seconds, lists what differs and ends with code 1 if anything does. It has been run on Linux only. It cannot
-find new race types, flags or start orders, except race types that the server's own event loops use.
+find new flags or start orders. It finds new race types only in Bugbear's telemetry header and the server's own event
+loops, and tells when a guessed id of the four unused ones starts to work.
 
 ## The console helper
 
