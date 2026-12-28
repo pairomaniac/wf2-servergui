@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
+    QFileDialog,
     QInputDialog,
     QMessageBox,
     QPushButton,
@@ -140,6 +141,23 @@ class User:
         QApplication.processEvents()
 
 
+def make_files(folder):
+    """Files to import: good ones, a broken one and one that is not there."""
+    folder.mkdir()
+    race = {"level": [{"level id": "track01_1"}]}
+    cups = [{"cup name": f"Theirs {n}", "event loop": f"loop{n}.becl"} for n in range(3)]
+    texts = {
+        "loop1.becl": json.dumps({"events": [race]}),
+        "loop2.becl": json.dumps({"events": [race, race]}),
+        "broken.becl": "no",
+        "friend.ccnl": json.dumps({"cups": cups}),
+        "broken.ccnl": "no",
+    }
+    for name, text in texts.items():
+        (folder / name).write_text(text, "utf-8")
+    return [str(folder / name) for name in (*texts, "gone.becl")]
+
+
 @pytest.mark.parametrize("seed", range(FIRST, FIRST + SESSIONS))
 def test_spam(window, editing, save_dir, processes, monkeypatch, seed):  # noqa: F811
     random.seed(seed)
@@ -155,10 +173,19 @@ def test_spam(window, editing, save_dir, processes, monkeypatch, seed):  # noqa:
     monkeypatch.setattr(
         QInputDialog,
         "getText",
-        lambda *_: (f"loop{user.random.randint(0, 5)}", user.random.random() < 0.8),
+        lambda *_, **__: (f"loop{user.random.randint(0, 5)}", user.random.random() < 0.8),
     )
     for dialog in (GeneratorDialog, RulesDialog, CarsDialog, PointsDialog):
         monkeypatch.setattr(dialog, "exec", lambda self: user.answer(self))
+
+    friend = make_files(save_dir.parent / "friend")
+    monkeypatch.setattr(
+        QFileDialog,
+        "getOpenFileNames",
+        lambda *_: (user.random.sample(friend, user.random.randint(0, len(friend))), ""),
+    )
+    monkeypatch.setattr(QMessageBox, "information", lambda *_: None)
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: user.random.choice(box.buttons()).click())
 
     page = editing.loops_page
     window.tabs.setCurrentWidget(editing)
