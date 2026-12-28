@@ -338,6 +338,20 @@ def test_force_stop_asks_first(window, processes, monkeypatch):
     assert killed == [5]
 
 
+def test_start_button_is_as_wide_when_disabled(window):
+    """It kept the narrower width of its disabled state, which cut the text."""
+    theme.apply(QApplication.instance(), False)
+    button = window.start_button
+    widths = set()
+    for enabled in (False, True):
+        button.setEnabled(enabled)
+        button.ensurePolished()
+        button.setText(button.text() + ".")  # the width is worked out again
+        button.setText("Start server")
+        widths.add(button.sizeHint().width())
+    assert len(widths) == 1
+
+
 def test_no_start_with_unsaved_changes(window):
     window.server.port.setValue(30200)
     assert not window.start_button.isEnabled()

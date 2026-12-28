@@ -48,10 +48,12 @@ QTabBar::tab {{
 QTabBar::tab:hover {{ color: {text}; }}
 QTabBar::tab:selected {{ color: {text}; border-bottom-color: #e8912d; }}
 QTabBar::tab:disabled {{ color: {disabled}; }}
-QPushButton#primary:enabled {{
-    background: #f2a942; color: #2a1c08; border: 1px solid #c97f1e;
+/* The same size when disabled: a button keeps the width that it was first given. */
+QPushButton#primary {{
+    background: {button}; color: {disabled}; border: 1px solid {border};
     border-radius: 3px; padding: 5px 14px;
 }}
+QPushButton#primary:enabled {{ background: #f2a942; color: #2a1c08; border-color: #c97f1e; }}
 QPushButton#primary:enabled:hover {{ background: #f6b75c; }}
 QPushButton#primary:enabled:pressed {{ background: #dd9430; }}
 QPushButton#primary:enabled:focus {{ border: 2px solid #8a5410; padding: 4px 13px; }}
