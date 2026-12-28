@@ -202,9 +202,7 @@ The README lists these for users. None of it is built. The order is a suggestion
    - Only while the server is stopped. Files are renamed to `.bak`, never deleted.
    - The user's own event loops stay.
    - The password and the name go too, so an online server must not start again by itself.
-7. **Generate an event loop.** The idea is from wreckevents.com: common settings, then a table of tracks with laps, own
-   settings and a tick to include the track. Then the length and how often derbies, Chase and waypoint races come up.
-   The *Tracks* page has the layouts already. The result is a normal event loop.
+7. **Generate an event loop.** See *Event loop generator* below. Build it after the new layout.
 8. **Import a `.becl` file** with a button. Copying it into the save folder works now.
 9. **Remote servers over SSH.** `olawton/wreckfest-2-headless-server` runs the server with real standard input and
    output. It injects a DLL and has no licence, so read it only as a reference.
@@ -278,6 +276,28 @@ Build order. Test and commit each step by itself:
 4. Server, and Roles & Bans.
 5. Small windows.
 6. New README pictures, and a check on Windows.
+
+## Event loop generator
+
+The user approved this on 28 December 2026. It is not built. The mockups are `generator-*.png` in
+`docs/reference/mockups/`, drawn by `generator.py`. The idea is from wreckevents.com.
+
+It is a window of its own. It opens from the **+** beside *Event loops* and from the **⋯** menu of an open loop.
+
+- *Put the races in*: a new event loop with a name, or an existing one. For an existing one it asks whether to add the
+  races at the end or replace the old ones.
+- *How many races*: a number for each race type, and the total.
+- *Order*: such as mixed, with the derbies spread out. The other choices are not decided.
+- *Every race*: bots, time limit, damage and rules for all races.
+- *Tracks*: every layout with a tick, the race types it allows, its laps and its own settings. Own settings replace the
+  common ones. There is a search field, *Tick all* and *Untick all*.
+
+Rules:
+
+- Use every ticked track once before one is repeated. Avoid the same track twice in a row where possible.
+- A race type that no ticked track allows gets a red number and a reason. Nothing is generated until that is corrected.
+- The result is a normal event loop, open in the Events tab and not saved until *Save*.
+- *Generate again…* opens the window with the same choices.
 
 ## Open questions
 
