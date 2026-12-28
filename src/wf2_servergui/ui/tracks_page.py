@@ -46,6 +46,7 @@ class TracksPage(RacePage):
         self.add_menu = QMenu(self)
         self.add_menu.aboutToShow.connect(self.fill_add_menu)
         self.add_button.setMenu(self.add_menu)
+        self.add_button.setProperty("opensMenu", True)  # room for the arrow
         for widget in (self.type_filter, self.weather, self.play_button, self.add_button):
             self.top.addWidget(widget)
         self.about = text_label()  # the selected track

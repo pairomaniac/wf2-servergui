@@ -7,7 +7,6 @@ from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
     QFormLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -24,6 +23,7 @@ from wf2_servergui.core.steam import TESTED_BUILD, is_steams, protons, server_bu
 from wf2_servergui.core.update import NAME, PROJECT, VERSION
 
 from .notice import running_note
+from .section import Section, panel
 
 FOLDERS = [
     ("server_dir", "Server", Settings.find_server),
@@ -40,8 +40,9 @@ class SettingsTab(QWidget):
         super().__init__()
         self.edits: dict[str, QLineEdit] = {}
         self.buttons = []
-        folders = QGroupBox("Folders (empty = automatic)")
+        folders = Section("Folders (empty = automatic)")
         form = QFormLayout(folders)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         for key, label, _ in FOLDERS:
             edit = QLineEdit()
             edit.setClearButtonEnabled(True)
@@ -73,8 +74,9 @@ class SettingsTab(QWidget):
         row.addWidget(self.update_button)
         form.addRow("Server build", row)
 
-        launch = QGroupBox("Launch")
+        launch = Section("Launch")
         form = QFormLayout(launch)
+        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapAllRows)
         self.extra = QLineEdit()
         self.extra.setPlaceholderText("Example: --disable-eventloop")
         self.extra.textChanged.connect(self.changed)
@@ -86,7 +88,7 @@ class SettingsTab(QWidget):
         form.addRow("Runs", self.runs)
         self.changed.connect(self.show_found)
 
-        copy = QGroupBox("Config export")
+        copy = Section("Config export")
         row = QHBoxLayout(copy)
         text = QLabel("The settings, event loops, cups, roles and bans in one zip file.")
         text.setWordWrap(True)
@@ -95,7 +97,7 @@ class SettingsTab(QWidget):
         self.export_button.clicked.connect(self.export)
         row.addWidget(self.export_button)
 
-        about = QGroupBox("About")
+        about = Section("About")
         row = QHBoxLayout(about)
         self.about = QLabel(f'{NAME} {VERSION} · <a href="{PROJECT}">Project page on GitHub</a>')
         self.about.setOpenExternalLinks(True)
@@ -104,11 +106,7 @@ class SettingsTab(QWidget):
         self.running_note = running_note("these settings")
         layout = QVBoxLayout(self)
         layout.addWidget(self.running_note)
-        layout.addWidget(folders)
-        layout.addWidget(launch)
-        layout.addWidget(copy)
-        layout.addWidget(about)
-        layout.addStretch()
+        layout.addWidget(panel(folders, launch, copy, about), 1)
 
     def load(self, settings: Settings) -> None:
         self.settings = settings

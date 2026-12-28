@@ -21,6 +21,7 @@ class Notice(QFrame):
         self.closed = False
         if closable:
             cross = QPushButton("×")
+            cross.setObjectName("cross")
             cross.setFixedWidth(28)
             cross.setToolTip("Hide for now")
             cross.setAccessibleName("Hide")

@@ -54,6 +54,11 @@ key art: slate blue for the top bar and selections, dust greys for the backgroun
 main action (*Start server*, *Save*) and the open tab. Buttons that remove, delete or reset have a red border. The logo uses the game's
 wordmark and key art. No other game images are shipped.
 
+- A style sheet takes symbols only from files. The tick, the arrow and − and + are drawn at start, in the colours of
+  the set, into a temporary folder that is removed when the app ends.
+- `ui/section.py` has the heading with a line, and the panel with a thin border.
+- No page may need more than the first window's size, or the window grows when the page opens. A test checks it.
+
 ## Name and notices
 
 The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only for the command, files and repository.
@@ -228,8 +233,8 @@ Not planned: defaults that races can override, a web page for remote control, an
 
 ## New layout
 
-The user chose this on 28 December 2026 from drawn mockups. The build order below says what is built. The mockups are in
-`docs/reference/mockups/`, which git ignores, so they are only on the author's computer. `plain.py` there draws them.
+The user chose this on 28 December 2026 from drawn mockups. The build order below says what is built. The mockups
+are in `docs/reference/mockups/`, which git ignores, so they are only on the author's computer. `plain.py` there draws them.
 They are drawings, not screenshots. Where they differ from this text, the text is right.
 
 Style: plain and dense, like a normal desktop program.
@@ -271,7 +276,8 @@ fill the window, with *All races* to go back and arrows to the next race.
 Build order. Test and commit each step by itself:
 
 1. Done: `ui/events_tab.py` is split into event loops, cups and tracks. Nothing visible changed.
-2. The style for the whole app. Then show the user the real app before going on.
+2. Built, and not yet seen by the user: the style for the whole app. Show the user the real app before going on. Labels
+   are above their fields only in Settings. The other pages get that with their new layout.
 3. The new Events tab with cups: list, settings on the right, rules, dragging, *Shuffle*.
 4. Server, and Roles & Bans.
 5. Small windows.

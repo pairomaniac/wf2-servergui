@@ -1,5 +1,6 @@
 import copy
 import json
+import re
 import shutil
 import sys
 import time
@@ -8,7 +9,8 @@ from dataclasses import replace
 from pathlib import Path
 
 import pytest
-from PySide6.QtCore import QLocale, QPoint, QPointF, Qt
+from PySide6.QtCore import QEvent, QLocale, QPoint, QPointF, Qt
+from PySide6.QtGui import QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
@@ -77,6 +79,8 @@ def window(save_dir):
     yield window
     window.hide()
     window.deleteLater()
+    # Without an event loop it would stay, and every change of style would do them all.
+    app.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 def stored(save_dir):
@@ -1084,18 +1088,26 @@ def test_start_and_end_cup(window, cups, processes, monkeypatch):
     wait_until(lambda: not window.changing)
 
 
-@pytest.mark.parametrize("dark", [False, True])
-def test_theme(window, dark):
+@pytest.fixture
+def styled(window):
+    """The app's own style, which the other tests go without."""
     app = QApplication.instance()
     style, palette = app.style().name(), app.palette()
-    try:
-        theme.apply(app, dark)
-        assert (app.palette().window().color().lightness() < 128) == dark
-        assert not window.grab().isNull()
-    finally:
-        app.setStyleSheet("")
-        app.setStyle(style)
-        app.setPalette(palette)
+    theme.apply(app, False)
+    yield
+    app.setStyleSheet("")
+    app.setStyle(style)
+    app.setPalette(palette)
+
+
+@pytest.mark.parametrize("dark", [False, True])
+def test_theme(window, styled, dark):
+    app = QApplication.instance()
+    theme.apply(app, dark)
+    assert (app.palette().window().color().lightness() < 128) == dark
+    assert not window.grab().isNull()
+    symbols = re.findall(r"url\((.*?)\)", app.styleSheet())
+    assert symbols and all(QImage(symbol).width() == 12 for symbol in symbols)
 
 
 ID = 76561190000000001 + 10**10  # beyond 2^53, not a real account
@@ -2223,6 +2235,27 @@ def test_long_name_does_not_widen_the_window(window, editing, points):
     before = width()
     editing.page.title.setText("long name " * 50)
     assert editing.page.title.isVisible() and width() == before
+
+
+def test_every_page_fits_the_first_window(window, cups, styled):
+    """Opening a page must not make the window grow."""
+    size = window.size()
+    for tab in range(window.tabs.count()):
+        window.tabs.setCurrentIndex(tab)
+        for _ in range(20):
+            QApplication.processEvents()
+        assert window.size() == size, window.tabs.tabText(tab)
+
+
+def test_number_buttons_are_side_by_side(window, styled):
+    """The style sheet places them: plus at the right edge, minus beside it."""
+    box = window.server.port
+    QApplication.processEvents()
+    before, middle = box.value(), box.height() // 2
+    for from_right, value in ((12, before + 1), (34, before), (34, before - 1)):
+        place = QPoint(box.width() - from_right, middle)
+        QTest.mouseClick(box, Qt.MouseButton.LeftButton, pos=place)
+        assert box.value() == value
 
 
 def test_nothing_is_selected_when_tracks_open(window, editing):

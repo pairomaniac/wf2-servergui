@@ -7,7 +7,6 @@ from PySide6.QtWidgets import (
     QDoubleSpinBox,
     QFormLayout,
     QGridLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -37,6 +36,7 @@ from wf2_servergui.core.server_config import (
 from .duration import DurationBox
 from .event_editor import set_number
 from .notice import running_note
+from .section import Section, panel
 
 OPTIONS = {  # flag: (label, tooltip)
     "leader enabled": (
@@ -115,11 +115,11 @@ class ServerTab(QWidget):
         # (widget, section, key, type in the file, function that shows a value)
         self.fields: list[tuple[QWidget, str, str, type, Callable]] = []
 
-        identity = QGroupBox("Identity")
+        identity = Section("Identity")
         form = QFormLayout(identity)
         self.name = self.line("net", "name")
         self.description = QPlainTextEdit()
-        self.description.setFixedHeight(64)
+        self.description.setFixedHeight(54)
         self.description.textChanged.connect(
             lambda: self.write("net", "description", self.description.toPlainText())
         )
@@ -149,7 +149,7 @@ class ServerTab(QWidget):
         form.addRow("Public address", self.address)
         form.addRow("Log file name", self.log_file)
 
-        rotation = QGroupBox("Lobby")
+        rotation = Section("Lobby")
         form = QFormLayout(rotation)
         self.countdown = self.seconds("countdown time", COUNTDOWN)
         self.voting = self.seconds("voting time", VOTING)
@@ -159,7 +159,7 @@ class ServerTab(QWidget):
         for box in (self.port, self.countdown, self.voting):
             box.setFixedWidth(110)
 
-        flags = QGroupBox("Server flags")
+        flags = Section("Server flags")
         layout = QVBoxLayout(flags)
         self.flags: dict[str, QCheckBox] = {}
         for flag, (text, tip) in OPTIONS.items():
@@ -173,7 +173,7 @@ class ServerTab(QWidget):
         layout.addWidget(self.flag_note)
         layout.addStretch()
 
-        bans = QGroupBox("Moderation")
+        bans = Section("Moderation")
         grid = QGridLayout(bans)
         for column, kind in enumerate(BAN_KINDS, 1):
             grid.addWidget(label(kind.capitalize(), BAN_TIPS[kind]), 0, column)
@@ -193,11 +193,10 @@ class ServerTab(QWidget):
         layout = QGridLayout(self)
         self.running_note = running_note("these settings")
         layout.addWidget(self.running_note, 0, 0, 1, 2)
-        layout.addWidget(identity, 1, 0)
-        layout.addWidget(rotation, 2, 0)
-        layout.addWidget(flags, 1, 1, 2, 1)
-        layout.addWidget(bans, 3, 0, 1, 2)
-        layout.setRowStretch(4, 1)
+        layout.addWidget(panel(identity, rotation), 1, 0)
+        layout.addWidget(panel(flags), 1, 1)
+        layout.addWidget(panel(bans), 2, 0, 1, 2)
+        layout.setRowStretch(3, 1)
         layout.setColumnStretch(0, 3)
         layout.setColumnStretch(1, 2)
 

@@ -176,16 +176,13 @@ class MainWindow(QMainWindow):
         self.settings = SettingsTab()
         self.settings.update_server.connect(lambda: self.run_steamcmd(self.server_dir))
         self.settings.export.connect(self.export_config)
-        self.server_page = QScrollArea()
-        self.server_page.setWidgetResizable(True)
-        self.server_page.setFrameShape(QScrollArea.Shape.NoFrame)
-        self.server_page.setWidget(self.server)
+        self.server_page = scrolling(self.server)
         self.tabs = QTabWidget()
         self.tabs.addTab(self.server_page, "Server")
         self.tabs.addTab(self.events, "Events")
         self.tabs.addTab(self.roles, "Roles && Bans")
         self.tabs.addTab(self.log, "Log")
-        self.tabs.addTab(self.settings, "Settings")
+        self.tabs.addTab(scrolling(self.settings), "Settings")
 
         self.changes = QLabel()
         self.changes.setWordWrap(True)
@@ -194,7 +191,11 @@ class MainWindow(QMainWindow):
         self.save_button = QPushButton("Save")
         self.save_button.setObjectName("primary")
         self.save_button.clicked.connect(self.save)
-        bottom = QHBoxLayout()
+        foot = QFrame()
+        foot.setObjectName("bottom")
+        bottom = QHBoxLayout(foot)
+        bottom.setContentsMargins(12, 8, 12, 8)
+        bottom.setSpacing(6)
         bottom.addWidget(self.changes, 1)
         bottom.addWidget(self.revert_button)
         bottom.addWidget(self.save_button)
@@ -205,14 +206,10 @@ class MainWindow(QMainWindow):
         layout.setSpacing(0)
         layout.addWidget(bar)
         layout.addWidget(self.notice)
-        content = QVBoxLayout()
-        content.setContentsMargins(10, 8, 10, 10)
-        content.setSpacing(8)
-        bottom.setSpacing(6)
-        content.addWidget(self.tabs, 1)
-        content.addLayout(bottom)
-        layout.addLayout(content, 1)
+        layout.addWidget(self.tabs, 1)
+        layout.addWidget(foot)
         self.setCentralWidget(body)
+        self.tabs.setFocus()  # else the mode has it, and shows that
         WheelGuard(self)
 
         self.reload()
@@ -827,3 +824,12 @@ class MainWindow(QMainWindow):
                 event.ignore()
                 return
         event.accept()
+
+
+def scrolling(page: QWidget) -> QScrollArea:
+    """So that a high page does not keep the window from being small."""
+    area = QScrollArea()
+    area.setWidgetResizable(True)
+    area.setFrameShape(QScrollArea.Shape.NoFrame)
+    area.setWidget(page)
+    return area

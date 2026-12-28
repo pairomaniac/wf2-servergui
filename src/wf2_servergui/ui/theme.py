@@ -1,11 +1,18 @@
 """Colours after the game's key art: slate blue sky, dust, and orange for the main action."""
 
-from PySide6.QtCore import Qt
-from PySide6.QtGui import QColor, QPalette
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from PySide6.QtCore import QDir, QPointF, Qt
+from PySide6.QtGui import QColor, QImage, QPainter, QPalette, QPen
 from PySide6.QtWidgets import QApplication
 
 LIGHT = {
     "window": "#f0edea",
+    "panel": "#ffffff",
+    "header": "#e6e0db",
+    "input": "#ffffff",
+    "focus": "#386485",
     "base": "#ffffff",
     "alternate": "#f8f6f4",
     "button": "#faf9f7",
@@ -22,8 +29,12 @@ LIGHT = {
 }
 DARK = {
     "window": "#1c2024",
-    "base": "#2a3037",
-    "alternate": "#2f363d",
+    "panel": "#20252a",
+    "header": "#2b3239",
+    "input": "#1a1e22",
+    "focus": "#7ca9c1",
+    "base": "#20252a",
+    "alternate": "#262c32",
     "button": "#39424b",
     "text": "#e6e3e0",
     "muted": "#a59f9a",
@@ -42,43 +53,159 @@ STYLE = """
 #notice, #problem {{ background: {notice}; border-left: 4px solid {notice}; }}
 #problem {{ border-left-color: {danger}; }}
 #notice QLabel, #problem QLabel {{ color: {notice_text}; }}
+#panel {{ background: {panel}; border: 1px solid {border}; }}
+#bottom {{ border-top: 1px solid {border}; }}
 QLabel#muted {{ color: {muted}; }}
-#sidebar {{ background: {window}; border: none; outline: none; }}
-#sidebar::item {{ padding: 4px 6px; border-radius: 3px; }}
-#sidebar::item:hover:!selected {{ background: {alternate}; }}
-#sidebar::item:selected {{ background: {highlight}; color: #ffffff; }}
-#sidebar::branch {{ background: {window}; }}
-QGroupBox {{ border: none; margin-top: 16px; font-weight: bold; }}
-QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; padding: 2px 0; }}
+
+QGroupBox {{ border: none; margin-top: 24px; font-weight: bold; }}
+QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: -2px;
+    padding: 2px 0;
+}}
 QGroupBox * {{ font-weight: normal; }}
-QLabel#heading {{ font-weight: bold; }}
-QTabWidget::pane {{ border: 1px solid {border}; background: {window}; top: -1px; }}
-QComboBox {{ combobox-popup: 0; }}  /* a list that scrolls, not one as high as the screen */
+
+QTabWidget::pane {{ border: none; border-top: 1px solid {border}; }}
+QTabWidget::tab-bar {{ left: 4px; }}
 QTabBar::tab {{
-    padding: 7px 14px; color: {muted}; background: transparent;
+    padding: 8px 12px 6px; color: {muted}; background: transparent;
     border: none; border-bottom: 3px solid transparent;
 }}
-QTabBar::tab:hover {{ color: {text}; }}
+QTabBar::tab:hover, QTabBar::tab:focus {{ color: {text}; }}
 QTabBar::tab:selected {{ color: {text}; border-bottom-color: #e8912d; }}
 QTabBar::tab:disabled {{ color: {disabled}; }}
-/* The same size when disabled: a button keeps the width that it was first given. */
-QPushButton#primary {{
-    background: {button}; color: {disabled}; border: 1px solid {border};
-    border-radius: 3px; padding: 5px 14px;
+
+#sidebar {{ background: {window}; border: none; outline: none; }}
+#sidebar::item {{ padding: 4px 6px; }}
+#sidebar::item:hover:!selected {{ background: {header}; }}
+#sidebar::item:selected {{ background: {highlight}; color: #ffffff; }}
+#sidebar::branch {{ background: {window}; }}
+QTableView, QListView {{ border: 1px solid {border}; outline: none; }}
+QListView::item {{ padding: 2px 0; }}
+QHeaderView {{ background: {header}; border: none; }}
+QHeaderView::section {{
+    background: {header}; color: {muted}; border: none; padding: 4px;
 }}
+
+QLineEdit, QPlainTextEdit, QAbstractSpinBox, QComboBox {{
+    background: {input}; color: {text}; border: 1px solid {border}; padding: 4px 6px;
+}}
+QPlainTextEdit {{ padding: 1px 2px; }}
+QAbstractSpinBox {{ padding: 3px 0 3px 4px; }}
+QComboBox {{ padding-left: 8px; }}
+QLineEdit:focus, QPlainTextEdit:focus, QAbstractSpinBox:focus, QComboBox:focus {{
+    border-color: {focus};
+}}
+QLineEdit:disabled, QPlainTextEdit:disabled, QAbstractSpinBox:disabled, QComboBox:disabled {{
+    background: {window}; color: {disabled};
+}}
+QComboBox {{ combobox-popup: 0; }}  /* a list that scrolls, not one as high as the screen */
+QComboBox::drop-down {{ border: none; width: 24px; }}
+QComboBox::down-arrow {{ image: url({down}); width: 12px; height: 12px; }}
+QComboBox::down-arrow:disabled {{ image: url({down_off}); }}
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {{
+    subcontrol-origin: padding; subcontrol-position: center right;
+    width: 22px; height: 18px; border: none; background: transparent;
+}}
+QAbstractSpinBox::down-button {{ right: 22px; }}
+QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {{ background: {header}; }}
+QAbstractSpinBox::up-arrow {{ image: url({plus}); width: 12px; height: 12px; }}
+QAbstractSpinBox::down-arrow {{ image: url({minus}); width: 12px; height: 12px; }}
+QAbstractSpinBox::up-arrow:disabled, QAbstractSpinBox::up-arrow:off {{ image: url({plus_off}); }}
+QAbstractSpinBox::down-arrow:disabled, QAbstractSpinBox::down-arrow:off {{
+    image: url({minus_off});
+}}
+
+QCheckBox {{ spacing: 8px; }}
+QCheckBox::indicator, QListView::indicator {{
+    width: 14px; height: 14px; border: 1px solid {muted}; background: {input};
+}}
+QCheckBox::indicator:checked, QListView::indicator:checked {{
+    background: {highlight}; border-color: {highlight}; image: url({check});
+}}
+QCheckBox::indicator:focus {{ border-color: {focus}; }}
+QCheckBox::indicator:disabled, QListView::indicator:disabled {{
+    background: {window}; border-color: {border};
+}}
+QCheckBox::indicator:checked:disabled, QListView::indicator:checked:disabled {{
+    image: url({check_off});
+}}
+
+/* The same size in every state: a button keeps the width that it was first given. */
+QPushButton {{
+    background: {button}; color: {text}; border: 1px solid {border}; padding: 5px 12px;
+    min-width: 50px;
+}}
+QPushButton:hover {{ background: {base}; }}
+QPushButton:pressed {{ background: {border}; }}
+QPushButton:focus, QPushButton:default {{ border-color: {focus}; }}
+QPushButton:disabled {{ background: {window}; color: {disabled}; border-color: {border}; }}
+QPushButton[opensMenu="true"] {{ padding-right: 26px; }}
+QPushButton::menu-indicator {{
+    image: url({down}); width: 12px; height: 12px;
+    subcontrol-origin: padding; subcontrol-position: center right; right: 8px;
+}}
+QPushButton::menu-indicator:disabled {{ image: url({down_off}); }}
+QPushButton#cross {{ padding: 5px 0; min-width: 0; }}
+QPushButton#danger:enabled {{ border-color: {danger}; }}
+QPushButton#danger:enabled:focus {{ border: 2px solid {danger}; padding: 4px 11px; }}
+#bar QPushButton, #bar QComboBox {{
+    background: rgba(255, 255, 255, 36); color: #ffffff; border-color: transparent;
+}}
+#bar QPushButton:hover, #bar QComboBox:hover {{ background: rgba(255, 255, 255, 60); }}
+#bar QPushButton:focus, #bar QComboBox:focus {{ border-color: #ffffff; }}
+#bar QPushButton:disabled, #bar QComboBox:disabled {{
+    background: rgba(255, 255, 255, 16); color: rgba(255, 255, 255, 110);
+}}
+#bar QComboBox::down-arrow {{ image: url({down_bar}); }}
+#bar QComboBox QAbstractItemView {{ background: {base}; color: {text}; }}
 QPushButton#primary:enabled {{ background: #f2a942; color: #2a1c08; border-color: #c97f1e; }}
 QPushButton#primary:enabled:hover {{ background: #f6b75c; }}
 QPushButton#primary:enabled:pressed {{ background: #dd9430; }}
-QPushButton#primary:enabled:focus {{ border: 2px solid #8a5410; padding: 4px 13px; }}
-QPushButton#danger {{
-    background: {button}; color: {disabled}; border: 1px solid {border};
-    border-radius: 3px; padding: 3px 6px; min-width: 66px;
-}}
-QPushButton#danger:enabled {{ color: {text}; border-color: {danger}; }}
-QPushButton#danger:enabled:hover {{ background: {base}; }}
-QPushButton#danger:enabled:pressed {{ background: {border}; }}
-QPushButton#danger:enabled:focus {{ border: 2px solid {danger}; padding: 2px 5px; }}
+QPushButton#primary:enabled:focus {{ border: 2px solid #8a5410; padding: 4px 11px; }}
 """
+# Lines on a square of 12 by 12. A style sheet takes its symbols only from files.
+SHAPES = {
+    "check": [[(2, 6.5), (5, 9.5), (10, 3)]],
+    "down": [[(2, 4), (6, 8), (10, 4)]],
+    "minus": [[(2, 6), (10, 6)]],
+    "plus": [[(2, 6), (10, 6)], [(6, 2), (6, 10)]],
+}
+SYMBOLS = {  # name in the style sheet: shape, colour
+    "check": ("check", "#ffffff"),
+    "check_off": ("check", "disabled"),
+    "down": ("down", "muted"),
+    "down_off": ("down", "disabled"),
+    "down_bar": ("down", "#ffffff"),
+    "minus": ("minus", "muted"),
+    "minus_off": ("minus", "disabled"),
+    "plus": ("plus", "muted"),
+    "plus_off": ("plus", "disabled"),
+}
+folder: TemporaryDirectory | None = None  # of the symbols, removed when the app ends
+
+
+def draw_symbols(colors: dict[str, str]) -> dict[str, str]:
+    """Returns the address of each symbol for the style sheet."""
+    global folder
+    if folder is None:
+        folder = TemporaryDirectory(prefix="wf2-servergui-", ignore_cleanup_errors=True)
+        QDir.setSearchPaths("symbols", [folder.name])  # no path with odd letters in the sheet
+    found = {}
+    for symbol, (shape, color) in SYMBOLS.items():
+        color = colors.get(color, color)
+        name = f"{shape}-{color[1:]}"
+        for scale, suffix in ((1, ""), (2, "@2x"), (3, "@3x")):
+            image = QImage(12 * scale, 12 * scale, QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(image)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.scale(scale, scale)
+            painter.setPen(QPen(QColor(color), 1.5))
+            for line in SHAPES[shape]:
+                painter.drawPolyline([QPointF(*point) for point in line])
+            painter.end()
+            image.save(str(Path(folder.name) / f"{name}{suffix}.png"))
+        found[symbol] = f"symbols:{name}.png"
+    return found
 
 
 def follow_system(app: QApplication) -> None:
@@ -101,6 +228,7 @@ def apply(app: QApplication, dark: bool) -> None:
         "muted": (role.PlaceholderText,),
         "highlight": (role.Highlight, role.Accent),
         "link": (role.Link,),
+        "border": (role.Mid,),
     }.items():
         for each in roles:
             palette.setColor(each, QColor(colors[name]))
@@ -109,4 +237,4 @@ def apply(app: QApplication, dark: bool) -> None:
         palette.setColor(QPalette.ColorGroup.Disabled, each, QColor(colors["disabled"]))
     app.setStyle("Fusion")  # the same look on Windows and Linux
     app.setPalette(palette)
-    app.setStyleSheet(STYLE.format(**colors))
+    app.setStyleSheet(STYLE.format(**colors, **draw_symbols(colors)))

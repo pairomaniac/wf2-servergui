@@ -3,7 +3,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFormLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QMenu,
@@ -19,6 +18,7 @@ from wf2_servergui.core.server_config import set_flag, split_flags
 from wf2_servergui.core.tracks import ALL_CARS, SINGLES, Track
 
 from .car_rules import CarsDialog, summary
+from .section import Section
 
 MODES = {  # as the game shows them: no readable file has these names
     "bangerrace": "Banger Racing",
@@ -65,7 +65,7 @@ COPIED = {
 }
 
 
-class EventEditor(QGroupBox):
+class EventEditor(Section):
     """The fields of one race."""
 
     changed = Signal()
@@ -142,6 +142,7 @@ class EventEditor(QGroupBox):
                 lambda _=False, copied=copied: self.apply_to_all(copied)
             )
         self.apply_button.setMenu(menu)
+        self.apply_button.setProperty("opensMenu", True)  # room for the arrow
 
         left, right = QFormLayout(), QFormLayout()
         left.addRow("Track", side_by_side(self.venue, self.track))
@@ -155,12 +156,15 @@ class EventEditor(QGroupBox):
             right.addRow(label, self.numbers[field])
         columns = QHBoxLayout()
         columns.addLayout(left, 3)
+        columns.addSpacing(10)
         columns.addLayout(right, 2)
+        columns.addSpacing(10)
         checks = QVBoxLayout()
         for check in self.flags.values():
             checks.addWidget(check)
         checks.addStretch()
         columns.addLayout(checks, 1)
+        columns.setContentsMargins(0, 0, 0, 0)
         self.setLayout(columns)
 
     def set_game_data(

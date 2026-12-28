@@ -31,8 +31,7 @@ from wf2_servergui.core.privileges import (
 from wf2_servergui.core.server_config import BAN_DURATION
 
 from .duration import DAY, DurationBox
-
-MIN_ROWS = 3  # an empty table is this high
+from .section import Section
 
 
 class RolesTab(QWidget):
@@ -88,17 +87,16 @@ class RolesTab(QWidget):
                 ),
             ),
         ):
-            heading = QLabel(title)
-            heading.setObjectName("heading")
+            section = Section(title)
             row = QHBoxLayout()
             for widget in widgets:
                 row.addWidget(widget)
             row.addStretch()
-            layout.addWidget(heading)
-            layout.addWidget(entries, 1)
-            layout.addLayout(row)
-            layout.addSpacing(14)
-        layout.addStretch()
+            inside = QVBoxLayout(section)
+            inside.setContentsMargins(0, 0, 0, 0)
+            inside.addWidget(entries, 1)
+            inside.addLayout(row)
+            layout.addWidget(section, 1)
 
     def load(self, save_dir: Path, strict: bool) -> None:
         try:
@@ -130,8 +128,6 @@ class RolesTab(QWidget):
                 for entry in bans
             ],
         )
-        fit(self.roles)
-        fit(self.bans)
         self.set_locked(self.locked)
 
     def pick_role(self) -> None:
@@ -261,13 +257,6 @@ def table(headers: list[str]) -> QTableWidget:
     header.setHighlightSections(False)
     header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
     return widget
-
-
-def fit(widget: QTableWidget) -> None:
-    """No higher than its rows. With many rows it scrolls."""
-    rows = max(widget.rowCount(), MIN_ROWS) * widget.verticalHeader().defaultSectionSize()
-    header = widget.horizontalHeader().sizeHint().height()
-    widget.setMaximumHeight(header + rows + 2 * widget.frameWidth())
 
 
 def show(widget: QTableWidget, rows: list[list]) -> None:

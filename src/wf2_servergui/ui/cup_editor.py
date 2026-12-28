@@ -3,7 +3,6 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFormLayout,
-    QGroupBox,
     QHBoxLayout,
     QLabel,
     QLineEdit,
@@ -24,6 +23,7 @@ from wf2_servergui.core.server_config import set_flag, split_flags
 from .car_rules import CarRulesBox
 from .event_editor import fill, set_number
 from .points_dialog import PointsDialog
+from .section import Section
 
 SHOWN_POINTS = 5
 NUMBERS = {
@@ -33,7 +33,7 @@ NUMBERS = {
 }
 
 
-class CupEditor(QGroupBox):
+class CupEditor(Section):
     """The fields of one cup."""
 
     changed = Signal()
@@ -89,7 +89,9 @@ class CupEditor(QGroupBox):
             form.addRow(label, self.numbers[field])
         form.addRow("", self.no_bots)
         layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
         layout.addLayout(form, 3)
+        layout.addSpacing(10)
         layout.addWidget(self.car_rules, 2)
 
     def load(self, cups: CupFile, index: int, loops: dict[str, str]) -> None:
