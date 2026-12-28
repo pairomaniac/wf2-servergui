@@ -39,21 +39,28 @@ class CupsPage(RacePage):
         self.more_button.setMenu(menu)
         self.edit_races_button = QPushButton("Edit races")
         self.edit_races_button.clicked.connect(self.edit_races)
+        self.settings_button = QPushButton("Settings")
+        self.settings_button.setToolTip("Points, cars and the other settings of this cup")
+        self.settings_button.clicked.connect(lambda: self.open_side())
         for button in (
             self.start_button,
             self.end_button,
             self.more_button,
             self.edit_races_button,
+            self.settings_button,
         ):
             self.top.addWidget(button)
         self.body.addStretch()
         self.table.setSelectionMode(self.table.SelectionMode.NoSelection)  # only to look at
         self.editor = CupEditor()
         self.editor.changed.connect(self.cup_edited)
-        self.side = self.add_side(self.editor)
+        self.add_side(self.editor, "Races")
+        for widget in (self.previous_button, self.position, self.next_button):
+            widget.hide()
 
     def leave(self) -> None:
         self.shown_cup = -1
+        self.opened = False
 
     def show_cups(self) -> None:
         count = len(self.tab.cups.items) if self.tab.cups else 0
@@ -82,7 +89,7 @@ class CupsPage(RacePage):
         elif loop:
             self.show_events(name, "", path)
         else:
-            text = "This cup has no races yet. Choose where they are from, on the right."
+            text = "This cup has no races yet. Choose where they are from, in its settings."
             self.show_text(name, text)
 
     def cup_edited(self) -> None:
@@ -157,5 +164,7 @@ class CupsPage(RacePage):
         self.end_button.setEnabled(ready)
         self.edit_races_button.setVisible(cup >= 0 and bool(cups.get(cup, "loop")))
         self.edit_races_button.setEnabled(not tab.locked)
-        self.side.setVisible(cup >= 0)
+        self.show_side(cup >= 0)
+        self.settings_button.setVisible(cup >= 0 and self.compact)
+        self.count.setVisible(not self.table.isHidden() and not self.compact)
         self.editor.set_locked(tab.locked)

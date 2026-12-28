@@ -2,9 +2,11 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QEvent, QObject, QSize, Qt, Signal
+from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
     QAbstractItemView,
+    QBoxLayout,
     QCheckBox,
     QComboBox,
     QHBoxLayout,
@@ -13,6 +15,7 @@ from PySide6.QtWidgets import (
     QLineEdit,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QTableWidget,
     QTableWidgetItem,
     QVBoxLayout,
@@ -31,7 +34,9 @@ from wf2_servergui.core.privileges import (
 from wf2_servergui.core.server_config import BAN_DURATION
 
 from .duration import DAY, DurationBox
-from .section import Section
+from .section import Section, labelled, panel
+
+NARROW = 960  # below this the lists are above each other
 
 
 class RolesTab(QWidget):
@@ -49,54 +54,85 @@ class RolesTab(QWidget):
         self.error = QLabel()
         self.error.setWordWrap(True)
 
-        self.roles = table(["Steam ID", "Role"])
+        self.roles = table(["Steam ID", "Role", ""])
         self.role_id = id_line()
         self.role = QComboBox()
         self.role.addItems([name(role) for role in ROLES])
-        self.role_add = QPushButton("Add or change")
+        self.role_add = QPushButton("Add")
         self.role_add.clicked.connect(self.add_role)
-        self.role_remove = QPushButton("Remove")
-        self.role_remove.setObjectName("danger")
+        self.role_remove = RowButton(self.roles)
         self.role_remove.clicked.connect(self.remove_role)
         self.roles.itemSelectionChanged.connect(self.pick_role)
+        self.role_id.textChanged.connect(self.name_buttons)
 
-        self.bans = table(["Steam ID", "Type", "Until", "Times banned"])
+        self.bans = table(["Steam ID", "Type", "Until", "Times", ""])
         self.ban_id = id_line()
         self.ban_type, self.minutes, self.permanent = ban_fields()
-        self.ban_add = QPushButton("Add or change")
+        self.ban_add = QPushButton("Add")
         self.ban_add.clicked.connect(self.add_ban)
-        self.ban_remove = QPushButton("Remove")
-        self.ban_remove.setObjectName("danger")
+        self.ban_remove = RowButton(self.bans)
         self.ban_remove.clicked.connect(self.remove_ban)
+        self.permanent.setMinimumHeight(self.ban_type.sizeHint().height())
         self.bans.itemSelectionChanged.connect(self.pick_ban)
+        self.ban_id.textChanged.connect(self.name_buttons)
 
         layout = QVBoxLayout(self)
         layout.addWidget(self.error)
-        for title, entries, widgets in (
-            ("Roles", self.roles, (self.role_id, self.role, self.role_add, self.role_remove)),
+        self.lists = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        self.lists.setSpacing(10)
+        layout.addLayout(self.lists, 1)
+        for title, entries, fields, stretch in (
+            (
+                "Roles",
+                self.roles,
+                (labelled("Steam ID", self.role_id), labelled("Role", self.role), self.role_add),
+                2,
+            ),
             (
                 "Bans",
                 self.bans,
                 (
-                    self.ban_id,
-                    self.ban_type,
-                    self.minutes,
+                    labelled("Steam ID", self.ban_id),
+                    labelled("Type", self.ban_type),
+                    labelled("Length", self.minutes),
                     self.permanent,
                     self.ban_add,
-                    self.ban_remove,
                 ),
+                3,
             ),
         ):
             section = Section(title)
             row = QHBoxLayout()
-            for widget in widgets:
-                row.addWidget(widget)
-            row.addStretch()
+            for number, field in enumerate(fields):
+                row.addWidget(field, 0 if number else 1, Qt.AlignmentFlag.AlignBottom)
             inside = QVBoxLayout(section)
-            inside.setContentsMargins(0, 0, 0, 0)
-            inside.addWidget(entries, 1)
             inside.addLayout(row)
-            layout.addWidget(section, 1)
+            inside.addWidget(entries, 1)
+            frame = panel(section)
+            frame.layout().setStretch(0, 1)  # the list gets the height
+            frame.layout().setStretch(1, 0)
+            section.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
+            self.lists.addWidget(frame, stretch)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        """As when the lists are above each other, which a narrow window does."""
+        frames = [self.lists.itemAt(index).widget() for index in range(self.lists.count())]
+        width = max(frame.minimumSizeHint().width() for frame in frames)
+        return QSize(width + 24, 320)
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        ways = QBoxLayout.Direction
+        self.lists.setDirection(ways.TopToBottom if self.width() < NARROW else ways.LeftToRight)
+
+    def name_buttons(self) -> None:
+        """Whether the typed Steam ID is on the list already."""
+        for line, entries, button in (
+            (self.role_id, self.roles, self.role_add),
+            (self.ban_id, self.bans, self.ban_add),
+        ):
+            known = [entries.item(row, 0).text() for row in range(entries.rowCount())]
+            button.setText("Change" if line.text().strip() in known else "Add")
 
     def load(self, save_dir: Path, strict: bool) -> None:
         try:
@@ -128,6 +164,7 @@ class RolesTab(QWidget):
                 for entry in bans
             ],
         )
+        self.name_buttons()
         self.set_locked(self.locked)
 
     def pick_role(self) -> None:
@@ -211,6 +248,8 @@ class RolesTab(QWidget):
         for widget in (self.ban_id, self.ban_type, self.permanent, self.ban_add):
             widget.setEnabled(can_edit)
         self.minutes.setEnabled(can_edit and not self.permanent.isChecked())
+        self.role_remove.follow()
+        self.ban_remove.follow()
         self.role_remove.setEnabled(can_edit and selected(self.roles) >= 0)
         row = selected(self.bans)
         can_remove = can_edit and row >= 0
@@ -219,10 +258,39 @@ class RolesTab(QWidget):
         self.ban_remove.setEnabled(can_remove)
 
 
+class RowButton(QPushButton):
+    """Lies on the selected row, at its right end."""
+
+    def __init__(self, entries: QTableWidget) -> None:
+        super().__init__("Remove", entries.viewport())
+        self.setObjectName("rowButton")
+        self.entries = entries
+        entries.viewport().installEventFilter(self)
+        entries.verticalScrollBar().valueChanged.connect(self.follow)
+        header = entries.horizontalHeader()
+        last = entries.columnCount() - 1
+        header.setSectionResizeMode(last, QHeaderView.ResizeMode.Fixed)
+        header.resizeSection(last, self.sizeHint().width() + 8)
+        self.hide()
+
+    def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
+        if event.type() == QEvent.Type.Resize:
+            self.follow()
+        return super().eventFilter(watched, event)
+
+    def follow(self) -> None:
+        row = selected(self.entries)
+        self.setVisible(row >= 0)
+        if row >= 0:
+            model = self.entries.model()
+            cell = self.entries.visualRect(model.index(row, self.entries.columnCount() - 1))
+            self.setGeometry(cell)
+
+
 def id_line() -> QLineEdit:
     line = QLineEdit()
-    line.setPlaceholderText("Steam ID (17 digits)")
-    line.setMinimumWidth(180)
+    line.setPlaceholderText("17 digits")
+    line.setMinimumWidth(150)
     return line
 
 

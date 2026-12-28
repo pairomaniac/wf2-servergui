@@ -11,20 +11,32 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWi
 from wf2_servergui.core.events import Event, read_events
 
 from .race_table import RaceTable
-from .section import SidePanel
+from .section import SidePanel, link
 from .title import Title
 
 if TYPE_CHECKING:
     from .events_tab import EventsTab
 
 
+CHOOSER_WIDTH = 120  # of its text
+
+
 class RacePage(QWidget):
     """The tab holds the opened files and whether they can be changed."""
+
+    side: QWidget | None = None  # the tracks have none
 
     def __init__(self, tab: EventsTab) -> None:
         super().__init__()
         self.tab = tab
+        self.compact = False  # the window is small: one part at a time, and no list on the left
+        self.opened = False  # the settings are what is shown then
+        self.has_side = False  # something is selected
         self.title = Title()
+        self.chooser = QPushButton()  # instead of the title and the list on the left
+        self.chooser.setMenu(tab.entries_menu)
+        self.chooser.setProperty("opensMenu", True)
+        self.chooser.hide()
         self.badge = QLabel()
         self.badge.setObjectName("good")
         self.count = QLabel()
@@ -33,25 +45,80 @@ class RacePage(QWidget):
         self.table = RaceTable()
         self.top = QHBoxLayout()
         self.top.addWidget(self.title)
+        self.top.addWidget(self.chooser)
         self.top.addWidget(self.badge)
         self.top.addWidget(self.count)
         self.top.addStretch(1)
-        self.body = QVBoxLayout()
+        self.list_part = QWidget()
+        self.body = QVBoxLayout(self.list_part)
+        self.body.setContentsMargins(0, 0, 0, 0)
         self.body.addLayout(self.top)
         self.body.addWidget(self.text)
         self.body.addWidget(self.table, 1)
         self.columns = QHBoxLayout(self)
         self.columns.setContentsMargins(8, 0, 0, 0)
         self.columns.setSpacing(10)
-        self.columns.addLayout(self.body, 1)
+        self.columns.addWidget(self.list_part, 1)
         self.badge.hide()
         self.hide()
 
-    def add_side(self, page: QWidget) -> SidePanel:
-        """The settings of what is selected, at the right."""
-        side = SidePanel(page)
-        self.columns.addWidget(side)
-        return side
+    def add_side(self, page: QWidget, back: str) -> None:
+        """The settings of what is selected, at the right. In a small window they fill the page."""
+        self.back_button = link(f"‹ {back}")
+        self.back_button.clicked.connect(lambda: self.open_side(False))
+        self.previous_button, self.next_button = link("‹"), link("›")
+        for button, name, step in (
+            (self.previous_button, "Previous race", -1),
+            (self.next_button, "Next race", 1),
+        ):
+            button.setAccessibleName(name)
+            button.setToolTip(name)
+            button.clicked.connect(
+                lambda _=False, step=step: self.table.selectRow(self.table.currentRow() + step)
+            )
+        self.position = QLabel()
+        self.navigation = QWidget()
+        row = QHBoxLayout(self.navigation)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.addWidget(self.back_button)
+        row.addStretch()
+        for widget in (self.previous_button, self.position, self.next_button):
+            row.addWidget(widget)
+        self.navigation.hide()
+        self.side = QWidget()
+        layout = QVBoxLayout(self.side)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.navigation)
+        layout.addWidget(SidePanel(page), 1)
+        self.columns.addWidget(self.side)
+
+    def set_compact(self, compact: bool) -> None:
+        self.compact = compact
+        self.title.setVisible(not compact)
+        self.chooser.setVisible(compact)
+        if self.side:
+            self.navigation.setVisible(compact)
+            self.editor.set_wide(compact)
+            self.opened = False
+            self.show_side(self.has_side)
+
+    def open_side(self, opened: bool = True) -> None:
+        """Show the settings instead of the list, or the list again. Only in a small window."""
+        if self.compact:
+            self.opened = opened
+            self.show_side(self.has_side)
+            (self.back_button if opened else self.table).setFocus()
+
+    def show_side(self, has_side: bool) -> None:
+        """The settings, if something is selected that has them."""
+        self.has_side = has_side
+        self.opened = self.opened and has_side
+        self.list_part.setVisible(not (self.compact and self.opened))
+        self.side.setVisible(has_side and (self.opened or not self.compact))
+        row, count = self.table.currentRow(), self.table.rowCount()
+        self.position.setText(f"{row + 1} of {count}")
+        self.previous_button.setEnabled(row > 0)
+        self.next_button.setEnabled(row < count - 1)
 
     def leave(self) -> None:
         """Another entry is about to be shown."""
@@ -67,6 +134,9 @@ class RacePage(QWidget):
     def show_heading(self, title: str, text: str) -> None:
         self.title.setText(title)
         self.title.setToolTip(title)
+        short = self.fontMetrics().elidedText(title, Qt.TextElideMode.ElideRight, CHOOSER_WIDTH)
+        self.chooser.setText(short.replace("&", "&&"))
+        self.chooser.setToolTip(title)
         self.text.setText(text)
         self.text.setVisible(bool(text))
 

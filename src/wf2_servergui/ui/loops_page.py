@@ -90,15 +90,20 @@ class LoopsPage(RacePage):
         inside = QWidget()
         layout = QVBoxLayout(inside)
         layout.setContentsMargins(0, 0, 0, 0)
-        row = QHBoxLayout()
+        layout.setSpacing(0)
+        self.jump_row = QWidget()
+        row = QHBoxLayout(self.jump_row)
         row.setContentsMargins(12, 10, 12, 0)
         row.addWidget(self.jump_button)
-        layout.addLayout(row)
+        layout.addWidget(self.jump_row)
         layout.addWidget(self.editor, 1)
-        self.side = self.add_side(inside)
+        self.add_side(inside, "All races")
+        self.table.cellClicked.connect(lambda *_: self.open_side())
+        self.table.cellActivated.connect(lambda *_: self.open_side())
 
     def leave(self) -> None:
         self.shown_loop = None
+        self.opened = False
 
     def loop(self) -> EventLoop | None:
         return self.tab.loops.get(self.shown_loop)
@@ -237,7 +242,7 @@ class LoopsPage(RacePage):
         running = (
             tab.can_send and active and not tab.config.changed and not (loop and loop.changed)
         )
-        self.jump_button.setVisible(running)
+        self.jump_row.setVisible(running)
         self.jump_button.setText("Changing…" if tab.changing else "Jump to this race")
         self.jump_button.setEnabled(running and not tab.changing and row >= 0)
 
@@ -249,7 +254,7 @@ class LoopsPage(RacePage):
         self.ai_button.setVisible(bad > 0)
         self.ai_button.setEnabled(can_edit)
 
-        self.side.setVisible(row >= 0)
+        self.show_side(row >= 0)
         self.editor.setEnabled(can_edit)
 
     def update_delete_action(self) -> None:

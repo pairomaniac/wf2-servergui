@@ -20,7 +20,7 @@ from wf2_servergui.core.server_config import set_flag, split_flags
 from wf2_servergui.core.tracks import ALL_CARS, SINGLES, Track
 
 from .car_rules import CarsDialog, summary
-from .section import Section, labelled, link, pairs
+from .section import Section, labelled, link, pairs, set_beside, two_parts
 from .title import Title
 
 MODES = {  # as the game shows them: no readable file has these names
@@ -250,12 +250,15 @@ class EventEditor(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 8, 12, 10)
         layout.addLayout(head)
-        layout.addLayout(pairs(labelled("Track", self.venue), self.layout_field))
-        layout.addWidget(self.modes)
         for section in (race, cars, allowed):
             section.layout().setContentsMargins(0, 0, 0, 0)
-            layout.addWidget(section)
+        where = pairs(labelled("Track", self.venue), self.layout_field)
+        self.parts = two_parts([where, self.modes, race], [cars, allowed])
+        layout.addLayout(self.parts)
         layout.addStretch()
+
+    def set_wide(self, wide: bool) -> None:
+        set_beside(self.parts, wide)
 
     def set_game_data(
         self, tracks: list[Track], ai_sets: dict[str, str], damage: dict[str, str]

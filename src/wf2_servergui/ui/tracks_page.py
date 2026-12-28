@@ -21,6 +21,10 @@ if TYPE_CHECKING:
     from .events_tab import EventsTab
 
 
+QWIDGETSIZE_MAX = (1 << 24) - 1  # Qt's own name for no limit
+SMALL_MAP = 110
+
+
 class TracksPage(RacePage):
     """All layouts, or those that allow the chosen race type. The selected one has its map."""
 
@@ -54,6 +58,10 @@ class TracksPage(RacePage):
         self.body.addWidget(self.about)
         self.body.addWidget(self.map, 1)
         self.body.addStretch()
+
+    def set_compact(self, compact: bool) -> None:
+        super().set_compact(compact)
+        self.map.setMaximumHeight(SMALL_MAP if compact else QWIDGETSIZE_MAX)
 
     def leave(self) -> None:
         self.shown_track = None
@@ -162,6 +170,7 @@ class TracksPage(RacePage):
             else "The server is not running"
         )
         self.weather.setVisible(one and tab.can_send)
+        self.count.setVisible(not self.compact)
         self.add_button.setVisible(bool(self.shown_tracks))
         chosen = len(self.selected_tracks())
         what = {0: "all ", 1: ""}.get(chosen, f"{chosen} ")

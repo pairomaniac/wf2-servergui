@@ -19,7 +19,7 @@ from .car_rules import CarsDialog
 from .event_editor import fill, set_number
 from .points_bars import PointsBars
 from .points_dialog import PointsDialog
-from .section import Section, labelled, link, pairs
+from .section import Section, labelled, link, pairs, set_beside, two_parts
 from .title import Title
 
 NUMBERS = {
@@ -98,14 +98,20 @@ class CupEditor(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 8, 12, 10)
         layout.addWidget(heading)
-        layout.addWidget(labelled("Name", self.lines["name"]))
-        layout.addWidget(labelled("Description", self.lines["description"]))
-        layout.addWidget(labelled("Races from", self.loop))
-        layout.addWidget(labelled("Start order", self.order))
         for section in (points, cars):
             section.layout().setContentsMargins(0, 0, 0, 0)
-            layout.addWidget(section)
+        first = [
+            labelled("Name", self.lines["name"]),
+            labelled("Description", self.lines["description"]),
+            labelled("Races from", self.loop),
+            labelled("Start order", self.order),
+        ]
+        self.parts = two_parts(first, [points, cars])
+        layout.addLayout(self.parts)
         layout.addStretch()
+
+    def set_wide(self, wide: bool) -> None:
+        set_beside(self.parts, wide)
 
     def load(self, cups: CupFile, index: int, loops: dict[str, str]) -> None:
         self.cups = cups

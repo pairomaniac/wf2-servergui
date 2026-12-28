@@ -170,6 +170,12 @@ QPushButton#link:hover, QPushButton#dangerLink:hover {{ background: {header}; }}
 QPushButton#link:focus, QPushButton#dangerLink:focus {{ border-color: {focus}; }}
 QPushButton#link:disabled, QPushButton#dangerLink:disabled {{ color: {disabled}; }}
 QPushButton#link::menu-indicator, QPushButton#more::menu-indicator {{ image: none; width: 0; }}
+QPushButton#rowButton {{
+    background: {highlight}; border: 1px solid transparent; color: #ffffff; font-weight: bold;
+    padding: 2px 6px;
+}}
+QPushButton#rowButton:hover, QPushButton#rowButton:focus {{ border-color: #ffffff; }}
+QPushButton#rowButton:disabled {{ color: #a9bccb; }}
 QPushButton#choice {{ background: {input}; padding: 5px 4px; }}
 QPushButton#choice:checked {{ background: {chosen}; border-color: {focus}; color: {link}; }}
 QPushButton#choice:focus {{ border: 2px solid {focus}; padding: 4px 3px; }}

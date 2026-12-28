@@ -284,10 +284,13 @@ Build order. Test and commit each step by itself:
 1. Done: `ui/events_tab.py` is split into event loops, cups and tracks. Nothing visible changed.
 2. Done, and the user approved it: the style for the whole app. Server and Roles & Bans get labels above their fields
    with their new layout.
-3. Built, and not yet seen by the user: the new Events tab with cups. Rules are always on a second line. The smallest
-   window is 944 × 545.
-4. Server, and Roles & Bans.
-5. Small windows.
+3. Built, and not yet seen by the user: the new Events tab with cups. Rules are always on a second line.
+4. Built, and not yet seen by the user: Server, and Roles & Bans. *Remove* is a button that lies on the selected row.
+   In a narrow window the panels go below each other.
+5. Built, and not yet seen by the user: small windows. Tried at 720 × 540.
+   - The Events tab changes below the width of 118 digits (`COMPACT_DIGITS`), so that a larger font changes it earlier.
+   - The dropdown also has *New event loop* and *New cup*. Cups cannot be dragged there.
+   - A click or Enter on a race opens its settings. A cup has a *Settings* button.
 6. New README pictures, and a check on Windows.
 
 ## Event loop generator

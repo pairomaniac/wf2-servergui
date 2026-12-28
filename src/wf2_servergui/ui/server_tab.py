@@ -1,11 +1,11 @@
 from collections.abc import Callable
 
-from PySide6.QtCore import QSignalBlocker, Signal
+from PySide6.QtCore import QSignalBlocker, QSize, Signal
+from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QCheckBox,
     QDoubleSpinBox,
-    QFormLayout,
     QGridLayout,
     QHBoxLayout,
     QLabel,
@@ -36,42 +36,50 @@ from wf2_servergui.core.server_config import (
 from .duration import DurationBox
 from .event_editor import set_number
 from .notice import running_note
-from .section import Section, panel
+from .section import Section, labelled, link, panel
 
-OPTIONS = {  # flag: (label, tooltip)
+OPTIONS = {  # flag: (label, whether a tick means that the flag is not set, tooltip)
     "leader enabled": (
         "Race director",
+        False,
         "The first player to join can change the track and rules from the lobby.",
     ),
     "idle kicker disabled": (
-        "Don't kick idle players",
-        "Normally a player who does nothing for 60 seconds from the race start is kicked.",
+        "Kick idle players",
+        True,
+        "A player who does nothing for 60 seconds from the race start is kicked.",
     ),
     "race end timer disabled": (
-        "No timeout after the first finisher",
-        "Normally the others have limited time left once the first player finishes.",
+        "Time out after the first finisher",
+        True,
+        "The others have limited time left once the first player finishes.",
     ),
     "event loop disabled": (
-        "Don't advance through the event loop",
-        "The server does not go to the next race by itself.",
+        "Advance through the event loop",
+        True,
+        "Without this the server does not go to the next race by itself.",
     ),
     "hide default user liveries": (
-        "Hide custom liveries of normal users",
-        "Hides the liveries of players without a role. Admins can still show them.",
+        "Show custom liveries of normal users",
+        True,
+        "Without this the liveries of players without a role are hidden. Admins can still show "
+        "them.",
     ),
     "disable auto-admin": (
-        "Don't make the host's Steam account admin",
-        "Normally the Steam account that runs the server becomes admin at the first start.",
+        "Make the host's Steam account admin",
+        True,
+        "The Steam account that runs the server becomes admin at the first start.",
     ),
     "cup auto rotate": (
-        "Run cups back to back without voting",
-        "When a cup ends, the next one on the list starts.",
+        "Vote between cups",
+        True,
+        "Without this the next cup on the list starts when a cup ends.",
     ),
 }
 DURATION_LABELS = (  # label, tooltip
-    ("Automatic bans", "Length of the bans that come from reports"),
-    ("Admin bans", "Length of the bans that moderators and admins give"),
-    ("Other bans", "Length of any other ban"),
+    ("Length of automatic bans", "Length of the bans that come from reports"),
+    ("Length of bans by admins", "Length of the bans that moderators and admins give"),
+    ("Length of other bans", "Length of any other ban"),
 )
 BAN_TIPS = {
     "censor": "Liveries are hidden from others",
@@ -102,6 +110,7 @@ class SecondsBox(QDoubleSpinBox):
         return super().validate(text, position)
 
 
+NARROW = 760  # below this the flags go under the other settings
 OPTIONAL = ("public address",)  # can be added to a file from before the server had it
 
 
@@ -116,7 +125,6 @@ class ServerTab(QWidget):
         self.fields: list[tuple[QWidget, str, str, type, Callable]] = []
 
         identity = Section("Identity")
-        form = QFormLayout(identity)
         self.name = self.line("net", "name")
         self.description = QPlainTextEdit()
         self.description.setFixedHeight(54)
@@ -128,44 +136,56 @@ class ServerTab(QWidget):
         )
         self.password = self.line("net", "password")
         self.password.setEchoMode(QLineEdit.EchoMode.Password)
-        show = QCheckBox("Show")
+        show = link("Show")
+        show.setCheckable(True)
         show.toggled.connect(
             lambda on: self.password.setEchoMode(
                 QLineEdit.EchoMode.Normal if on else QLineEdit.EchoMode.Password
             )
         )
-        password_row = QHBoxLayout()
-        password_row.addWidget(self.password)
-        password_row.addWidget(show)
+        show.toggled.connect(lambda on: show.setText("Hide" if on else "Show"))
+        password = QWidget()
+        row = QHBoxLayout(password)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(2)
+        row.addWidget(self.password, 1)
+        row.addWidget(show)
         self.port = self.number("net", "game port", 1, 65535)
         self.address = self.line("net", "public address")
-        self.address.setPlaceholderText("Only behind a tunnel, like name.at.ply.gg:12345")
+        self.address.setPlaceholderText("name.at.ply.gg:12345")
         self.log_file = self.line("net", "log file name")
-        self.log_file.setPlaceholderText(f"{LOG_FILE} is used if this is empty")
-        form.addRow("Name", self.name)
-        form.addRow("Description", self.description)
-        form.addRow("Password", password_row)
-        form.addRow("Game port (UDP)", self.port)
-        form.addRow("Public address", self.address)
-        form.addRow("Log file name", self.log_file)
+        self.log_file.setPlaceholderText(f"{LOG_FILE} if empty")
+        fields = QGridLayout(identity)
+        fields.addWidget(labelled("Name", self.name), 0, 0, 1, 2)
+        fields.addWidget(labelled("Password", password), 0, 2)
+        fields.addWidget(labelled("Description", self.description), 1, 0, 1, 3)
+        fields.addWidget(labelled("Game port (UDP)", self.port), 2, 0)
+        fields.addWidget(labelled("Public address, behind a tunnel", self.address), 2, 1)
+        fields.addWidget(labelled("Log file name", self.log_file), 2, 2)
+        self.password.setAccessibleName("Password")
 
-        rotation = Section("Lobby")
-        form = QFormLayout(rotation)
+        lobby = Section("Lobby")
+        times = QHBoxLayout(lobby)
+        times.setSpacing(12)
         self.countdown = self.seconds("countdown time", COUNTDOWN)
         self.voting = self.seconds("voting time", VOTING)
-        form.addRow("Countdown", self.countdown)
-        form.addRow("Voting time", self.voting)
+        for text, box in (("Countdown", self.countdown), ("Voting time", self.voting)):
+            box.setFixedWidth(130)
+            times.addWidget(labelled(text, box))
+        times.addStretch()
+        fields.setHorizontalSpacing(12)
+        for column, stretch in enumerate((2, 4, 3)):
+            fields.setColumnStretch(column, stretch)
 
-        for box in (self.port, self.countdown, self.voting):
-            box.setFixedWidth(110)
-
-        flags = Section("Server flags")
+        flags = Section("Rules of the server")
         layout = QVBoxLayout(flags)
         self.flags: dict[str, QCheckBox] = {}
-        for flag, (text, tip) in OPTIONS.items():
+        for flag, (text, inverted, tip) in OPTIONS.items():
             check = QCheckBox(text)
             check.setToolTip(tip)
-            check.toggled.connect(lambda on, flag=flag: self.write_flag(flag, on))
+            check.toggled.connect(
+                lambda on, flag=flag, inverted=inverted: self.write_flag(flag, on != inverted)
+            )
             self.flags[flag] = check
             layout.addWidget(check)
         self.flag_note = QLabel()
@@ -185,20 +205,39 @@ class ServerTab(QWidget):
                 grid.addWidget(
                     self.number(section, key, *BAN_DURATION, DurationBox()), row, column
                 )
-        reports = ("Auto-ban after reports", "This many reports from players lead to a ban")
+        reports = ("Ban after this many reports", "This many reports from players lead to a ban")
         for row, texts in enumerate((reports, *DURATION_LABELS), 1):
             grid.addWidget(label(*texts), row, 0)
         grid.setColumnStretch(4, 1)
 
-        layout = QGridLayout(self)
         self.running_note = running_note("these settings")
-        layout.addWidget(self.running_note, 0, 0, 1, 2)
-        layout.addWidget(panel(identity, rotation), 1, 0)
-        layout.addWidget(panel(flags), 1, 1)
-        layout.addWidget(panel(bans), 2, 0, 1, 2)
-        layout.setRowStretch(3, 1)
-        layout.setColumnStretch(0, 3)
-        layout.setColumnStretch(1, 2)
+        self.flag_panel = panel(flags)
+        self.page = QGridLayout(self)
+        self.page.addWidget(self.running_note, 0, 0, 1, 2)
+        self.page.addWidget(panel(identity, lobby), 1, 0)
+        self.page.addWidget(self.flag_panel, 1, 1)
+        self.page.addWidget(panel(bans), 3, 0, 1, 2)
+        self.page.setRowStretch(4, 1)
+        self.page.setColumnStretch(0, 3)
+        self.page.setColumnStretch(1, 2)
+        self.narrow = False
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        """Narrower than the two panels beside each other. Then they go below each other."""
+        hint = super().minimumSizeHint()
+        return QSize(min(hint.width(), 640), hint.height())
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        narrow = self.width() < NARROW
+        if narrow != self.narrow:
+            self.narrow = narrow
+            self.page.removeWidget(self.flag_panel)
+            if narrow:
+                self.page.addWidget(self.flag_panel, 2, 0, 1, 2)
+            else:
+                self.page.addWidget(self.flag_panel, 1, 1)
+            self.page.setColumnStretch(1, 0 if narrow else 2)
 
     def line(self, section: str, key: str) -> QLineEdit:
         edit = QLineEdit()
@@ -277,7 +316,7 @@ class ServerTab(QWidget):
         flags = split_flags(self.config.game.get("flags") or "")[0] if self.has_flags() else []
         for flag, check in self.flags.items():
             with QSignalBlocker(check):
-                check.setChecked(flag in flags)
+                check.setChecked((flag in flags) != OPTIONS[flag][1])
         if self.has_flags():
             self.show_flag_note()
         else:

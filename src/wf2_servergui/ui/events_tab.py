@@ -3,11 +3,13 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QRect, QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QRect, QSignalBlocker, QSize, Qt, Signal
+from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QInputDialog,
+    QMenu,
     QMessageBox,
     QPushButton,
     QSplitter,
@@ -35,6 +37,8 @@ from .tracks_page import TracksPage
 SHOW = Qt.ItemDataRole.UserRole  # function that shows the entry on the right
 EDGE = 28  # width of the second column
 HANDLE = "≡"
+COMPACT_DIGITS = 118  # a tab narrower than so many digits has the small window's layout
+SMALLEST = 690
 KEY = SHOW + 1  # tells the entries apart, also after the files are read again
 
 
@@ -79,6 +83,9 @@ class EventsTab(QWidget):
         self.tree.setMinimumWidth(150)
         self.tree.currentItemChanged.connect(self.show_item)
 
+        self.compact = False
+        self.entries_menu = QMenu(self)  # what the list on the left has, for a small window
+        self.entries_menu.aboutToShow.connect(self.fill_entries_menu)
         self.loops_page = LoopsPage(self)
         self.cups_page = CupsPage(self)
         self.tracks_page = TracksPage(self)
@@ -103,6 +110,37 @@ class EventsTab(QWidget):
         layout = QVBoxLayout(self)
         layout.addWidget(self.running_note)
         layout.addWidget(split, 1)
+
+    def minimumSizeHint(self) -> QSize:  # noqa: N802
+        """Of the small window's layout, which a narrower window gets."""
+        hint = super().minimumSizeHint()
+        return QSize(min(hint.width(), SMALLEST), hint.height())
+
+    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
+        super().resizeEvent(event)
+        compact = self.width() < COMPACT_DIGITS * self.fontMetrics().horizontalAdvance("0")
+        if compact != self.compact:
+            self.compact = compact
+            self.tree.setVisible(not compact)
+            for page in self.pages:
+                page.set_compact(compact)
+            self.update_buttons()
+
+    def fill_entries_menu(self) -> None:
+        menu = self.entries_menu
+        menu.clear()
+        for number in range(self.tree.topLevelItemCount()):
+            heading = self.tree.topLevelItem(number)
+            for item in (heading, *(heading.child(n) for n in range(heading.childCount()))):
+                indent = "" if item is heading else "    "
+                action = menu.addAction(indent + item.text(0).replace("&", "&&"))
+                action.setFont(item.font(0))
+                action.triggered.connect(lambda _=False, item=item: self.tree.setCurrentItem(item))
+        menu.addSeparator()
+        for button in (self.new_loop_button, self.new_cup_button):
+            action = menu.addAction(button.accessibleName())
+            action.setEnabled(button.isEnabled())
+            action.triggered.connect(button.click)
 
     def set_game_data(
         self,

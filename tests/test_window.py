@@ -102,7 +102,7 @@ def test_edit_save(window, save_dir):
     window.server.description.setPlainText("New")
     window.server.port.setValue(30200)
     window.server.countdown.setValue(45.5)
-    window.server.flags["cup auto rotate"].setChecked(True)
+    window.server.flags["cup auto rotate"].setChecked(False)
     net.update({"description": "New", "game port": 30200})
     game.update({"countdown time": 45500, "flags": "cup auto rotate"})
     window.save_button.click()
@@ -111,10 +111,58 @@ def test_edit_save(window, save_dir):
 
 
 def test_undone_edit_is_not_a_change(window):
-    window.server.flags["cup auto rotate"].setChecked(True)
-    assert window.dirty
     window.server.flags["cup auto rotate"].setChecked(False)
+    assert window.dirty
+    window.server.flags["cup auto rotate"].setChecked(True)
     assert not window.dirty
+
+
+def test_a_tick_says_what_is_on(window):
+    """Most of the server's flags switch something off."""
+    server = window.server
+    for flag, check in server.flags.items():
+        window.config.game["flags"] = ""
+        server.load(window.config)
+        assert check.isChecked() == (flag != "leader enabled")
+        check.click()
+        assert window.config.game["flags"] == flag
+        server.load(window.config)
+        assert check.isChecked() == (flag == "leader enabled")
+
+
+def test_narrow_server_and_roles_pages(window):
+    window.resize(1100, 700)
+    window.tabs.setCurrentWidget(window.server_page)
+    QApplication.processEvents()
+    top = lambda widget: widget.mapTo(window, QPoint(0, 0)).y()  # noqa: E731
+    assert top(window.server.flag_panel) < top(window.server.voting)
+    window.resize(720, 540)
+    QApplication.processEvents()
+    assert top(window.server.flag_panel) > top(window.server.voting)
+    roles = window.roles
+    window.tabs.setCurrentWidget(roles)
+    QApplication.processEvents()
+    assert top(roles.roles) < top(roles.bans)
+    window.resize(1100, 700)
+    QApplication.processEvents()
+    assert abs(top(roles.roles) - top(roles.bans)) < 4
+
+
+def test_remove_is_on_the_selected_row(window):
+    roles = window.roles
+    window.tabs.setCurrentWidget(roles)
+    for number in range(3):
+        roles.role_id.setText(str(ID + number))
+        assert roles.role_add.text() == "Add"
+        roles.role_add.click()
+    assert roles.role_remove.isHidden()
+    roles.roles.selectRow(1)
+    QApplication.processEvents()
+    middle = roles.role_remove.geometry().center()
+    assert roles.roles.rowAt(middle.y()) == 1 and roles.role_add.text() == "Change"
+    roles.role_remove.click()
+    assert [entry["platform id"] for entry in roles.file.roles] == [ID, ID + 2]
+    assert roles.role_remove.isHidden()
 
 
 def test_revert(window):
@@ -558,10 +606,10 @@ def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
     track = Track("track10_1", "track10", "Crash Canyon", "Waypoint Race", "", "", "")
     events.set_game_data(None, [track], {}, {}, {})
     events.load(window.config, save_dir)
-    assert events.loops_page.jump_button.isHidden()
+    assert events.loops_page.jump_row.isHidden()
     processes.append((5, [SERVER]))
     window.poll()
-    assert not events.loops_page.jump_button.isHidden()
+    assert not events.loops_page.jump_row.isHidden()
     events.page.table.selectRow(0)
     events.loops_page.jump_button.click()
     wait_until(lambda: commands == ["cup", "eventloop select 0"])
@@ -573,7 +621,7 @@ def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
     wait_until(lambda: not window.changing)
     assert "own window" in window.state.text()
     events.tree.setCurrentItem(group(window, 0)[1])  # a loop that is not in use
-    assert events.loops_page.jump_button.isHidden()
+    assert events.loops_page.jump_row.isHidden()
     assert not shown(events.tracks_page.play_button, events)
 
 
@@ -773,6 +821,47 @@ def test_focus_stays_after_a_move_or_a_change(window, editing):
     laps.stepUp()
     QApplication.processEvents()
     assert laps.isAncestorOf(QApplication.focusWidget()) or laps.hasFocus()
+
+
+def test_small_window(window, editing, cups):
+    window.tabs.setCurrentWidget(editing)
+    page = editing.loops_page
+    editing.tree.setCurrentItem(editing.loop_items["default_loop"])
+    window.resize(720, 540)
+    QApplication.processEvents()
+    assert (window.width(), window.height()) == (720, 540)
+    assert editing.tree.isHidden() and page.title.isHidden() and page.chooser.isVisible()
+    assert page.table.isVisible() and not page.editor.isVisible()
+    cell = page.table.visualRect(page.table.model().index(1, 1)).center()
+    QTest.mouseClick(page.table.viewport(), Qt.MouseButton.LeftButton, pos=cell)
+    assert page.editor.isVisible() and not page.list_part.isVisible()
+    assert page.position.text() == "2 of 3"
+    page.next_button.click()
+    assert page.editor.heading.text() == "Race 3" and not page.next_button.isEnabled()
+    page.editor.numbers["laps"].setValue(9)
+    page.editor.duplicate_button.click()
+    assert page.editor.isVisible() and page.position.text() == "4 of 4"
+    page.back_button.click()
+    assert page.table.isVisible() and page.table.hasFocus() and not page.editor.isVisible()
+
+    editing.fill_entries_menu()
+    texts = {action.text().strip(): action for action in editing.entries_menu.actions()}
+    assert list(texts)[-2:] == ["New event loop", "New cup"]
+    texts["Two"].trigger()
+    page = editing.cups_page
+    assert page.shown_cup == 1 and page.chooser.text() == "Two"
+    assert page.list_part.isVisible()
+    page.settings_button.click()
+    assert page.editor.isVisible() and not page.list_part.isVisible()
+    page.back_button.click()
+    texts["Tracks"].trigger()
+    assert editing.tracks_page.isVisible() and window.width() == 720
+
+    window.resize(1080, 760)
+    QApplication.processEvents()
+    editing.tree.setCurrentItem(editing.cup_group.child(0))
+    assert editing.tree.isVisible() and page.list_part.isVisible() and page.editor.isVisible()
+    assert page.settings_button.isHidden() and page.title.isVisible()
 
 
 def test_escape_ends_a_drag(window, editing):
@@ -2364,6 +2453,7 @@ def test_long_name_does_not_widen_the_window(window, editing, points):
 
     window.setStyleSheet(f"* {{ font-size: {points}pt }}")
     window.tabs.setCurrentWidget(editing)
+    window.resize(2000, 900)  # else a large font gets the small window's layout
     before = width()
     editing.page.title.setText("long name " * 50)
     assert editing.page.title.isVisible() and width() == before

@@ -3,6 +3,7 @@
 from PySide6.QtCore import QEvent, QSize, Qt
 from PySide6.QtGui import QPainter, QPaintEvent, QPalette, QResizeEvent
 from PySide6.QtWidgets import (
+    QBoxLayout,
     QFrame,
     QGridLayout,
     QGroupBox,
@@ -79,7 +80,7 @@ class SidePanel(QScrollArea):
         self.setObjectName("panel")
         self.setWidgetResizable(True)
         self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+        self.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Expanding)
         page.setObjectName("side")
         page.setAttribute(Qt.WidgetAttribute.WA_StyledBackground)
         self.setWidget(page)
@@ -125,6 +126,32 @@ def pairs(*fields: QWidget) -> QGridLayout:
     grid.setColumnStretch(0, 1)
     grid.setColumnStretch(1, 1)
     return grid
+
+
+def two_parts(first: list, second: list) -> QBoxLayout:
+    """The widgets and layouts of the first below each other, and then those of the second.
+
+    A direction from left to right puts the two beside each other.
+    """
+    parts = QBoxLayout(QBoxLayout.Direction.TopToBottom)
+    parts.setSpacing(8)
+    for contents in (first, second):
+        part = QWidget()
+        layout = QVBoxLayout(part)
+        layout.setContentsMargins(0, 0, 0, 0)
+        for each in contents:
+            if isinstance(each, QWidget):
+                layout.addWidget(each)
+            else:
+                layout.addLayout(each)
+        parts.addWidget(part, 1, Qt.AlignmentFlag.AlignTop)
+    return parts
+
+
+def set_beside(parts: QBoxLayout, beside: bool) -> None:
+    ways = QBoxLayout.Direction
+    parts.setDirection(ways.LeftToRight if beside else ways.TopToBottom)
+    parts.setSpacing(24 if beside else 8)
 
 
 def link(text: str, danger: bool = False) -> QPushButton:
