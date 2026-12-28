@@ -33,6 +33,7 @@ COLORS = {mode: "derby" for mode in DERBIES} | {
 WIDEST = {NUMBER: "99", RACE: max(MODES.values(), key=len), LAPS: "250", TIME: "99 min"}
 STRIP = 4
 PAD = 8
+SLACK = 1.05
 AIR = 16  # above and below the text of a row, together
 HANDLE = 10
 SOFT = "#d5e2ec"  # less important text on the selected row
@@ -148,7 +149,8 @@ class RaceDelegate(QStyledItemDelegate):
         text = index.data() or ""
         metrics = QFontMetrics(bold(option.font))
         least = WIDEST.get(index.column(), "")
-        width = max(map(metrics.horizontalAdvance, (text, least))) + 2 * PAD
+        # With a scaled display the painted text can be wider than it is measured here.
+        width = round(max(map(metrics.horizontalAdvance, (text, least))) * SLACK) + 2 * PAD
         if index.column() == NUMBER:
             width += STRIP + HANDLE + PAD
         return QSize(width, option.fontMetrics.height() + AIR)

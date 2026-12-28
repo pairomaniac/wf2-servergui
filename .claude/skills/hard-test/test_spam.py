@@ -8,6 +8,7 @@ import traceback
 
 import pytest
 from PySide6.QtCore import QPoint, Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
     QCheckBox,
@@ -31,6 +32,18 @@ NEVER = {
     "Start server", "Stop server", "Force stop…", "Install in Steam", "Install without Steam…",
     "Open download page", "Players…", "Current race…", "OK", "Cancel",
 }
+NONE, SHIFT, CTRL = (
+    Qt.KeyboardModifier.NoModifier,
+    Qt.KeyboardModifier.ShiftModifier,
+    Qt.KeyboardModifier.ControlModifier,
+)
+KEYS = (  # Enter on a track opens a menu that waits, so it is not here
+    ("Shift+Down", Qt.Key.Key_Down, SHIFT), ("Shift+Up", Qt.Key.Key_Up, SHIFT),
+    ("Down", Qt.Key.Key_Down, NONE), ("End", Qt.Key.Key_End, NONE),
+    ("Delete", Qt.Key.Key_Delete, NONE), ("Backspace", Qt.Key.Key_Backspace, NONE),
+    ("Escape", Qt.Key.Key_Escape, NONE), ("Ctrl+A", Qt.Key.Key_A, CTRL),
+    ("Ctrl+S", Qt.Key.Key_S, CTRL),
+)
 SIZES = ((720, 540), (900, 540), (945, 760), (1080, 760), (1500, 760))
 
 
@@ -115,6 +128,15 @@ class User:
             self.done.append("Alt and an arrow")
             view = table if self.random.random() < 0.6 else tree
             press(view, self.random.choice([Qt.Key.Key_Up, Qt.Key.Key_Down]))
+        elif choice < 0.50:
+            name, code, modifier = self.random.choice(KEYS)
+            self.done.append(f"key {name}")
+            view = table if self.random.random() < 0.7 else tree
+            if view.isVisible():
+                view.setFocus()
+            target = QApplication.focusWidget()
+            if target and target.window() is self.window:  # not a menu
+                QTest.keyClick(target, code, modifier)
         elif choice < 0.55 and table.rowCount() and self.tab.page is self.tab.loops_page:
             self.done.append("drag")
             height = max(6, table.viewport().height())  # also from and to the empty area

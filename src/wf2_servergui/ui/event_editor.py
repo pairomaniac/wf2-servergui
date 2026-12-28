@@ -7,7 +7,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QMenu,
     QPushButton,
-    QSizePolicy,
     QSpinBox,
     QVBoxLayout,
     QWidget,
@@ -27,6 +26,7 @@ from .section import (
     ROWS,
     Dropdown,
     Section,
+    ShortButton,
     labelled,
     link,
     pairs,
@@ -178,8 +178,7 @@ class EventEditor(QWidget):
             "No car fits only class A now. For bots, this and Allowed cars then do nothing."
         )
         self.flag_note = note("")
-        self.cars_button = QPushButton()
-        self.cars_button.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.cars_button = ShortButton()
         self.cars_button.clicked.connect(self.edit_cars)
 
         head = QHBoxLayout()

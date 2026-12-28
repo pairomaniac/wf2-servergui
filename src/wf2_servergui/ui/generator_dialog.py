@@ -21,7 +21,6 @@ from PySide6.QtWidgets import (
     QLabel,
     QLineEdit,
     QPushButton,
-    QSizePolicy,
     QSpinBox,
     QStyledItemDelegate,
     QTableWidget,
@@ -55,6 +54,7 @@ from .section import (
     SECTIONS,
     Dropdown,
     Section,
+    ShortButton,
     SidePanel,
     labelled,
     pairs,
@@ -158,8 +158,7 @@ class GeneratorDialog(QDialog):
         self.damage.currentIndexChanged.connect(
             lambda: self.write_common("damage", self.damage.currentData())
         )
-        self.rules = QPushButton()
-        self.rules.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.rules = ShortButton()
         self.rules.clicked.connect(self.edit_rules)
         every.setLayout(
             pairs(

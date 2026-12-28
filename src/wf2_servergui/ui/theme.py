@@ -108,6 +108,7 @@ QTabBar::tab:disabled {{ color: {disabled}; }}
 QTableView, QListView {{ border: 1px solid {border}; outline: none; }}
 QTableView:focus, QListView:focus {{ border-color: {focus}; }}
 QListView::item {{ padding: 4px 0; }}
+QDialogButtonBox, QMessageBox {{ dialogbuttonbox-buttons-have-icons: 0; }}
 QHeaderView {{ background: {header}; border: none; }}
 QHeaderView::section {{
     background: {header}; color: {muted}; border: none; padding: 7px 4px;

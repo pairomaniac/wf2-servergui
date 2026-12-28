@@ -3593,3 +3593,34 @@ def test_saving_with_the_keyboard_keeps_the_race(window, editing):
     assert not window.dirty and page.selected_races() == [1] and not page.side.isHidden()
     key(page.table, Qt.Key.Key_Down, Qt.KeyboardModifier.ShiftModifier)
     assert page.selected_races() == [1, 2]
+
+
+def test_nothing_moves_in_the_list_of_cars(window, styled):
+    cars = {f"car{number:02}": f"Car {number}" for number in range(30)}
+    dialog = CarsDialog(window, (ALL, set()), cars, "A note")
+    dialog.show()
+    QApplication.processEvents()
+    rows = dialog.box.cars
+
+    def state():  # what is at some heights, and not where a row is: asking that corrects Qt
+        QApplication.processEvents()
+        return rows.height(), rows.item(0).sizeHint().height(), rows.grab().toImage().height()
+
+    before = state()
+    assert before[1] >= rows.fontMetrics().height() + 8
+    dialog.box.rule.setCurrentIndex(1)
+    assert state() == before and "at least one" in dialog.box.note.text()
+    rows.item(3).setCheckState(Qt.CheckState.Checked)
+    assert state() == before and dialog.box.note.text() == "1 car ticked."
+    assert rows.visualItemRect(rows.item(5)).height() == before[1]
+
+
+def test_a_long_text_on_a_button_ends_in_an_ellipsis(window, editing, styled):
+    window.tabs.setCurrentWidget(editing)
+    QApplication.processEvents()
+    button = editing.loops_page.editor.cars_button
+    button.setText("No upgrades, No car resets, No tuning, On-board view only…")
+    assert button.shown_text().startswith("No upgrades") and button.shown_text().endswith("…")
+    assert len(button.shown_text()) < len(button.text())
+    button.setText("Bus")
+    assert button.shown_text() == "Bus"

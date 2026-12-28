@@ -1,4 +1,4 @@
-from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QSignalBlocker, QSize, Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -62,11 +62,14 @@ class CarRulesBox(QWidget):
         rule, chosen = rules or (ALL, set())
         with QSignalBlocker(self.rule):
             self.rule.setCurrentIndex(self.rule.findData(rule))
+        # Qt leaves out the padding of the style sheet until the first click, and then rows move.
+        height = max(self.cars.fontMetrics().height(), 18) + 8
         with QSignalBlocker(self.cars):
             self.cars.clear()
             unknown = {car: car for car in sorted(chosen - names.keys())}
             for car, name in {**names, **unknown}.items():
                 item = QListWidgetItem(name, self.cars)
+                item.setSizeHint(QSize(0, height))
                 item.setToolTip(car)
                 item.setData(Qt.ItemDataRole.UserRole, car)
                 item.setCheckState(
@@ -89,11 +92,16 @@ class CarRulesBox(QWidget):
 
     def show_state(self) -> None:
         rule, ticked = self.rules()
-        note = "" if self.known else "These car rules cannot be edited here. They are kept."
-        if self.known and rule != ALL and not ticked:
+        # Always one text, so that the list keeps its height.
+        if not self.known:
+            note = "These car rules cannot be edited here. They are kept."
+        elif rule == ALL:
+            note = "Every car can be used."
+        elif not ticked:
             note = "Tick at least one car. Without any, all cars are allowed."
+        else:
+            note = f"{len(ticked)} car{'' if len(ticked) == 1 else 's'} ticked."
         self.note.setText(note)
-        self.note.setVisible(bool(note))
         self.rule.setEnabled(self.known)
         self.cars.setEnabled(self.known and rule != ALL)
 
