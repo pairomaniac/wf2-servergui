@@ -235,6 +235,8 @@ Remember that before you send them to anyone.
   loads the changes. It restarts the current race.
 - **Change server settings while it runs** - name, password, flags and
   countdown, and a button to end the race.
+- **Notice of server updates** - check for a new version of the dedicated server
+  and say when it is out.
 - **Remote servers over SSH** - set up and run a server on another computer.
 
 ## Reporting a bug
