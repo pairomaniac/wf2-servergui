@@ -3624,3 +3624,48 @@ def test_a_long_text_on_a_button_ends_in_an_ellipsis(window, editing, styled):
     assert len(button.shown_text()) < len(button.text())
     button.setText("Bus")
     assert button.shown_text() == "Bus"
+
+
+def test_apply_saves_first(window, cups, console, processes, errors, save_dir, monkeypatch):
+    """A removed cup that was not saved yet came back as an error of the server."""
+    read = []
+
+    def change(folder, commands, wanted, answered):
+        read.append([cup["cup name"] for cup in saved_cups(save_dir)])
+        return dict(wanted)
+
+    monkeypatch.setattr(live, "change", change)
+    window.tabs.setCurrentWidget(cups)
+    cups.cups.set(0, "name", "Broken")
+    cups.cups_page.cup_edited()
+    window.save_button.click()
+    assert not window.apply_button.isHidden()
+    cups.tree.setCurrentItem(cups.cup_group.child(0))
+    cups.cups_page.remove()
+    assert window.dirty and window.apply_button.isEnabled()
+    window.apply_button.click()
+    wait_until(lambda: not window.changing)
+    assert read == [["Two"]] and not window.dirty and window.apply_button.isHidden()
+
+    cups.cups.set(0, "name", "Three")
+    cups.cups_page.cup_edited()
+    window.save_button.click()
+    cups.cups_page.new_cup()  # it has no event loop, so it cannot be saved
+    assert not window.apply_button.isEnabled() and "no event loop" in window.apply_button.toolTip()
+    window.revert_button.click()
+    window.server.port.setValue(30333)
+    assert not window.apply_button.isEnabled() or not window.dirty
+    assert not errors
+
+
+def test_a_cup_without_races_is_named(window, cups, save_dir):
+    (save_dir / "none.becl").write_text('{"events": []}', "utf-8")
+    window.tabs.setCurrentWidget(cups)
+    cups.tree.setCurrentItem(cups.cup_group.child(0))
+    cups.cups.set(0, "loop", "none.becl")
+    cups.cups_page.cup_edited()
+    assert "has no races" in cups.cups_page.text.text()
+    (save_dir / "none.becl").write_text("no", "utf-8")
+    cups.cups_page.cup_edited()
+    assert "cannot be read" in cups.cups_page.text.text()
+    window.revert_button.click()

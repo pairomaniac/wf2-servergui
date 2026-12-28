@@ -182,6 +182,7 @@ On Windows, compare the full path of each process. If only the file name is know
   type. The map and text of the selected one are at the right, always in the same place, with *Play now*. *Add to* adds the selected ones, or all if none is selected, with the
   chosen race type or else the track's usual one. The button is a menu of the event loops, the one in use first, so
   nothing depends on what was opened before.
+- *Apply now* saves first. The server reads the files, so without that it got the old ones again.
 - Event loops and cups can be edited while the server runs. *Save* writes the files. The bottom bar then has *Apply now*,
   which sends `cup reload`, `eventloop reload` or both, and reads the first race back. It is refused during a cup.
   - Until then *Jump to this race* and *Start this cup* are grey, because the server counts in its old list.

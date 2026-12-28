@@ -542,7 +542,15 @@ class MainWindow(QMainWindow):
         self.log.set_can_send(can_send)
         self.events.set_can_send(can_send and self.stopping_since is None, self.changing)
         self.apply_button.setVisible(bool(self.events.unapplied))
-        self.apply_button.setEnabled(self.events.can_send and not self.changing)
+        others = self.config is not None and self.config.changed  # they go another way
+        can_apply = not dirty or (self.save_button.isEnabled() and not others)
+        self.apply_button.setEnabled(self.events.can_send and not self.changing and can_apply)
+        self.apply_button.setToolTip(
+            "" if not dirty
+            else "Saves your changes first" if can_apply
+            else problems[0] if problems
+            else "Save or revert the server's settings first"
+        )
         self.race_button.setEnabled(self.stopping_since is None and not self.changing)
         self.roles.set_can_send(can_send and self.stopping_since is None)
         self.players_button.setEnabled(self.stopping_since is None)
@@ -918,7 +926,9 @@ class MainWindow(QMainWindow):
         return getattr(page, "HINT", "")
 
     def apply_events(self) -> None:
-        """Have the server read the saved event loop and cups."""
+        """Have the server read the event loop and cups. It reads the files, so save them first."""
+        if self.dirty and not self.save():
+            return
         parts = set(self.events.unapplied)
         path = loop_path(self.save_dir, self.events.active_loop()) if "loop" in parts else None
         try:

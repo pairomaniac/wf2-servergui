@@ -485,7 +485,7 @@ class EventsTab(QWidget):
         return [f"{count} cup{'' if count == 1 else 's'} (not saved yet)", *new]
 
     def cup_warning(self, cup: int) -> list[str]:
-        """If the server may refuse the cup for its many races."""
+        """If the server may refuse the cup for the number of its races."""
         path = cup_loop_path(self.cups.get(cup, "loop"), self.save_dir, self.server_dir)
         try:
             text = race_warning(len(read_events(path)))

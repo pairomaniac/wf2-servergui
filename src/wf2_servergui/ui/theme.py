@@ -99,14 +99,12 @@ QTabBar::tab:selected {{ color: {text}; border-bottom-color: {tab}; }}
 QTabBar::tab:selected:focus {{ background: {header}; }}
 QTabBar::tab:disabled {{ color: {disabled}; }}
 
-#sidebar {{ background: {window}; border: 1px solid transparent; outline: none; }}
-#sidebar:focus {{ border-color: {focus}; }}
+#sidebar {{ background: {window}; border: none; outline: none; }}
 #sidebar::item {{ padding: 0 6px; }}
 #sidebar::item:hover:!selected {{ background: {header}; }}
 #sidebar::item:selected {{ background: {highlight}; color: #ffffff; }}
 #sidebar::branch {{ background: {window}; }}
 QTableView, QListView {{ border: 1px solid {border}; outline: none; }}
-QTableView:focus, QListView:focus {{ border-color: {focus}; }}
 QListView::item {{ padding: 4px 0; }}
 QDialogButtonBox, QMessageBox {{ dialogbuttonbox-buttons-have-icons: 0; }}
 QHeaderView {{ background: {header}; border: none; }}

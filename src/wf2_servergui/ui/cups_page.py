@@ -116,7 +116,8 @@ class CupsPage(RacePage):
             self.show_text(name, f"{path.name} is missing. {text}")
         elif loop:
             self.show_events(name, "", path)
-            if text := race_warning(self.table.rowCount()):
+            shown = not self.table.isHidden()  # else the file cannot be read
+            if shown and (text := race_warning(self.table.rowCount())):
                 self.show_heading(name, text)
         else:
             text = "This cup has no races yet. Choose where they are from, in its settings."
