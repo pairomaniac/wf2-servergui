@@ -2,7 +2,7 @@ import os
 
 import pytest
 
-from wf2_servergui.core import platform
+from wf2_servergui.core import control, platform
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
@@ -11,6 +11,19 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 def own_config(tmp_path, monkeypatch):
     """No test may touch the real settings and presets."""
     monkeypatch.setattr(platform, "config_dir", lambda: tmp_path / "config")
+
+
+@pytest.fixture(autouse=True)
+def send_all(monkeypatch):
+    """Tests stand in for control.send(), and that answers here too. Returns the real one."""
+
+    def one_by_one(folder, commands):
+        answers = [control.send(folder, command) for command in commands]
+        return None if None in answers else answers
+
+    real = control.send_all
+    monkeypatch.setattr(control, "send_all", one_by_one)
+    return real
 
 
 @pytest.fixture

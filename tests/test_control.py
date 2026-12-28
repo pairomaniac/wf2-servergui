@@ -59,6 +59,24 @@ def test_answer(tmp_path, monkeypatch):
     assert control.send(tmp_path, "status") is None
 
 
+def test_several_questions_at_once(tmp_path, monkeypatch, send_all):
+    calls, outputs = [], ["\n\n event\n{\n  \"event\": 1\n}\n>rules\n{\n}\n>bots\nCount: 8\n>\n"]
+
+    def run_helper(helper, arguments, *_):
+        calls.append(arguments[1:])
+        return 0, outputs.pop(0)
+
+    monkeypatch.setattr(platform, "run_helper", run_helper)
+    found = send_all(tmp_path, ["event", "rules", "bots"])
+    assert found == ['{\n  "event": 1\n}', "{\n}", "Count: 8"]
+    assert calls == [["event", "rules", "bots"]]
+    outputs += ["event\n1\n>ru 12:00: log line\nles\n2\n>", "event\n1\n>", "rules\n2\n>"]
+    assert send_all(tmp_path, ["event", "rules"]) == ["1", "2"]  # one by one then
+    assert calls[1:] == [["event", "rules"], ["event"], ["rules"]]
+    monkeypatch.setattr(platform, "run_helper", lambda *_: (1, ""))
+    assert send_all(tmp_path, ["event", "rules"]) is None
+
+
 @pytest.mark.parametrize("command", ["", "  ", "a\nb"])
 def test_send_refuses_unprintable(tmp_path, command):
     with pytest.raises(control.ControlError):
@@ -105,7 +123,7 @@ def test_proton_start_and_send(proton, library, monkeypatch):
 
 
 @pytest.mark.skipif(sys.platform != "win32", reason="Windows console")
-def test_helper_types_into_a_real_console(tmp_path):
+def test_helper_types_into_a_real_console(tmp_path, send_all):
     """A copy of cmd.exe stands in for the server."""
     server = tmp_path / "Test Server"
     server.mkdir()
@@ -121,6 +139,10 @@ def test_helper_types_into_a_real_console(tmp_path):
             time.sleep(0.1)
         assert result.read_text().strip() == "ok"
         assert control.send(server, "echo one& echo two").splitlines()[:2] == ["one", "two"]
+        answers = send_all(server, ["echo one", "echo two"])
+        assert [text.splitlines()[0] for text in answers] == ["one", "two"]
+        questions = ["echo three", "echo four"]
+        assert control.split(questions, control._type(server, questions)) is not None
         control.send(server, "exit")
         process.wait(10)
         with pytest.raises(control.ControlError, match="no running server"):

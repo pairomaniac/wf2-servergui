@@ -275,8 +275,9 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Console control
 
-- `core/console/console.exe` types a command into the server's console. The app runs it directly on Windows
-  and in the server's Proton prefix on Linux (FORMATS.md, *Console control on Linux*).
+- `core/console/console.exe` types commands into the server's console. Questions go in one run (`control.send_all`):
+  most of a run is waiting for the answer to end. *Current race* went from 1.7 to 0.6 s with that (Proton).
+- The app runs that program directly on Windows and in the server's Proton prefix on Linux (FORMATS.md, *Console control on Linux*).
 - The app starts the server with the chosen Proton, or with the one that last used the prefix. Commands
   always use the one that last used the prefix: that is the one the running server uses.
 - The server runs in a session of its own and stays up when the app is closed.

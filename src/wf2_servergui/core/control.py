@@ -64,14 +64,52 @@ def send(server_dir: Path, command: str) -> str | None:
     None means that the console is visible, as when Steam started the server: the answer is there.
     """
     command = command.strip()
-    if not command or not command.isprintable():
-        raise ControlError("The command is empty or has characters that cannot be typed.")
-    if (over := length(command) - LINE) > 0:
-        raise ControlError(f"The command is {over} characters too long for the server's console.")
+    output = _type(server_dir, [command])
+    return None if output is None else answer(command, output)
+
+
+def send_all(server_dir: Path, commands: list[str]) -> list[str] | None:
+    """Like send(), for questions. All at once takes as long as one."""
+    output = _type(server_dir, commands)
+    if output is None:
+        return None
+    parts = split(commands, output)
+    if parts is None:  # the server wrote something in between
+        answers = [send(server_dir, command) for command in commands]
+        return None if None in answers else answers
+    return [answer(command, part) for command, part in zip(commands, parts, strict=True)]
+
+
+def split(commands: list[str], output: str) -> list[str] | None:
+    """The part of each command, which starts where it was typed. None if one is not found."""
+    lines = output.splitlines()
+    starts: list[int] = []
+    for command in commands:
+        first = starts[-1] + 1 if starts else 0
+        found = (
+            n for n in range(first, len(lines))
+            if (line := lines[n].strip()) == command or line.endswith(f">{command}")
+        )
+        if (start := next(found, None)) is None:
+            return None
+        starts.append(start)
+    ends = [*starts[1:], len(lines)]
+    return ["\n".join(lines[start:end]) for start, end in zip(starts, ends, strict=True)]
+
+
+def _type(server_dir: Path, commands: list[str]) -> str | None:
+    """What the console then has. None if it is visible."""
+    for command in commands:
+        if not command or not command.isprintable():
+            raise ControlError("The command is empty or has characters that cannot be typed.")
+        if (over := length(command) - LINE) > 0:
+            raise ControlError(
+                f"The command is {over} characters too long for the server's console."
+            )
     try:
         with one_at_a_time:
             code, output = platform.run_helper(
-                HELPER, [server_dir.name, command], server_dir, steam.SERVER_APP
+                HELPER, [server_dir.name, *commands], server_dir, steam.SERVER_APP
             )
     except (OSError, subprocess.SubprocessError) as error:
         raise ControlError(f"The command was not sent: {error}") from error
@@ -79,7 +117,7 @@ def send(server_dir: Path, command: str) -> str | None:
         raise ControlError("The command was not sent: no running server was found.")
     if code not in (0, 1):
         raise ControlError(f"The command was not sent: its console did not open (code {code}).")
-    return answer(command, output) if code == 0 else None
+    return output if code == 0 else None
 
 
 def length(text: str) -> int:

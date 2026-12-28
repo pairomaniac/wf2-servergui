@@ -1,6 +1,6 @@
-/* console.exe FOLDER TEXT
+/* console.exe FOLDER TEXT [TEXT...]
  *
- * Types TEXT and Enter into the console of the running Wreckfest2.exe whose folder is named FOLDER.
+ * Types each TEXT and Enter into the console of the running Wreckfest2.exe whose folder is named FOLDER.
  * The game client has the same file name, so the folder must match. If the console is hidden, it is
  * emptied first, and what the server answers is printed as UTF-8.
  * Exit codes: 0 sent, 1 sent but the console is visible, so its text was left alone, 2 usage,
@@ -131,7 +131,7 @@ static void print_answer(HANDLE screen, HANDLE out) {
 
 int wmain(int argc, wchar_t **argv) {
     if (argc > 2 && !wcscmp(argv[1], L"--start")) return start();
-    if (argc != 3) return 2;
+    if (argc < 3) return 2;
     DWORD pid = find_server(argv[1]);
     if (!pid) return 3;
     HANDLE out = GetStdHandle(STD_OUTPUT_HANDLE);
@@ -145,7 +145,8 @@ int wmain(int argc, wchar_t **argv) {
     if (input == INVALID_HANDLE_VALUE || screen == INVALID_HANDLE_VALUE) return 5;
     BOOL visible = IsWindowVisible(GetConsoleWindow());
     if (!visible) empty(screen);
-    if (!type(input, argv[2])) return 6;
+    for (int i = 2; i < argc; i++)
+        if (!type(input, argv[i])) return 6;
     if (visible) return 1;
     print_answer(screen, out);
     return 0;

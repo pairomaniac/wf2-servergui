@@ -45,15 +45,15 @@ NUMBERS = ("laps", "cars", "bots", "runners")
 
 
 def read_values(server_dir: Path, fields: list[str]) -> dict[str, str | int] | None:
-    """The current race's values. Takes up to a second for each of the three commands.
+    """The current race's values. Takes about half a second.
 
     None if the server's console is visible: then the answers are only there. Raises ControlError.
     """
-    answers = {}
-    for command in dict.fromkeys(ANSWERS[field][0] for field in fields):
-        answers[command] = control.send(server_dir, command)
-        if answers[command] is None:
-            return None
+    questions = list(dict.fromkeys(ANSWERS[field][0] for field in fields))
+    found = control.send_all(server_dir, questions) if questions else []
+    if found is None:
+        return None
+    answers = dict(zip(questions, found, strict=True))
     try:
         return {field: parse(field, answers[ANSWERS[field][0]]) for field in fields}
     except ValueError as error:
