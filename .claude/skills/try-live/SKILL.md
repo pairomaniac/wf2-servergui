@@ -43,6 +43,9 @@ Copy the pattern of `smoke.py` to the scratchpad. `Lab(port, config, files)` tak
   so put another track between two tests.
 - That no file or command has a setting does not prove that the server lacks it. The game's lobby can set some things
   itself (`docs/FORMATS.md`, *Set only in the game's lobby*). Ask the user to look there.
+- A pretended server in `tests/` has to answer like the real one, with its spaces, prompts and log lines. Copy an answer
+  from here. A test once passed while the real server always took the slow way.
+- After a speed-up, time it here before and after, and count how often the fast way was taken.
 - Afterwards `pgrep -af wf2-lab` should find nothing, and `/tmp` no `wf2-lab-*` folder. A stopped test can leave one.
 
 ## The window itself
@@ -50,6 +53,9 @@ Copy the pattern of `smoke.py` to the scratchpad. `Lab(port, config, files)` tak
 - Fill fields with the longest and largest values, odd text and long lists after a change to them. Type with `QTest`:
   setting a value skips what goes wrong while typing. Then look at a picture, also at the smallest window size.
 - `QApplication.sendEvent` does not pass a mouse wheel on to the parents. `QTest.wheelEvent` on the window does.
+- Asking Qt where a row is (`visualItemRect`) puts it there. To find rows that jump, compare two pictures.
+- Click, save and then look again in the first second: a message can cover a newer one that matters more.
+- Change the text size while the window is open too, not only before it opens.
 - For a new test in `tests/`, take the fix out once and see it fail. Do not expect a size in pixels: the fonts on
   CI's Windows are wider. Let the layouts settle before measuring.
 
@@ -60,5 +66,5 @@ Players, online mode and Windows cannot be tried this way. Say so in the answer.
 Put what was seen into `docs/FORMATS.md` with its source mark. After a server update run
 `tools/check_server.py` first: it compares every value the app can write.
 
-Screenshots: the script lists which pictures differ from `assets/readme/`. Look at those and copy them there. `log.png`
+Retake them after any change to the top bar, colours or texts. The script lists which pictures differ from `assets/readme/`. Look at those and copy them there. `log.png`
 and `roles-and-bans.png` always differ by their times. They use made-up names and IDs.

@@ -122,6 +122,7 @@ class Lab:
 
     def picture(self, tab, path):
         self.window.tabs.setCurrentWidget(tab)
+        assert self.window.tabs.currentWidget() is tab, "not a page of the window"
         self.window.message = ""
         self.wait(0.3)
         self.window.grab().save(str(path))

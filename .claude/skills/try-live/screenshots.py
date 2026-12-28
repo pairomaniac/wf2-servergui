@@ -40,7 +40,7 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     events.tree.setCurrentItem(events.cup_group.child(2))
     lab.picture(events, out / "cup.png")
     lab.picture(window.server_page, out / "server.png")
-    lab.picture(roles, out / "roles-and-bans.png")
+    lab.picture(window.roles_page, out / "roles-and-bans.png")
     lab.start()
     events.tree.setCurrentItem(events.find("group Tracks"))
     ids = [track.id for track in events.tracks_page.shown_tracks]

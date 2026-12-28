@@ -23,6 +23,9 @@ otherwise. Take a new first seed each time, such as 5000: the same seeds do the 
 - It also imports good and broken files at random.
 - `test_text.py` opens every page at three window sizes and four font sizes and names text that does not fit.
 
+It does not find a wrong or late message, or a button that does the wrong thing without an error. Those need a test of
+their own in `tests/`.
+
 A failure prints the seed, the step and the last actions. To see it again:
 
     SEED=5012 SESSIONS=1 .claude/skills/hard-test/spam.sh
