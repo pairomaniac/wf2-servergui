@@ -49,7 +49,7 @@ It is built like sr2-patcher and v-on-patcher, without PyInstaller, whose bootlo
 By hand, on Windows with Python 3.12 and a Visual Studio C++ toolset:
 
     py -m pip wheel --no-deps -w dist .
-    py tools\bundle.py dist\wf2_servergui-0.1.0-py3-none-any.whl dist\wf2-servergui
+    py tools\bundle.py dist\wf2_servergui-0.2.0-py3-none-any.whl dist\wf2-servergui
     launcher\build.bat %CD%\dist\wf2-servergui\wf2-servergui.exe
 
 CI does the same on every push to main and keeps the result as an unsigned artifact. It starts the exe
