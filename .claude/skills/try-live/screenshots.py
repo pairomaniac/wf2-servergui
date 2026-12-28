@@ -31,11 +31,11 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     roles.ban_id.setText("76561200000000022")
     roles.ban_type.setCurrentText("Silenced")
     roles.ban_add.click()
-    if not events.ai_button.isHidden():
-        events.ai_button.click()
+    if not events.loops_page.ai_button.isHidden():
+        events.loops_page.ai_button.click()
     window.save_button.click()
     events.tree.setCurrentItem(events.loop_items["default_loop"])
-    events.table.selectRow(1)
+    events.page.table.selectRow(1)
     lab.picture(events, out / "event-loop.png")
     events.tree.setCurrentItem(events.cup_group.child(2))
     lab.picture(events, out / "cup.png")
@@ -43,8 +43,8 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     lab.picture(roles, out / "roles-and-bans.png")
     lab.start()
     events.tree.setCurrentItem(events.find("group Tracks"))
-    ids = [track.id for track in events.shown_tracks]
-    events.table.selectRow(ids.index("track12_1"))  # Dalsbanen: its map has two routes
+    ids = [track.id for track in events.tracks_page.shown_tracks]
+    events.page.table.selectRow(ids.index("track12_1"))  # Dalsbanen: its map has two routes
     lab.picture(events, out / "play-now.png")
     lab.say("players")
     window.tabs.setCurrentWidget(window.log)

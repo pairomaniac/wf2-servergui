@@ -49,11 +49,11 @@ with Lab(30399 if big else 30398) as lab:
     loop, cup = events.loop_items["default_loop"], events.cup_group.child(0)
     select = events.tree.setCurrentItem
     measure("open an event loop", lambda _: select(loop), lambda: select(cup))
-    print(f"  with {events.table.rowCount()} races")
-    measure("select a race", lambda n: events.table.selectRow(n + 1))
-    measure("change laps", lambda n: events.editor.numbers["laps"].setValue(n + 3))
-    measure("duplicate a race", lambda _: events.duplicate())
-    measure("Tracks page", lambda _: events.show_tracks())
+    print(f"  with {events.page.table.rowCount()} races")
+    measure("select a race", lambda n: events.page.table.selectRow(n + 1))
+    measure("change laps", lambda n: events.loops_page.editor.numbers["laps"].setValue(n + 3))
+    measure("duplicate a race", lambda _: events.loops_page.duplicate())
+    measure("Tracks page", lambda _: events.tracks_page.show_tracks())
     measure("switch tab", lambda n: window.tabs.setCurrentIndex(n % 5))
     window.reload()  # nothing to ask about when it closes
     window.close()

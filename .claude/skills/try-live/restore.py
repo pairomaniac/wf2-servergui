@@ -27,8 +27,8 @@ with Lab(30393) as lab:
     roles.permanent.setChecked(True)
     roles.ban_add.click()
     events.tree.setCurrentItem(events.loop_items["default_loop"])
-    events.table.selectRow(0)
-    events.editor.numbers["laps"].setValue(17)
+    events.page.table.selectRow(0)
+    events.loops_page.editor.numbers["laps"].setValue(17)
     window.save_button.click()
 
     exported = lab.root / "export.zip"
