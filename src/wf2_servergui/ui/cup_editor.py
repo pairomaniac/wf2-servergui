@@ -2,127 +2,136 @@ from PySide6.QtCore import QSignalBlocker, Signal
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
-    QFormLayout,
-    QHBoxLayout,
+    QGridLayout,
     QLabel,
     QLineEdit,
     QPushButton,
     QSpinBox,
+    QVBoxLayout,
+    QWidget,
 )
 
-from wf2_servergui.core.cups import (
-    FLAGS,
-    POINTS,
-    START_ORDERS,
-    CupFile,
-    parse_points,
-    trimmed,
-)
+from wf2_servergui.core.cars import ALL, EXCEPT, ONLY
+from wf2_servergui.core.cups import FLAGS, POINTS, START_ORDERS, CupFile, parse_points, trimmed
 from wf2_servergui.core.server_config import set_flag, split_flags
 
-from .car_rules import CarRulesBox
+from .car_rules import CarsDialog
 from .event_editor import fill, set_number
+from .points_bars import PointsBars
 from .points_dialog import PointsDialog
-from .section import Section
+from .section import Section, labelled, link, pairs
+from .title import Title
 
-SHOWN_POINTS = 5
 NUMBERS = {
     "best_lap": "Best lap bonus",
     "high_score": "Highest score bonus",
     "multiplier": "Last race multiplier",
 }
+RULES = {ALL: "All cars", ONLY: "Only these cars", EXCEPT: "All cars except"}
 
 
-class CupEditor(Section):
-    """The fields of one cup."""
+class CupEditor(QWidget):
+    """The settings of one cup."""
 
     changed = Signal()
 
     def __init__(self) -> None:
-        super().__init__("Cup settings")
+        super().__init__()
         self.cups: CupFile | None = None
         self.index = -1
         self.car_names: dict[str, str] = {}
-        self.locked = False
 
-        self.lines = {field: QLineEdit() for field in ("name", "description")}
-        for field, line in self.lines.items():
-            line.textEdited.connect(lambda text, field=field: self.write(field, text))
-        self.points = QLabel()
-        self.points_button = QPushButton("Edit…")
-        self.points_button.clicked.connect(self.edit_points)
+        self.lines = {name: QLineEdit() for name in ("name", "description")}
+        for name, line in self.lines.items():
+            line.textEdited.connect(lambda text, name=name: self.write(name, text))
         self.loop = QComboBox()
-        self.loop.setSizeAdjustPolicy(
-            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
-        )
         self.order = QComboBox()
         self.order.setToolTip(
             "Points: the cup's leaders start in front.\nLast race: in the order they finished it.\n"
             "Reversed: the other way round."
         )
-        for field, combo in (("loop", self.loop), ("start_order", self.order)):
-            combo.currentIndexChanged.connect(
-                lambda _, field=field, combo=combo: self.write(field, combo.currentData())
+        for name, combo in (("loop", self.loop), ("start_order", self.order)):
+            combo.setSizeAdjustPolicy(
+                QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
             )
-        self.numbers = {field: QSpinBox() for field in NUMBERS}
-        for field, box in self.numbers.items():
-            box.valueChanged.connect(lambda value, field=field: self.write(field, value))
-        self.no_bots = QCheckBox("No points for bots")
-        self.no_bots.toggled.connect(
+            combo.setMinimumContentsLength(8)
+            combo.currentIndexChanged.connect(
+                lambda _, name=name, combo=combo: self.write(name, combo.currentData())
+            )
+        self.points = PointsBars()
+        self.points_button = link("Edit…")
+        self.points_button.setAccessibleName("Edit the points")
+        self.points_button.clicked.connect(self.edit_points)
+        self.numbers = {name: QSpinBox() for name in NUMBERS}
+        self.numbers["multiplier"].setPrefix("× ")
+        for name, box in self.numbers.items():
+            box.valueChanged.connect(lambda value, name=name: self.write(name, value))
+        self.bots_score = QCheckBox("Bots score points")
+        self.bots_score.toggled.connect(
             lambda on: self.write(
-                "flags", set_flag(self.cups.get(self.index, "flags"), FLAGS[0], on, FLAGS)
+                "flags", set_flag(self.cups.get(self.index, "flags"), FLAGS[0], not on, FLAGS)
             )
         )
-        self.car_rules = CarRulesBox()
-        self.car_rules.changed.connect(self.write_cars)
+        self.cars_button = link("Edit…")
+        self.cars_button.setAccessibleName("Edit the cars")
+        self.cars_button.clicked.connect(self.edit_cars)
+        self.rule = QLabel()
+        self.rule.setObjectName("muted")
+        self.rule.setWordWrap(True)
+        self.car_buttons: dict[str, QPushButton] = {}
 
-        form = QFormLayout()
-        form.addRow("Name", self.lines["name"])
-        form.addRow("Description", self.lines["description"])
-        form.addRow("Event loop", self.loop)
-        form.addRow("Start order", self.order)
-        points = QHBoxLayout()
-        points.addWidget(self.points, 1)
-        points.addWidget(self.points_button)
-        form.addRow("Points by position", points)
-        for field, label in NUMBERS.items():
-            form.addRow(label, self.numbers[field])
-        form.addRow("", self.no_bots)
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addLayout(form, 3)
-        layout.addSpacing(10)
-        layout.addWidget(self.car_rules, 2)
+        heading = Title()
+        heading.setText("Cup settings")
+        points = Section("Points", self.points_button)
+        inside = QVBoxLayout(points)
+        inside.addWidget(self.points)
+        numbers = [labelled(NUMBERS[name], box) for name, box in self.numbers.items()]
+        inside.addLayout(pairs(*numbers))
+        inside.addWidget(self.bots_score)
+        cars = Section("Cars", self.cars_button)
+        inside = QVBoxLayout(cars)
+        inside.addWidget(self.rule)
+        self.car_grid = QGridLayout()
+        self.car_grid.setSpacing(0)
+        self.car_grid.setColumnStretch(2, 1)
+        inside.addLayout(self.car_grid)
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(12, 8, 12, 10)
+        layout.addWidget(heading)
+        layout.addWidget(labelled("Name", self.lines["name"]))
+        layout.addWidget(labelled("Description", self.lines["description"]))
+        layout.addWidget(labelled("Races from", self.loop))
+        layout.addWidget(labelled("Start order", self.order))
+        for section in (points, cars):
+            section.layout().setContentsMargins(0, 0, 0, 0)
+            layout.addWidget(section)
+        layout.addStretch()
 
     def load(self, cups: CupFile, index: int, loops: dict[str, str]) -> None:
         self.cups = cups
         self.index = index
-        for field, line in self.lines.items():
-            line.setText(cups.get(index, field))
+        for name, line in self.lines.items():
+            line.setText(cups.get(index, name))
             line.setCursorPosition(0)
         self.show_points()
         fill(self.loop, loops, cups.get(index, "loop"))
+        self.loop.setToolTip(self.loop.currentText())
         orders = {order: order.capitalize() for order in START_ORDERS}
         fill(self.order, orders, cups.get(index, "start_order"))
-        for field, box in self.numbers.items():
-            value = cups.get(index, field)
-            low, high = cups.limits(field)
+        for name, box in self.numbers.items():
+            low, high = cups.limits(name)
             with QSignalBlocker(box):
-                set_number(box, low, high, value)
-        with QSignalBlocker(self.no_bots):
+                set_number(box, low, high, cups.get(index, name))
+        with QSignalBlocker(self.bots_score):
             flags = split_flags(cups.get(index, "flags"), FLAGS)[0]
-            self.no_bots.setChecked(FLAGS[0] in flags)
-        self.car_rules.load(cups.cars(index), self.car_names)
+            self.bots_score.setChecked(FLAGS[0] not in flags)
+        self.show_cars()
 
     def set_locked(self, locked: bool) -> None:
-        self.locked = locked
         self.setEnabled(not locked)
 
     def show_points(self) -> None:
-        points = trimmed(self.cups.points(self.index))
-        first = ", ".join(map(str, points[:SHOWN_POINTS]))
-        rest = f" … ({len(points)} positions)" if len(points) > SHOWN_POINTS else ""
-        self.points.setText(first + rest or "None")
+        self.points.show_points(trimmed(self.cups.points(self.index)))
 
     def edit_points(self) -> None:
         dialog = PointsDialog(self, self.cups.points(self.index), parse_points(POINTS))
@@ -131,10 +140,41 @@ class CupEditor(Section):
             self.show_points()
             self.changed.emit()
 
-    def write(self, field: str, value: str | int) -> None:
-        self.cups.set(self.index, field, value)
-        self.changed.emit()
+    def show_cars(self) -> None:
+        """The rule, and a button for each car that takes it off the list."""
+        rules = self.cups.cars(self.index)
+        rule, cars = rules or (ALL, set())
+        self.rule.setText(
+            RULES[rule] if rules else "These car rules cannot be edited here. They are kept."
+        )
+        self.cars_button.setVisible(rules is not None)
+        for button in self.car_buttons.values():
+            self.car_grid.removeWidget(button)
+            button.hide()
+            button.deleteLater()
+        self.car_buttons = {}
+        names = {car: self.car_names.get(car, car) for car in cars}
+        for place, car in enumerate(sorted(names, key=lambda car: names[car].lower())):
+            button = link(f"{names[car]} ×", danger=rule == EXCEPT)
+            button.setToolTip(f"Take {names[car]} off the list")
+            button.setAccessibleName(f"Take {names[car]} off the list")
+            button.clicked.connect(lambda _=False, car=car: self.write_cars(rule, cars - {car}))
+            self.car_grid.addWidget(button, place // 2, place % 2)
+            self.car_buttons[car] = button
 
-    def write_cars(self) -> None:
-        self.cups.set_cars(self.index, *self.car_rules.rules())
+    def edit_cars(self) -> None:
+        dialog = CarsDialog(self, self.cups.cars(self.index), self.car_names)
+        if dialog.exec():
+            self.write_cars(*dialog.box.rules())
+
+    def write_cars(self, rule: str, cars: set[str]) -> None:
+        """Without a car the server allows all."""
+        rules = (rule, cars) if rule != ALL and cars else (ALL, set())
+        if rules != self.cups.cars(self.index):
+            self.cups.set_cars(self.index, *rules)
+            self.show_cars()
+            self.changed.emit()
+
+    def write(self, name: str, value: str | int) -> None:
+        self.cups.set(self.index, name, value)
         self.changed.emit()

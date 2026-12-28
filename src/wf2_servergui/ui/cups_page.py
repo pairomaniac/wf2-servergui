@@ -4,12 +4,12 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QHBoxLayout, QMessageBox, QPushButton
+from PySide6.QtWidgets import QMenu, QMessageBox, QPushButton
 
 from wf2_servergui.core.cups import FILE_NAME, MAX_CUPS, cup_loop_path, cup_loops, reset_cups
 
 from .cup_editor import CupEditor
-from .race_page import RacePage, button_row, update_row
+from .race_page import RacePage, more_button
 
 if TYPE_CHECKING:
     from .events_tab import EventsTab
@@ -19,12 +19,6 @@ class CupsPage(RacePage):
     def __init__(self, tab: EventsTab) -> None:
         super().__init__(tab)
         self.shown_cup = -1
-        self.reset_button = QPushButton("Reset…")
-        self.reset_button.setObjectName("danger")
-        self.reset_button.setToolTip("Go back to the cups that come with the server")
-        self.reset_button.clicked.connect(self.reset_cups)
-        self.new_button = QPushButton("New cup")
-        self.new_button.clicked.connect(self.new_cup)
         self.start_button = QPushButton("Start this cup")
         self.start_button.clicked.connect(
             lambda: tab.change.emit([f"cup start {self.shown_cup + 1}"], {})  # counted from 1
@@ -32,28 +26,31 @@ class CupsPage(RacePage):
         self.end_button = QPushButton("End cup")
         self.end_button.setToolTip("Ends the cup that is being played, whichever it is")
         self.end_button.clicked.connect(lambda: tab.change.emit(["cup abandon"], {}))
-        for button in (self.reset_button, self.new_button, self.start_button, self.end_button):
-            self.top.addWidget(button)
-        self.edit_races_button = QPushButton("Edit races…")
+        self.more_button = more_button()
+        menu = QMenu(self)
+        menu.setToolTipsVisible(True)
+        self.duplicate_action = menu.addAction("Duplicate cup")
+        self.duplicate_action.triggered.connect(self.duplicate)
+        self.remove_action = menu.addAction("Remove cup")
+        self.remove_action.triggered.connect(self.remove)
+        self.reset_action = menu.addAction("Reset cups…")
+        self.reset_action.setToolTip("Go back to the cups that come with the server")
+        self.reset_action.triggered.connect(self.reset_cups)
+        self.more_button.setMenu(menu)
+        self.edit_races_button = QPushButton("Edit races")
         self.edit_races_button.clicked.connect(self.edit_races)
-        row = QHBoxLayout()
-        row.addWidget(self.edit_races_button)
-        row.addStretch()
-        self.body.addLayout(row)
+        for button in (
+            self.start_button,
+            self.end_button,
+            self.more_button,
+            self.edit_races_button,
+        ):
+            self.top.addWidget(button)
+        self.body.addStretch()
+        self.table.setSelectionMode(self.table.SelectionMode.NoSelection)  # only to look at
         self.editor = CupEditor()
         self.editor.changed.connect(self.cup_edited)
-        self.body.addWidget(self.editor)
-        row, self.edit_buttons = button_row(
-            {
-                "Move cup up": lambda: self.move_cup(-1),
-                "Move cup down": lambda: self.move_cup(1),
-                "Duplicate cup": self.duplicate,
-                "Remove cup": self.remove,
-            }
-        )
-        row.addStretch()
-        self.body.addLayout(row)
-        self.body.addStretch()
+        self.side = self.add_side(self.editor)
 
     def leave(self) -> None:
         self.shown_cup = -1
@@ -85,7 +82,7 @@ class CupsPage(RacePage):
         elif loop:
             self.show_events(name, "", path)
         else:
-            text = "This cup has no races yet. Choose an event loop below: the cup runs its races."
+            text = "This cup has no races yet. Choose where they are from, on the right."
             self.show_text(name, text)
 
     def cup_edited(self) -> None:
@@ -97,10 +94,9 @@ class CupsPage(RacePage):
     def new_cup(self) -> None:
         self.tab.cups_restructured(self.tab.cups.append_default())
 
-    def move_cup(self, step: int) -> None:
-        index = self.shown_cup
-        self.tab.cups.move(index, index + step)
-        self.tab.cups_restructured(index + step)
+    def move_cup(self, source: int, target: int) -> None:
+        self.tab.cups.move(source, target)
+        self.tab.cups_restructured(target)
 
     def duplicate(self) -> None:
         self.tab.cups_restructured(self.tab.cups.duplicate(self.shown_cup))
@@ -146,10 +142,14 @@ class CupsPage(RacePage):
         tab, cups = self.tab, self.tab.cups
         cup = self.shown_cup if cups else -1  # without a config the cups are gone
         ready = tab.can_send and not tab.changing
-        self.reset_button.setVisible(cup < 0 and (tab.save_dir / FILE_NAME).exists())
-        self.reset_button.setEnabled(not tab.locked)
-        self.new_button.setVisible(cups is not None)
-        self.new_button.setEnabled(not tab.locked and not (cups and cups.full))
+        for action in (self.duplicate_action, self.remove_action):
+            action.setVisible(cup >= 0)
+            action.setEnabled(not tab.locked)
+        if cups and cups.full:
+            self.duplicate_action.setEnabled(False)
+        self.reset_action.setVisible(cup < 0 and (tab.save_dir / FILE_NAME).exists())
+        self.reset_action.setEnabled(not tab.locked)
+        self.more_button.setVisible(cup >= 0 or self.reset_action.isVisible())
         self.start_button.setVisible(cup >= 0 and tab.can_send and not cups.changed)
         self.start_button.setText("Changing…" if tab.changing else "Start this cup")
         self.start_button.setEnabled(ready)
@@ -157,10 +157,5 @@ class CupsPage(RacePage):
         self.end_button.setEnabled(ready)
         self.edit_races_button.setVisible(cup >= 0 and bool(cups.get(cup, "loop")))
         self.edit_races_button.setEnabled(not tab.locked)
-        self.editor.setVisible(cup >= 0)
+        self.side.setVisible(cup >= 0)
         self.editor.set_locked(tab.locked)
-        for button in self.edit_buttons.values():
-            button.setVisible(cup >= 0)
-        update_row(self.edit_buttons, cup, len(cups.items) if cups else 0, tab.locked)
-        if cups and cups.full:
-            self.edit_buttons["Duplicate cup"].setEnabled(False)

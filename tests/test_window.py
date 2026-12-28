@@ -33,7 +33,7 @@ from wf2_servergui.core import (
     steamcmd,
     update,
 )
-from wf2_servergui.core.events import create_loop
+from wf2_servergui.core.events import Event, create_loop
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import TrackMap
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, SINGLES, Track
@@ -44,6 +44,7 @@ from wf2_servergui.ui.main_window import MainWindow
 from wf2_servergui.ui.players_dialog import PlayersDialog
 from wf2_servergui.ui.points_dialog import PointsDialog
 from wf2_servergui.ui.race_dialog import RaceDialog
+from wf2_servergui.ui.race_table import LAYOUT, RULES, rules_text
 
 FIXTURE = Path(__file__).parent / "fixtures/server_config.scnf"
 DAMAGE = {"normal": "Normal", "wrecker": "Wrecker"}
@@ -218,7 +219,7 @@ def group_item(window, index):
 
 
 def cells(window, row):
-    return [window.events.page.table.item(row, column).text() for column in range(7)]
+    return [window.events.page.table.item(row, column).text() for column in range(5)]
 
 
 def test_event_loops(window, save_dir):
@@ -227,10 +228,10 @@ def test_event_loops(window, save_dir):
     window.events.load(window.config, save_dir)
     default, other = group(window, 0)
     assert default.text(0) == "default_loop (in use)"
-    assert cells(window, 0) == [
-        "1", "Crash Canyon", "Waypoint Race", "", "", "", "–"
-    ]
-    assert not window.events.loops_page.use_button.isEnabled()
+    assert cells(window, 0) == ["1", "Crash Canyon", "", "", ""]
+    assert window.events.page.table.item(0, 1).data(LAYOUT) == "Waypoint Race"
+    assert window.events.loops_page.use_button.isHidden()
+    assert not window.events.loops_page.badge.isHidden()
     window.events.tree.setCurrentItem(other)
     assert "cannot be read" in window.events.page.text.text()
     window.events.loops_page.use_button.click()
@@ -249,7 +250,7 @@ def test_cups_and_tracks(window, save_dir):
     window.events.tree.setCurrentItem(item)
     assert window.events.page.title.text() == "Test Cup"
     assert window.events.cups_page.editor.lines["description"].text() == "Text"
-    assert cells(window, 0)[2] == "L1"
+    assert window.events.page.table.item(0, 1).data(LAYOUT) == "L1"
     assert not shown(window.events.loops_page.use_button, window.events)
     show_tracks(window, "", 1)
     assert window.events.page.table.rowCount() == 2
@@ -623,12 +624,13 @@ def test_edit_race(window, editing, save_dir):
     expected = saved_loop(save_dir)
     editing.page.table.selectRow(1)
     editor = editing.loops_page.editor
-    assert editor.title() == "Race 2"
+    assert editor.heading.text() == "Race 2"
     editor.numbers["laps"].setValue(9)
-    editor.flags["disable tuning"].setChecked(True)
-    editor.flags["disable upgrades"].setChecked(True)
+    editor.flags["disable tuning"].setChecked(False)
+    editor.flags["disable upgrades"].setChecked(False)
     editor.car_set.setCurrentIndex(editor.car_set.findData("good.aist"))
-    assert cells(window, 1)[4] == "9"
+    assert cells(window, 1)[3] == "9"
+    assert window.events.page.table.item(1, 1).data(RULES) == "No upgrades, No tuning"
     assert editing.page.table.currentRow() == 1
     assert editing.loop_items["default_loop"].text(0) == "default_loop (in use) *"
     window.save_button.click()
@@ -646,10 +648,10 @@ def test_change_track(editing):
     assert [loop.get(0, field) for field in ("track", "mode", "weather")] == [
         "track04_1", "waypointrace", ""
     ]
-    types = editing.loops_page.editor.combos["mode"]
-    assert [types.itemData(index) for index in range(types.count())] == ["waypointrace"]
+    types = editing.loops_page.editor.modes
+    assert list(types.buttons) == ["waypointrace"]
     editing.page.table.selectRow(1)
-    types.setCurrentIndex(types.findData("gauntlet"))
+    types.buttons["gauntlet"].click()
     combo.setCurrentIndex(combo.findData("track01"))
     assert loop.get(1, "mode") == "gauntlet"  # not the usual one, so it is kept if possible
     combo.setCurrentIndex(combo.findData("track03"))
@@ -659,11 +661,11 @@ def test_change_track(editing):
 def test_runners_only_in_chase(editing):
     editing.page.table.selectRow(1)
     loop, runners = editing.loops_page.loop(), editing.loops_page.editor.numbers["runners"]
-    types = editing.loops_page.editor.combos["mode"]
-    types.setCurrentIndex(types.findData("bangerrace"))
-    assert not runners.isEnabled()
-    types.setCurrentIndex(types.findData("gauntlet"))
-    assert runners.isEnabled() and runners.text() == "Auto"
+    types = editing.loops_page.editor.modes.buttons
+    types["bangerrace"].click()
+    assert editing.loops_page.editor.runners.isHidden()
+    types["gauntlet"].click()
+    assert not editing.loops_page.editor.runners.isHidden() and runners.text() == "Auto"
     runners.setValue(25)
     assert loop.get(1, "runners") == 25 and runners.text() == "25 %"
     editing.loops_page.editor.apply_to_all(("runners",))
@@ -678,7 +680,9 @@ def test_race_type_of_another_track_is_kept(editing):
     editing.loops_page.loop().set(0, "mode", "deathmatch")
     editing.page.table.selectRow(1)
     editing.page.table.selectRow(0)
-    assert editing.loops_page.editor.combos["mode"].currentText() == "Deathmatch (not here)"
+    types = editing.loops_page.editor.modes
+    assert types.current() == "deathmatch"
+    assert types.buttons["deathmatch"].text() == "Deathmatch (not here)"
     assert editing.loops_page.loop().get(0, "mode") == "deathmatch"
 
 
@@ -687,10 +691,29 @@ def test_new_race_type_of_a_track_is_offered(editing):
     track = editor.tracks["track01_1"]
     editor.tracks["track01_1"] = replace(track, modes=("bangerrace", "newrace"))
     editor.load(editing.loops_page.loop(), 0)
-    types = editor.combos["mode"]
-    assert [types.itemText(i) for i in range(types.count())] == [
-        "Banger Racing", "newrace (unknown)"
-    ]
+    names = [button.text() for button in editor.modes.buttons.values()]
+    assert names == ["Banger Racing", "newrace (unknown)"]
+
+
+def press(view, key):
+    """Alt and an arrow, in the list."""
+    window = view.window()
+    window.tabs.setCurrentWidget(window.events)
+    window.activateWindow()
+    view.setFocus()
+    QApplication.processEvents()
+    QTest.keyClick(view, key, Qt.KeyboardModifier.AltModifier)
+    QApplication.processEvents()
+
+
+def drag(view, start, end):
+    """With the left button, in small steps as a hand does it."""
+    port = view.viewport()
+    QTest.mousePress(port, Qt.MouseButton.LeftButton, pos=start)
+    for part in range(1, 11):
+        QTest.mouseMove(port, start + (end - start) * part / 10)
+    QTest.mouseRelease(port, Qt.MouseButton.LeftButton, pos=end)
+    QApplication.processEvents()
 
 
 def order(editing):
@@ -699,26 +722,115 @@ def order(editing):
 
 def test_reorder_duplicate_remove(window, editing, save_dir):
     editing.page.table.selectRow(0)
-    assert not editing.loops_page.edit_buttons["Move up"].isEnabled()
-    editing.loops_page.edit_buttons["Move down"].click()
+    press(editing.page.table, Qt.Key.Key_Up)  # there is no place above
+    assert order(editing) == ["track01_1", "track02_1", "track03_1"] and not window.dirty
+    press(editing.page.table, Qt.Key.Key_Down)
     assert order(editing) == ["track02_1", "track01_1", "track03_1"]
-    assert editing.page.table.currentRow() == 1 and editing.loops_page.editor.title() == "Race 2"
-    editing.loops_page.edit_buttons["Duplicate"].click()
+    assert editing.page.table.currentRow() == 1
+    assert editing.loops_page.editor.heading.text() == "Race 2"
+    editing.loops_page.editor.duplicate_button.click()
     assert order(editing) == ["track02_1", "track01_1", "track01_1", "track03_1"]
     editing.loops_page.editor.numbers["laps"].setValue(7)
     assert [event.laps for event in editing.loops_page.loop().rows()] == ["3", "3", "7", "3"]
     for _ in range(3):
         editing.page.table.selectRow(editing.page.table.rowCount() - 1)
-        editing.loops_page.edit_buttons["Remove"].click()
+        editing.loops_page.editor.remove_button.click()
     assert order(editing) == ["track02_1"]
     window.save_button.click()
     assert [list(event) for event in saved_loop(save_dir)] == [["level", "rules", "bot count"]]
 
 
+def test_drag_a_race(window, editing, processes):
+    window.tabs.setCurrentWidget(editing)
+    QApplication.processEvents()
+    table = editing.page.table
+    middle = lambda row: table.visualRect(table.model().index(row, 1)).center()  # noqa: E731
+    below = QPoint(0, 5)
+    drag(table, middle(0), middle(0) + QPoint(3, 1))  # only a click
+    drag(table, middle(0), middle(0) + below)  # back in its own place
+    assert not window.dirty
+    drag(table, middle(0), middle(2) + below)
+    assert order(editing) == ["track02_1", "track03_1", "track01_1"]
+    assert table.currentRow() == 2 and editing.loops_page.editor.heading.text() == "Race 3"
+    drag(table, middle(2), middle(1) - below)
+    assert order(editing) == ["track02_1", "track01_1", "track03_1"]
+    assert editing.loops_page.reorder.line.isHidden()
+    window.revert_button.click()
+    processes.append((5, [SERVER]))
+    window.poll()
+    drag(table, middle(0), middle(2) + below)
+    press(table, Qt.Key.Key_Down)
+    assert order(editing) == ["track01_1", "track02_1", "track03_1"]
+
+
+def test_focus_stays_after_a_move_or_a_change(window, editing):
+    table, editor = editing.page.table, editing.loops_page.editor
+    press(table, Qt.Key.Key_Down)
+    QTest.keyClick(table, Qt.Key.Key_Down, Qt.KeyboardModifier.AltModifier)
+    assert order(editing) == ["track02_1", "track03_1", "track01_1"] and table.hasFocus()
+    laps = editor.numbers["laps"]
+    laps.setFocus()
+    laps.stepUp()
+    QApplication.processEvents()
+    assert laps.isAncestorOf(QApplication.focusWidget()) or laps.hasFocus()
+
+
+def test_escape_ends_a_drag(window, editing):
+    window.tabs.setCurrentWidget(editing)
+    QApplication.processEvents()
+    table = editing.page.table
+    rects = [table.visualRect(table.model().index(row, 1)) for row in (0, 2)]
+    QTest.mousePress(table.viewport(), Qt.MouseButton.LeftButton, pos=rects[0].center())
+    QTest.mouseMove(table.viewport(), rects[1].center())
+    assert not editing.loops_page.reorder.line.isHidden()
+    QTest.keyClick(table, Qt.Key.Key_Escape)
+    assert editing.loops_page.reorder.line.isHidden()
+    QTest.mouseRelease(table.viewport(), Qt.MouseButton.LeftButton, pos=rects[1].center())
+    QApplication.processEvents()
+    assert not window.dirty
+
+
+def test_shuffle(window, editing, monkeypatch):
+    monkeypatch.setattr("random.shuffle", lambda items: items.reverse())
+    before = copy.deepcopy(editing.loops_page.loop().items)
+    editing.loops_page.shuffle_button.click()
+    assert order(editing) == ["track03_1", "track02_1", "track01_1"] and window.dirty
+    before[0].pop("bbmeta")
+    assert editing.loops_page.loop().items == before[::-1]
+
+
+@pytest.mark.parametrize(
+    "flags, cars, text",
+    [
+        ("", ("all", set()), ""),
+        ("disable tuning | disable car resets", ("all", set()), "No tuning, No car resets"),
+        ("disable class c | disable class d", ("all", set()), "Classes A B"),
+        (" | ".join(f"disable class {n}" for n in "abcd"), ("all", set()), ""),  # ignored
+        ("", ("except", {"bus"}), "No Bus"),
+        ("", ("except", {"bus", "car01"}), "2 cars banned"),
+        ("", ("only", {"car07"}), "Only car07"),
+        ("disable special vehicles | new flag", None,
+         "Own car rules, disable special vehicles, new flag"),
+    ],
+)
+def test_rules_under_a_race(flags, cars, text):
+    assert rules_text(Event("t", "", "", "", "", flags, cars), {"bus": "Bus"}) == text
+
+
+def test_other_flags_of_a_race_are_shown_and_kept(editing):
+    loop, editor = editing.loops_page.loop(), editing.loops_page.editor
+    assert editor.flag_note.isHidden()
+    loop.set(1, "flags", "disable special vehicles | new flag")
+    editing.page.table.selectRow(1)
+    assert "disable special vehicles, new flag" in editor.flag_note.text()
+    editor.flags["disable tuning"].setChecked(False)
+    assert loop.get(1, "flags") == "disable special vehicles | new flag | disable tuning"
+
+
 def test_remove_all_then_add(window, editing, save_dir):
     for _ in range(3):
-        editing.loops_page.edit_buttons["Remove"].click()
-    assert editing.loops_page.editor.isHidden()
+        editing.loops_page.editor.remove_button.click()
+    assert editing.loops_page.side.isHidden()
     show_tracks(window, "", 2)
     assert editing.tracks_page.add_button.text() == "Add to"
     add_to(editing, "default_loop")
@@ -747,7 +859,7 @@ def test_add_all_layouts_of_a_race_type(window, editing, save_dir):
     ]
     before = [event.track for event in editing.open("default_loop").rows()]
     show_tracks(window, "gauntlet")
-    assert [cells(window, row)[2] for row in range(2)] == ["Main", "Oval"]
+    assert [editing.page.table.item(row, 1).data(LAYOUT) for row in (0, 1)] == ["Main", "Oval"]
     assert editing.tracks_page.add_button.text() == "Add all to"
     add_to(editing, "default_loop")
     rows = editing.loops["default_loop"].rows()
@@ -772,8 +884,8 @@ def test_add_selected_layouts_of_a_race_type(window, editing):
     assert editing.page.table.selectionMode() == editing.page.table.SelectionMode.SingleSelection
     assert not editing.page.table.isColumnHidden(4)
     show_tracks(window)
-    assert cells(window, 0)[3] == "Banger Racing, Chase"
-    assert not editing.page.table.isColumnHidden(3)
+    assert cells(window, 0)[2] == "Banger Racing, Chase"
+    assert not editing.page.table.isColumnHidden(2)
 
 
 def test_names_can_be_updated_from_the_notice(window, editing, processes, save_dir):
@@ -802,7 +914,7 @@ def test_copy_loop(window, editing, save_dir, monkeypatch):
     monkeypatch.setattr(QInputDialog, "getText", lambda *_: next(names))
     monkeypatch.setattr(QMessageBox, "critical", lambda *args: errors.append(args[2]))
     for _ in range(3):
-        editing.loops_page.copy_button.click()
+        editing.loops_page.copy_action.trigger()
     assert len(errors) == 2
     assert editing.loops_page.shown_loop == "mine"
     assert (save_dir / "mine.becl").read_bytes() == (save_dir / "default_loop.becl").read_bytes()
@@ -819,7 +931,7 @@ def test_new_and_deleted_loop(window, editing, save_dir, monkeypatch):
     answers = [button.Cancel, button.Yes]
     monkeypatch.setattr(QMessageBox, "question", lambda *_: answers.pop(0))
     editing.tree.setCurrentItem(group_item(window, 0))
-    editing.loops_page.new_button.click()
+    editing.new_loop_button.click()
     assert editing.loops_page.shown_loop == "mine" and editing.loops_page.loop().items == []
     show_tracks(window, "", 2)
     add_to(editing, "mine")
@@ -828,12 +940,12 @@ def test_new_and_deleted_loop(window, editing, save_dir, monkeypatch):
     assert data["events"][0]["level"][0]["game mode id"] == "deathmatch"
     editing.tree.setCurrentItem(editing.loop_items["mine"])
     editing.loops_page.use_button.click()
-    assert not editing.loops_page.delete_button.isEnabled()  # in use
+    assert not editing.loops_page.delete_action.isEnabled()  # in use
     window.revert_button.click()
     editing.tree.setCurrentItem(editing.loop_items["mine"])
-    editing.loops_page.delete_button.click()
+    editing.loops_page.delete_action.trigger()
     assert (save_dir / "mine.becl").exists()
-    editing.loops_page.delete_button.click()
+    editing.loops_page.delete_action.trigger()
     assert not (save_dir / "mine.becl").exists() and "mine" not in editing.loop_items
     assert len(backups(save_dir, "mine.becl")) == 2  # one from saving
     assert not window.dirty
@@ -856,35 +968,35 @@ def test_missing_files(window, cups, save_dir):
 def test_reset_to_the_servers_own(window, cups, save_dir, monkeypatch, processes):
     monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
     cups.tree.setCurrentItem(cups.loop_items["other"])
-    assert not cups.loops_page.delete_button.isEnabled()  # a cup uses it
+    assert not cups.loops_page.delete_action.isEnabled()  # a cup uses it
     cups.tree.setCurrentItem(cups.loop_items["default_loop"])
-    assert not cups.loops_page.delete_button.isEnabled()
+    assert not cups.loops_page.delete_action.isEnabled()
     cups.tree.setCurrentItem(cups.cup_group)
-    cups.cups_page.reset_button.click()
+    cups.cups_page.reset_action.trigger()
     assert cups.cups.items == [] and cups.cup_group.childCount() == 0
-    assert cups.cups_page.reset_button.isHidden() and "its own cups" in cups.page.text.text()
+    assert not cups.cups_page.reset_action.isVisible() and "its own cups" in cups.page.text.text()
     assert len(backups(save_dir, "server_cup_config.ccnl")) == 1
     cups.tree.setCurrentItem(cups.loop_items["default_loop"])
-    assert cups.loops_page.delete_button.text() == "Reset…"
-    cups.loops_page.delete_button.click()
+    assert cups.loops_page.delete_action.text() == "Reset…"
+    cups.loops_page.delete_action.trigger()
     assert "when it starts" in cups.page.text.text()
     assert not (save_dir / "default_loop.becl").exists()
     assert not window.dirty and window.start_button.isEnabled()
     window.reload()
     processes.append((5, [SERVER]))
     window.poll()
-    assert not cups.loops_page.new_button.isEnabled()
+    assert not cups.new_loop_button.isEnabled()
 
 
 def test_revert_and_lock(window, editing, processes):
-    editing.loops_page.edit_buttons["Remove"].click()
+    editing.loops_page.editor.remove_button.click()
     assert window.dirty
     window.revert_button.click()
     assert len(editing.loops_page.loop().items) == 3 and not window.dirty
     processes.append((5, [SERVER]))
     window.poll()
     assert not editing.loops_page.editor.isEnabled()
-    assert not editing.loops_page.edit_buttons["Remove"].isEnabled()
+    assert not editing.loops_page.editor.remove_button.isEnabled()
 
 
 def test_bad_number_blocks_saving(window, editing):
@@ -963,8 +1075,8 @@ def test_points_by_position(window, cups, save_dir, monkeypatch):
 
 
 def test_edit_the_races_of_a_cup(window, cups, save_dir, monkeypatch):
-    race_button = cups.loops_page.edit_buttons["Remove"]
-    cup_button = cups.cups_page.edit_buttons["Remove cup"]
+    race_button = cups.loops_page.editor.remove_button
+    cup_button = cups.cups_page.edit_races_button
     assert not shown(race_button, cups) and shown(cup_button, cups)
     cups.cups_page.edit_races_button.click()
     assert cups.loops_page.shown_loop == "default_loop" and not window.dirty
@@ -983,7 +1095,7 @@ def test_edit_the_races_of_a_cup(window, cups, save_dir, monkeypatch):
     cups.cups_page.edit_races_button.click()
     assert cups.loops_page.shown_loop == "fast" and cups.page.table.rowCount() == 2
     cups.page.table.selectRow(0)
-    cups.loops_page.edit_buttons["Remove"].click()
+    cups.loops_page.editor.remove_button.click()
     cups.tree.setCurrentItem(group(window, 1)[1])
     assert cups.page.table.rowCount() == 1  # not saved yet
     window.save_button.click()
@@ -1009,18 +1121,25 @@ def saved_cups(save_dir):
     return json.loads((save_dir / "server_cup_config.ccnl").read_text("utf-8"))["cups"]
 
 
-def test_edit_cup(window, cups, save_dir):
+def test_edit_cup(window, cups, save_dir, monkeypatch):
     expected = saved_cups(save_dir)
     editor = cups.cups_page.editor
-    assert editor.car_rules.rule.currentText() == "All but the ticked cars"
-    assert editor.car_rules.rules()[1] == {"bus", "car01"}
+    assert editor.rule.text() == "All cars except"
+    assert [button.text() for button in editor.car_buttons.values()] == ["Bus ×", "Slayer ×"]
     assert not window.dirty
     editor.lines["name"].textEdited.emit("Uno")
     editor.numbers["multiplier"].setValue(2)
-    editor.no_bots.setChecked(True)
+    editor.bots_score.setChecked(False)
     editor.order.setCurrentIndex(editor.order.findData("last race"))
-    editor.car_rules.cars.item(1).setCheckState(Qt.CheckState.Unchecked)
-    editor.car_rules.cars.item(2).setCheckState(Qt.CheckState.Checked)
+    editor.car_buttons["car01"].click()
+    assert list(editor.car_buttons) == ["bus"]
+
+    def add_hornet(dialog):
+        dialog.box.cars.item(2).setCheckState(Qt.CheckState.Checked)
+        return True
+
+    monkeypatch.setattr(CarsDialog, "exec", add_hornet)
+    editor.cars_button.click()
     assert group(window, 1)[0].text(0) == "Uno"
     window.save_button.click()
     expected[0]["cup name"] = "Uno"
@@ -1039,22 +1158,24 @@ def test_unknown_car_rules_are_kept(window, cups):
     rules = cups.cups.items[0]["car restriction"]
     rules[0]["flags"] = "disallow class a"
     cups.cups_page.show_cup(0)
-    assert not cups.cups_page.editor.car_rules.rule.isEnabled()
+    assert cups.cups_page.editor.cars_button.isHidden()
+    assert "kept" in cups.cups_page.editor.rule.text()
     cups.cups_page.editor.numbers["best_lap"].setValue(3)
     assert cups.cups.items[0]["car restriction"] is rules
 
 
 def test_reorder_add_remove_cups(window, cups, save_dir):
     names = lambda: [item.text(0) for item in group(window, 1)]  # noqa: E731
-    assert not cups.cups_page.edit_buttons["Move cup up"].isEnabled()
-    cups.cups_page.edit_buttons["Move cup down"].click()
+    press(cups.tree, Qt.Key.Key_Up)
+    assert names() == ["One", "Two"]
+    press(cups.tree, Qt.Key.Key_Down)
     assert names() == ["Two", "One"] and cups.cups_page.shown_cup == 1
-    cups.cups_page.new_button.click()
+    cups.new_cup_button.click()
     assert names() == ["Two", "One", "New cup"] and cups.cups_page.shown_cup == 2
     for _ in range(3):
-        cups.cups_page.edit_buttons["Remove cup"].click()
-    assert names() == [] and cups.cups_page.editor.isHidden()
-    cups.cups_page.new_button.click()
+        cups.cups_page.remove_action.trigger()
+    assert names() == [] and cups.cups_page.side.isHidden()
+    cups.new_cup_button.click()
     assert cups.cups.cars(0) == ("all", set())
     assert "no event loop" in window.changes.text()
     loop = cups.cups_page.editor.loop
@@ -1064,12 +1185,23 @@ def test_reorder_add_remove_cups(window, cups, save_dir):
     assert cup["cup name"] == "New cup" and "bbmeta" not in cup
 
 
+def test_drag_a_cup(window, cups):
+    window.tabs.setCurrentWidget(cups)
+    QApplication.processEvents()
+    first, second = (cups.tree.visualItemRect(item).center() for item in group(window, 1))
+    drag(cups.tree, first, second + QPoint(0, 5))
+    assert [item.text(0) for item in group(window, 1)] == ["Two", "One"]
+    assert cups.cups_page.shown_cup == 1 and window.dirty
+    QTest.keyClick(cups.tree, Qt.Key.Key_Up, Qt.KeyboardModifier.AltModifier)
+    assert [item.text(0) for item in group(window, 1)] == ["One", "Two"]
+
+
 def test_at_most_nine_cups(window, cups):
     for _ in range(7):
-        cups.cups_page.new_button.click()
+        cups.new_cup_button.click()
     assert len(group(window, 1)) == 9
-    assert not cups.cups_page.new_button.isEnabled()
-    assert not cups.cups_page.edit_buttons["Duplicate cup"].isEnabled()
+    assert not cups.new_cup_button.isEnabled()
+    assert not cups.cups_page.duplicate_action.isEnabled()
 
 
 def test_start_and_end_cup(window, cups, processes, monkeypatch):
@@ -1357,11 +1489,11 @@ def test_refused_cup_is_shown(window, errors, monkeypatch, reason, shown):
 
 def test_new_cup_asks_for_an_event_loop(window, cups):
     cups.tree.setCurrentItem(group(window, 1)[0].parent())
-    cups.cups_page.new_button.click()
+    cups.new_cup_button.click()
     combo = cups.cups_page.editor.loop
     assert combo.currentIndex() == -1 and combo.placeholderText() == "Choose…"
     assert all("not here" not in combo.itemText(row) for row in range(combo.count()))
-    assert "Choose an event loop" in cups.page.text.text()
+    assert "Choose where they are from" in cups.page.text.text()
     assert cups.cups_page.edit_races_button.isHidden()
     assert not window.save_button.isEnabled()
     combo.setCurrentIndex(0)
@@ -1395,8 +1527,8 @@ def test_apply_to_all_races(editing):
     loop.set(2, "flags", "disable car resets | new flag")
     editing.page.table.selectRow(1)
     editing.loops_page.editor.numbers["laps"].setValue(9)
-    editing.loops_page.editor.flags["disable off-board camera"].setChecked(True)
-    menu = editing.loops_page.editor.apply_button.menu()
+    editing.loops_page.editor.flags["disable off-board camera"].setChecked(False)
+    menu = editing.loops_page.editor.apply_menu
     actions = {action.text(): action for action in menu.actions()}
     tracks = [loop.get(index, "track") for index in range(3)]
     actions["Laps"].trigger()
@@ -1555,8 +1687,8 @@ def test_values_the_file_lacks_are_shown_as_the_server_reads_them(editing):
     before = copy.deepcopy(loop.data)
     editing.page.table.selectRow(1)
     editor = editing.loops_page.editor
-    assert editor.combos["mode"].currentText() == "Banger Racing"
-    assert editor.combos["damage"].currentText() == "Normal"
+    assert editor.modes.current() == "bangerrace"
+    assert editor.damage.currentText() == "Normal"
     assert editor.car_set.currentText() == "All Cars"
     assert editor.car.isHidden()
     assert loop.data == before
@@ -1609,8 +1741,8 @@ def test_event_loop_names_the_cups_that_use_it(editing):
     editing.tree.setCurrentItem(editing.cup_group)
     editing.tree.setCurrentItem(editing.loop_items["default_loop"])
     assert "Used by the cup Folk Tour" in editing.page.text.text()
-    assert not editing.loops_page.delete_button.isEnabled()
-    assert editing.loops_page.delete_button.toolTip() == "Used by the cup Folk Tour"
+    assert not editing.loops_page.delete_action.isEnabled()
+    assert editing.loops_page.delete_action.toolTip() == "Used by the cup Folk Tour"
 
 
 def test_result_of_a_change_is_shown(window, processes, errors, monkeypatch):
@@ -1695,7 +1827,7 @@ def test_allowed_cars_of_a_race(window, editing, save_dir, monkeypatch):
     assert button.text() == "Only RoadSlayer…"
     choose("All but the ticked cars", "RoadSlayer", "Blade")
     assert button.text() == "All but 2 cars…"
-    menu = editing.loops_page.editor.apply_button.menu()
+    menu = editing.loops_page.editor.apply_menu
     actions = {action.text(): action for action in menu.actions()}
     actions["Allowed cars"].trigger()
     assert loop.cars(0) == loop.cars(1) == loop.cars(2) == ("except", {"car01", "car25"})
@@ -2301,7 +2433,7 @@ def test_wheel_changes_only_a_clicked_field(window):
 def test_wheel_over_a_field_scrolls_the_page(window):
     window.resize(window.minimumSizeHint())
     QApplication.processEvents()
-    box = window.server.countdown
+    box = window.server.port
     before = box.value()
     area = box.parentWidget()
     while not isinstance(area, QScrollArea):

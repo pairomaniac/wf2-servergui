@@ -13,13 +13,12 @@ from wf2_servergui.core.track_map import read_map
 from wf2_servergui.core.tracks import Track
 
 from .event_editor import MODES, mode_name
-from .race_page import HEADERS, RacePage, text_label
+from .race_page import RacePage, text_label
+from .race_table import HEADERS, MODE, RACE, TRACK
 from .track_map import TrackMapView
 
 if TYPE_CHECKING:
     from .events_tab import EventsTab
-
-TYPES = HEADERS.index("Race")
 
 
 class TracksPage(RacePage):
@@ -30,9 +29,9 @@ class TracksPage(RacePage):
         self.shown_track: Track | None = None
         self.shown_tracks: list[Track] = []  # the rows
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
-        self.table.horizontalHeaderItem(TYPES).setText("Race types")
+        self.table.horizontalHeaderItem(RACE).setText("Race types")
         for column in range(len(HEADERS)):  # there are no rules to show
-            self.table.setColumnHidden(column, column not in (1, 2, TYPES))
+            self.table.setColumnHidden(column, column not in (TRACK, RACE))
         self.table.itemSelectionChanged.connect(self.select_track)
         self.type_filter = QComboBox()
         self.type_filter.setToolTip("Show only the layouts that allow a race type")
@@ -45,6 +44,7 @@ class TracksPage(RacePage):
         self.add_button.setToolTip("Choose the event loop to add to")
         self.add_menu = QMenu(self)
         self.add_menu.aboutToShow.connect(self.fill_add_menu)
+        self.add_button.setObjectName("primary")
         self.add_button.setMenu(self.add_menu)
         self.add_button.setProperty("opensMenu", True)  # room for the arrow
         for widget in (self.type_filter, self.weather, self.play_button, self.add_button):
@@ -77,10 +77,14 @@ class TracksPage(RacePage):
         with QSignalBlocker(self.table):  # nothing is selected in the new rows
             self.show_rows("Tracks", "", rows)
         for row, track in enumerate(self.shown_tracks):
-            self.table.item(row, TYPES).setText(", ".join(map(mode_name, track.modes)))
-        self.table.setColumnHidden(TYPES, bool(mode))
-        count = f"{len(rows)} layout{'' if len(rows) == 1 else 's'}"
-        self.text.setText(f"{count}. Select one for its map, or several with Ctrl or Shift.")
+            item = self.table.item(row, RACE)
+            item.setText(", ".join(map(mode_name, track.modes)))
+            if len(track.modes) > 1:
+                item.setData(MODE, "")  # no colour for several types
+        self.table.setColumnHidden(RACE, bool(mode))
+        self.count.setText(f"{len(rows)} layout{'' if len(rows) == 1 else 's'}")
+        self.text.setText("Select one for its map, or several with Ctrl or Shift.")
+        self.text.show()
         self.show_track()
 
     def filter_tracks(self) -> None:

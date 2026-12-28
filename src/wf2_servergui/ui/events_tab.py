@@ -3,11 +3,13 @@
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QRect, QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QHBoxLayout,
+    QHeaderView,
     QInputDialog,
     QMessageBox,
+    QPushButton,
     QSplitter,
     QTreeWidget,
     QTreeWidgetItem,
@@ -26,9 +28,13 @@ from .cups_page import CupsPage
 from .loops_page import LoopsPage
 from .notice import running_note
 from .race_page import RacePage
+from .reorder import TIP, Reorder
+from .section import link
 from .tracks_page import TracksPage
 
 SHOW = Qt.ItemDataRole.UserRole  # function that shows the entry on the right
+EDGE = 28  # width of the second column
+HANDLE = "≡"
 KEY = SHOW + 1  # tells the entries apart, also after the files are read again
 
 
@@ -47,6 +53,7 @@ class EventsTab(QWidget):
         self.tracks: list[Track] = []
         self.ai_sets: dict[str, str] = {}
         self.damage: dict[str, str] = {}
+        self.car_names: dict[str, str] = {}
         self.loops: dict[str, EventLoop] = {}  # opened ones, with their unsaved changes
         self.cups: CupFile | None = None
         self.cups_error = ""
@@ -59,6 +66,13 @@ class EventsTab(QWidget):
         self.tree = QTreeWidget()
         self.tree.setObjectName("sidebar")
         self.tree.setHeaderHidden(True)
+        self.tree.setColumnCount(2)  # the second has the + of a heading and a cup's handle
+        header = self.tree.header()
+        header.setStretchLastSection(False)
+        header.setMinimumSectionSize(EDGE)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setSectionResizeMode(1, QHeaderView.ResizeMode.Fixed)
+        header.resizeSection(1, EDGE)
         self.tree.setRootIsDecorated(False)
         self.tree.setItemsExpandable(False)
         self.tree.setIndentation(12)
@@ -68,6 +82,9 @@ class EventsTab(QWidget):
         self.loops_page = LoopsPage(self)
         self.cups_page = CupsPage(self)
         self.tracks_page = TracksPage(self)
+        self.reorder = Reorder(
+            self.tree, self.cup_rects, lambda: self.cups_page.shown_cup, self.cups_page.move_cup
+        )
         self.pages = (self.loops_page, self.cups_page, self.tracks_page)
         self.page: RacePage = self.loops_page  # the visible one
         right = QWidget()
@@ -79,7 +96,7 @@ class EventsTab(QWidget):
         split = QSplitter()
         split.addWidget(self.tree)
         split.addWidget(right)
-        split.setSizes([260, 780])
+        split.setSizes([190, 850])
         split.setStretchFactor(1, 1)
         split.setChildrenCollapsible(False)
         self.running_note = running_note("event loops and cups")
@@ -99,6 +116,7 @@ class EventsTab(QWidget):
         self.tracks = tracks
         self.ai_sets = ai_sets
         self.damage = damage
+        self.car_names = cars
         self.tracks_page.set_tracks(tracks)
         self.loops_page.editor.set_game_data(tracks, ai_sets, damage)
         self.loops_page.editor.car_names = cars
@@ -121,12 +139,16 @@ class EventsTab(QWidget):
 
         page = self.loops_page
         self.loop_group = self.group("Event loops", page, page.show_loops)
+        self.new_loop_button = self.plus(self.loop_group, "New event loop")
+        self.new_loop_button.clicked.connect(lambda: self.create(None))
         names = {*event_loops(save_dir), active} - {""}
         self.loop_items = {name: self.loop_entry(name) for name in sorted(names)}
         self.mark_loops()
 
         page = self.cups_page
         self.cup_group = self.group("Cups", page, page.show_cups)
+        self.new_cup_button = self.plus(self.cup_group, "New cup")
+        self.new_cup_button.clicked.connect(page.new_cup)
         try:
             self.open_cups()
         except (OSError, ValueError) as error:
@@ -163,6 +185,24 @@ class EventsTab(QWidget):
         item.setExpanded(True)
         return item
 
+    def plus(self, heading: QTreeWidgetItem, name: str) -> QPushButton:
+        button = link("+")
+        button.setAccessibleName(name)
+        button.setToolTip(name)
+        self.tree.setItemWidget(heading, 1, button)
+        return button
+
+    def cup_rects(self) -> list[QRect]:
+        """Where the cups are in the list."""
+        rects = [
+            self.tree.visualItemRect(self.cup_group.child(index))
+            for index in range(self.cup_group.childCount())
+        ]
+        return [rect.adjusted(0, 0, EDGE, 0) for rect in rects]
+
+    def open_tracks(self) -> None:
+        self.tree.setCurrentItem(self.find("group Tracks"))
+
     def entry(
         self,
         parent: QTreeWidget | QTreeWidgetItem,
@@ -198,6 +238,7 @@ class EventsTab(QWidget):
         self.page = page
         show()
         page.update_buttons()
+        self.update_list()
         for each in self.pages:  # first the others, or the window grows for two pages
             if each is not page:
                 each.hide()
@@ -221,6 +262,7 @@ class EventsTab(QWidget):
         for index in range(self.cup_group.childCount()):
             text = self.cups.get(index, "name") or "(no name)"
             self.cup_group.child(index).setText(0, text)
+            self.cup_group.child(index).setToolTip(0, f"{text}\n{TIP}")
         self.cup_group.setText(0, "Cups *" if self.cups and self.cups.changed else "Cups")
 
     def cups_restructured(self, index: int) -> None:
@@ -325,5 +367,15 @@ class EventsTab(QWidget):
         self.update_buttons()
 
     def update_buttons(self) -> None:
-        if not self.page.isHidden():  # it is until the first entry is shown
-            self.page.update_buttons()
+        if self.page.isHidden():  # until the first entry is shown
+            return
+        self.page.update_buttons()
+        self.update_list()
+
+    def update_list(self) -> None:
+        can_edit = self.cups is not None and not self.locked
+        self.new_loop_button.setEnabled(not self.locked)
+        self.new_cup_button.setEnabled(can_edit and not self.cups.full)
+        self.reorder.set_enabled(can_edit)
+        for index in range(self.cup_group.childCount()):
+            self.cup_group.child(index).setText(1, HANDLE if can_edit else "")

@@ -112,8 +112,11 @@ Every release is built on GitHub from this repository.
 
 The list on the left has your event loops, your cups and the tracks.
 
-An event loop is the list of races that the server repeats. **Use this event
-loop** picks the one to run. For each race you can set:
+An event loop is the list of races that the server repeats. **Use this** picks
+the one to run. Drag a race to move it, or press Alt+Up and Alt+Down.
+**Shuffle** puts the races in a random order.
+
+Select a race to change it on the right. You can set:
 
 - the track and race type
 - laps and time limit
@@ -121,20 +124,21 @@ loop** picks the one to run. For each race you can set:
 - which cars the bots drive
 - allowed cars and car classes
 - damage and car reset delay
-- whether to allow resets, upgrades and tuning
-- on-board view only
+- whether to allow upgrades, tuning, car resets and the outside camera
 - how many of the cars are runners in Chase
 
-**Apply to all races** copies a setting to the rest of the loop.
+**Apply to all races** in the **⋯** menu copies a setting to the rest of the
+loop.
 
-To add races, open **Tracks**. It lists every layout, and you can show only
+To add races, press **Add races** or open **Tracks**. It lists every layout, and you can show only
 those that allow a race type. Select one or more, press **Add to** and choose
 the event loop. With none selected, all in the list are added. New races take
 their rules from the last one in that loop.
 
-**New** makes an empty loop. **Copy** makes a second one from the loop you are
-looking at. **Reset** brings back what comes with the server. You find it on
-`default_loop` and on the **Cups** heading.
+**+** beside **Event loops** makes an empty loop. **Copy** in the **⋯** menu
+makes a second one from the loop you are looking at. **Reset** brings back what
+comes with the server. You find it in the **⋯** menu of `default_loop` and of
+the **Cups** heading.
 
 ## Cups
 
@@ -148,7 +152,8 @@ A cup is an event loop with points. You can set:
 - whether bots score
 - which cars are allowed or banned
 
-The server takes nine cups at most.
+**+** beside **Cups** makes a new cup. Drag the cups to change their order. The
+server takes nine cups at most.
 
 **Edit races** opens the cup's races as an event loop. The races of the
 standard cups come with the server and cannot be changed. The app makes a

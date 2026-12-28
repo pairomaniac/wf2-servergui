@@ -5,7 +5,15 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QSignalBlocker
-from PySide6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton
+from PySide6.QtWidgets import (
+    QHBoxLayout,
+    QLabel,
+    QMenu,
+    QMessageBox,
+    QPushButton,
+    QVBoxLayout,
+    QWidget,
+)
 
 from wf2_servergui.core.events import (
     DEFAULT_LOOP,
@@ -16,7 +24,8 @@ from wf2_servergui.core.events import (
 )
 
 from .event_editor import EventEditor
-from .race_page import RacePage, button_row, update_row
+from .race_page import RacePage, more_button
+from .reorder import TIP, Reorder
 
 if TYPE_CHECKING:
     from .events_tab import EventsTab
@@ -27,28 +36,29 @@ class LoopsPage(RacePage):
         super().__init__(tab)
         self.shown_loop: str | None = None
         self.table.itemSelectionChanged.connect(self.select_race)
-        self.jump_button = QPushButton("Jump to this race")
-        self.jump_button.clicked.connect(self.jump)
-        self.new_button = QPushButton("New…")
-        self.new_button.setToolTip("Make an empty event loop")
-        self.new_button.clicked.connect(lambda: tab.create(None))
-        self.copy_button = QPushButton("Copy…")
-        self.copy_button.setToolTip("Make a new event loop from this one")
-        self.copy_button.clicked.connect(
+        self.table.setToolTip(TIP)
+        self.use_button = QPushButton("Use this")
+        self.use_button.setToolTip("Make this the event loop that the server runs")
+        self.use_button.clicked.connect(self.use_loop)
+        self.shuffle_button = QPushButton("Shuffle")
+        self.shuffle_button.setToolTip("Put the races in a random order")
+        self.shuffle_button.clicked.connect(self.shuffle)
+        self.more_button = more_button()
+        menu = QMenu(self)
+        menu.setToolTipsVisible(True)
+        self.copy_action = menu.addAction("Copy…")
+        self.copy_action.setToolTip("Make a new event loop from this one")
+        self.copy_action.triggered.connect(
             lambda: tab.create(loop_path(tab.save_dir, self.shown_loop))
         )
-        self.delete_button = QPushButton()
-        self.delete_button.setObjectName("danger")
-        self.delete_button.clicked.connect(self.delete_loop)
-        self.use_button = QPushButton("Use this event loop")
-        self.use_button.clicked.connect(self.use_loop)
-        for button in (
-            self.jump_button,
-            self.new_button,
-            self.copy_button,
-            self.delete_button,
-            self.use_button,
-        ):
+        self.delete_action = menu.addAction("Delete…")
+        self.delete_action.triggered.connect(self.delete_loop)
+        self.more_button.setMenu(menu)
+        self.add_button = QPushButton("Add races")
+        self.add_button.setObjectName("primary")
+        self.add_button.setToolTip("Open the list of tracks")
+        self.add_button.clicked.connect(tab.open_tracks)
+        for button in (self.use_button, self.shuffle_button, self.more_button, self.add_button):
             self.top.addWidget(button)
         self.ai_note = QLabel()
         self.ai_note.setWordWrap(True)
@@ -58,21 +68,34 @@ class LoopsPage(RacePage):
         row.addWidget(self.ai_note, 1)
         row.addWidget(self.ai_button)
         self.body.insertLayout(self.body.indexOf(self.table), row)
+        self.body.addStretch()
+        self.reorder = Reorder(
+            self.table,
+            lambda: [
+                self.table.visualRect(self.table.model().index(row, 0)).united(
+                    self.table.visualRect(self.table.model().index(row, 4))
+                )
+                for row in range(self.table.rowCount())
+            ],
+            self.selected_race,
+            self.move_race,
+        )
+
+        self.jump_button = QPushButton("Jump to this race")
+        self.jump_button.clicked.connect(self.jump)
         self.editor = EventEditor()
         self.editor.changed.connect(tab.edited)
-        row, self.edit_buttons = button_row(
-            {
-                "Move up": lambda: self.move_race(-1),
-                "Move down": lambda: self.move_race(1),
-                "Duplicate": self.duplicate,
-                "Remove": self.remove,
-            }
-        )
-        row.addWidget(self.editor.apply_button)
-        row.addStretch()
-        self.body.addLayout(row)
-        self.body.addWidget(self.editor)
-        self.body.addStretch()
+        self.editor.duplicate_button.clicked.connect(self.duplicate)
+        self.editor.remove_button.clicked.connect(self.remove)
+        inside = QWidget()
+        layout = QVBoxLayout(inside)
+        layout.setContentsMargins(0, 0, 0, 0)
+        row = QHBoxLayout()
+        row.setContentsMargins(12, 10, 12, 0)
+        row.addWidget(self.jump_button)
+        layout.addLayout(row)
+        layout.addWidget(self.editor, 1)
+        self.side = self.add_side(inside)
 
     def leave(self) -> None:
         self.shown_loop = None
@@ -120,10 +143,16 @@ class LoopsPage(RacePage):
         self.editor.load(loop if selected else None, row)
         self.update_buttons()
 
-    def move_race(self, step: int) -> None:
-        row = self.table.currentRow()
-        self.loop().move(row, row + step)
-        self.restructured(row + step)
+    def selected_race(self) -> int:
+        return self.table.currentRow() if self.loop() and self.table.selectedItems() else -1
+
+    def move_race(self, source: int, target: int) -> None:
+        self.loop().move(source, target)
+        self.restructured(target)
+
+    def shuffle(self) -> None:
+        self.loop().shuffle()
+        self.restructured(0)
 
     def duplicate(self) -> None:
         self.restructured(self.loop().duplicate(self.table.currentRow()))
@@ -182,11 +211,27 @@ class LoopsPage(RacePage):
 
     def update_buttons(self) -> None:
         tab, loop, name = self.tab, self.loop(), self.shown_loop
-        selected = bool(self.table.selectedItems())
-        row = self.table.currentRow() if loop and selected else -1
+        row = self.selected_race()
         count = len(loop.items) if loop else 0
         can_edit = loop is not None and not tab.locked
         active = name is not None and name == tab.active_loop()
+
+        self.badge.setText("In use")
+        self.badge.setVisible(active)
+        self.use_button.setVisible(name is not None and not active)
+        self.use_button.setEnabled(not tab.locked)
+        self.shuffle_button.setVisible(loop is not None)
+        self.shuffle_button.setEnabled(can_edit and count > 1)
+        self.add_button.setVisible(loop is not None)
+        self.add_button.setEnabled(not tab.locked)
+        self.copy_action.setVisible(loop is not None)
+        self.copy_action.setEnabled(can_edit and not loop.changed)
+        self.update_delete_action()
+        self.more_button.setVisible(
+            self.copy_action.isVisible() or self.delete_action.isVisible()
+        )
+        self.table.set_handles(can_edit)
+        self.reorder.set_enabled(can_edit)
 
         # The server counts races in the loop it runs: an unsaved choice would point elsewhere.
         running = (
@@ -194,16 +239,7 @@ class LoopsPage(RacePage):
         )
         self.jump_button.setVisible(running)
         self.jump_button.setText("Changing…" if tab.changing else "Jump to this race")
-        self.jump_button.setEnabled(running and not tab.changing and selected)
-        self.jump_button.setToolTip("" if selected else "Select a race in the list first")
-
-        self.new_button.setEnabled(not tab.locked)
-        self.copy_button.setVisible(loop is not None)
-        self.copy_button.setEnabled(can_edit and not loop.changed)
-        self.update_delete_button()
-        self.use_button.setVisible(name is not None)
-        self.use_button.setText("In use" if active else "Use this event loop")
-        self.use_button.setEnabled(not active and not tab.locked)
+        self.jump_button.setEnabled(running and not tab.changing and row >= 0)
 
         bad = len(self.bad_ai_sets())
         self.ai_note.setText(
@@ -213,21 +249,17 @@ class LoopsPage(RacePage):
         self.ai_button.setVisible(bad > 0)
         self.ai_button.setEnabled(can_edit)
 
-        for button in (*self.edit_buttons.values(), self.editor.apply_button):
-            button.setVisible(loop is not None)
-        update_row(self.edit_buttons, row, count, tab.locked)
-        self.editor.apply_button.setEnabled(can_edit and row >= 0)
-        self.editor.setVisible(row >= 0)
+        self.side.setVisible(row >= 0)
         self.editor.setEnabled(can_edit)
 
-    def update_delete_button(self) -> None:
+    def update_delete_action(self) -> None:
         tab, name = self.tab, self.shown_loop
         exists = name is not None and loop_path(tab.save_dir, name).exists()
         default = name == DEFAULT_LOOP
         # Both the saved and the unsaved choice count, so that Revert cannot lead to a missing loop.
         in_use = not default and name in (tab.active_loop(), tab.loop_at_load)
         in_cup = tab.used_by(name) if exists else ""
-        self.delete_button.setVisible(exists)
-        self.delete_button.setText("Reset…" if default else "Delete…")
-        self.delete_button.setEnabled(not (tab.locked or in_use or in_cup))
-        self.delete_button.setToolTip(in_cup or ("It is in use" if in_use else ""))
+        self.delete_action.setVisible(exists)
+        self.delete_action.setText("Reset…" if default else "Delete…")
+        self.delete_action.setEnabled(not (tab.locked or in_use or in_cup))
+        self.delete_action.setToolTip(in_cup or ("It is in use" if in_use else ""))

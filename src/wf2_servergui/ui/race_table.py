@@ -1,0 +1,192 @@
+"""The list of races: track and layout, the race type in its colour, and the rules below."""
+
+from PySide6.QtCore import QModelIndex, QRect, QSize, Qt
+from PySide6.QtGui import QColor, QFont, QFontMetrics, QPainter
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QHeaderView,
+    QStyle,
+    QStyledItemDelegate,
+    QStyleOptionViewItem,
+    QTableWidget,
+    QTableWidgetItem,
+)
+
+from wf2_servergui.core.cars import ALL, ONLY
+from wf2_servergui.core.events import FLAGS, Event
+from wf2_servergui.core.server_config import split_flags
+from wf2_servergui.core.tracks import DERBIES, Track
+
+from . import theme
+from .event_editor import CLASSES, MODES, OPTIONS
+
+NUMBER, TRACK, RACE, LAPS, TIME = range(5)
+HEADERS = ["", "Track and layout", "Race", "Laps", "Time"]
+RIGHT = (NUMBER, LAPS, TIME)
+MODE = Qt.ItemDataRole.UserRole  # on each cell of a race
+LAYOUT = MODE + 1
+RULES = MODE + 2
+COLORS = {mode: "derby" for mode in DERBIES} | {
+    "gauntlet": "chase", "waypointrace": "waypoint", "suiciderace": "suicide",
+}
+STRIP = 4
+PAD = 8
+HANDLE = 10
+SOFT = "#d5e2ec"  # less important text on the selected row
+
+
+def rules_text(event: Event, car_names: dict[str, str]) -> str:
+    """What a race does not allow. Empty if it has no rules."""
+    flags, unknown = split_flags(event.flags, FLAGS)
+    found = []
+    classes = [letter for flag, letter in CLASSES.items() if flag not in flags]
+    if 0 < len(classes) < len(CLASSES):  # the server ignores the flags when all four are set
+        found.append(f"{'Class' if len(classes) == 1 else 'Classes'} {' '.join(classes)}")
+    if event.cars is None:
+        found.append("Own car rules")
+    elif event.cars[0] != ALL:
+        rule, cars = event.cars
+        what = f"{len(cars)} cars" if len(cars) > 1 else car_names.get(min(cars), min(cars))
+        found.append(f"Only {what}" if rule == ONLY else f"No {what}" if len(cars) == 1
+                     else f"{what} banned")
+    found += [short for flag, (_, short, _) in OPTIONS.items() if flag in flags]
+    found += [flag for flag in flags if flag not in OPTIONS and flag not in CLASSES]
+    return ", ".join([*found, *([unknown] if unknown else [])])
+
+
+class RaceTable(QTableWidget):
+    def __init__(self) -> None:
+        super().__init__(0, len(HEADERS))
+        self.setObjectName("races")
+        self.handles = False  # whether the rows can be dragged
+        self.setHorizontalHeaderLabels(HEADERS)
+        for column in RIGHT:
+            self.horizontalHeaderItem(column).setTextAlignment(
+                Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+            )
+        self.verticalHeader().hide()
+        self.setShowGrid(False)
+        self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.setItemDelegate(RaceDelegate(self))
+        header = self.horizontalHeader()
+        header.setHighlightSections(False)
+        header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        self.fit_columns(True)
+        self.setMinimumWidth(440)
+
+    def set_handles(self, handles: bool) -> None:
+        self.handles = handles
+        self.viewport().update()
+
+    def fit_columns(self, fit: bool) -> None:
+        """Off while the list is filled: Qt would measure all cells again for each new one."""
+        mode = QHeaderView.ResizeMode
+        self.horizontalHeader().setSectionResizeMode(mode.ResizeToContents if fit else mode.Fixed)
+        self.horizontalHeader().setSectionResizeMode(TRACK, mode.Stretch)
+
+    def show_races(
+        self, events: list[Event], tracks: dict[str, Track], car_names: dict[str, str]
+    ) -> None:
+        # Otherwise Qt selects another row when the current one goes away.
+        self.setCurrentIndex(QModelIndex())
+        self.clearSelection()
+        self.fit_columns(False)
+        self.setRowCount(len(events))
+        line = self.fontMetrics().height()
+        for row, event in enumerate(events):
+            track = tracks.get(event.track)
+            mode = event.mode or (track.modes[0] if track and track.modes else "")
+            layout, rules = track.layout if track else "", rules_text(event, car_names)
+            texts = (
+                str(row + 1),
+                track.venue if track else event.track,
+                MODES.get(mode, mode),
+                "–" if mode in DERBIES else event.laps,
+                f"{event.minutes} min" if event.minutes else "",
+            )
+            for column, text in enumerate(texts):
+                item = QTableWidgetItem(text)
+                item.setData(MODE, mode)
+                item.setData(LAYOUT, layout)
+                item.setData(RULES, rules)
+                item.setToolTip(event.track)
+                # The parts of a cell are painted one by one. This is for screen readers.
+                if column == TRACK:
+                    spoken = ", ".join(filter(None, (text, layout, rules)))
+                    item.setData(Qt.ItemDataRole.AccessibleTextRole, spoken)
+                    item.setToolTip("\n".join(filter(None, (event.track, rules))))
+                self.setItem(row, column, item)
+            self.setRowHeight(row, line * 2 + 12 if rules else line + 12)
+        self.fit_columns(True)
+
+
+class RaceDelegate(QStyledItemDelegate):
+    def sizeHint(self, option: QStyleOptionViewItem, index: QModelIndex) -> QSize:  # noqa: N802
+        text = index.data() or ""
+        width = QFontMetrics(bold(option.font)).horizontalAdvance(text) + 2 * PAD
+        if index.column() == NUMBER:
+            width += STRIP + HANDLE + PAD
+        return QSize(width, option.fontMetrics.height() + 12)
+
+    def paint(self, painter: QPainter, option: QStyleOptionViewItem, index: QModelIndex) -> None:
+        colors, column = theme.current, index.column()
+        selected = bool(option.state & QStyle.StateFlag.State_Selected)
+        strong = "#ffffff" if selected else colors["text"]
+        soft = SOFT if selected else colors["muted"]
+        kind = colors.get(COLORS.get(index.data(MODE), ""))
+        stripe = "alternate" if index.row() % 2 else "base"
+        painter.save()
+        painter.fillRect(option.rect, QColor(colors["highlight" if selected else stripe]))
+        line = QRect(option.rect)
+        line.setHeight(option.fontMetrics.height() + 12)
+        inside = line.adjusted(PAD, 0, -PAD, 0)
+        text = index.data() or ""
+        painter.setFont(option.font)
+        if column == NUMBER:
+            if kind:
+                strip = QRect(option.rect.topLeft(), QSize(STRIP, option.rect.height()))
+                painter.fillRect(strip, QColor(kind))
+            if self.parent().handles:
+                draw_handle(painter, option.rect, soft)
+            draw(painter, inside, text, soft, right=True)
+        elif column == TRACK:
+            used = draw(painter, inside, text, strong)
+            draw(painter, inside.adjusted(used + PAD, 0, 0, 0), index.data(LAYOUT) or "", soft)
+            if rules := index.data(RULES):
+                below = inside.translated(0, option.fontMetrics.height() - 1)
+                draw(painter, below, rules, strong if selected else colors["link"])
+        elif column == RACE:
+            if kind:
+                painter.setFont(bold(option.font))
+            draw(painter, inside, text, strong if selected else kind or soft)
+        else:
+            draw(painter, inside, text, strong if column == LAPS else soft, right=True)
+        painter.restore()
+
+
+def draw(painter: QPainter, area: QRect, text: str, color: str, right: bool = False) -> int:
+    """One line, cut with an ellipsis. Returns its width."""
+    if area.width() <= 0:
+        return 0
+    metrics = painter.fontMetrics()
+    text = metrics.elidedText(text, Qt.TextElideMode.ElideRight, area.width())
+    side = Qt.AlignmentFlag.AlignRight if right else Qt.AlignmentFlag.AlignLeft
+    painter.setPen(QColor(color))
+    painter.drawText(area, side | Qt.AlignmentFlag.AlignVCenter, text)
+    return metrics.horizontalAdvance(text)
+
+
+def draw_handle(painter: QPainter, area: QRect, color: str) -> None:
+    left, middle = area.left() + STRIP + PAD, area.center().y()
+    painter.setPen(QColor(color))
+    for y in (middle - 3, middle, middle + 3):
+        painter.drawLine(left, y, left + HANDLE, y)
+
+
+def bold(font: QFont) -> QFont:
+    font = QFont(font)
+    font.setBold(True)
+    return font

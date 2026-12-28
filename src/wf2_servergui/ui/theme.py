@@ -24,6 +24,12 @@ LIGHT = {
     "highlight": "#386485",
     "link": "#2b5577",
     "bar": "#2b5577",
+    "derby": "#a85a00",
+    "chase": "#8240a8",
+    "waypoint": "#1f6fb5",
+    "suicide": "#227a43",
+    "good": "#227a43",
+    "chosen": "#e3edf4",
     "notice": "#f7e3c1",
     "notice_text": "#4a3208",
 }
@@ -44,9 +50,17 @@ DARK = {
     "highlight": "#386485",
     "link": "#7ca9c1",
     "bar": "#1f3d55",
+    "derby": "#ffb55c",
+    "chase": "#d6a5f2",
+    "waypoint": "#79bcf5",
+    "suicide": "#6cd693",
+    "good": "#6cd693",
+    "chosen": "#2d4356",
     "notice": "#4a3a20",
     "notice_text": "#f5dcb2",
 }
+ORANGE = "#e8912d"  # the open tab, where a dragged row lands, the first three places
+current = LIGHT  # for what is painted by the app itself
 STYLE = """
 #bar {{ background: {bar}; }}
 #bar QLabel {{ color: #ffffff; }}
@@ -56,6 +70,8 @@ STYLE = """
 #panel {{ background: {panel}; border: 1px solid {border}; }}
 #bottom {{ border-top: 1px solid {border}; }}
 QLabel#muted {{ color: {muted}; }}
+QLabel#good {{ color: {good}; font-weight: bold; }}
+#side {{ background: {panel}; }}
 
 QGroupBox {{ border: none; margin-top: 24px; font-weight: bold; }}
 QGroupBox::title {{ subcontrol-origin: margin; subcontrol-position: top left; left: -2px;
@@ -70,7 +86,7 @@ QTabBar::tab {{
     border: none; border-bottom: 3px solid transparent;
 }}
 QTabBar::tab:hover, QTabBar::tab:focus {{ color: {text}; }}
-QTabBar::tab:selected {{ color: {text}; border-bottom-color: #e8912d; }}
+QTabBar::tab:selected {{ color: {text}; border-bottom-color: {orange}; }}
 QTabBar::tab:disabled {{ color: {disabled}; }}
 
 #sidebar {{ background: {window}; border: none; outline: none; }}
@@ -84,6 +100,8 @@ QHeaderView {{ background: {header}; border: none; }}
 QHeaderView::section {{
     background: {header}; color: {muted}; border: none; padding: 4px;
 }}
+
+#races QHeaderView::section {{ padding: 4px 8px; }}
 
 QLineEdit, QPlainTextEdit, QAbstractSpinBox, QComboBox {{
     background: {input}; color: {text}; border: 1px solid {border}; padding: 4px 6px;
@@ -131,8 +149,7 @@ QCheckBox::indicator:checked:disabled, QListView::indicator:checked:disabled {{
 
 /* The same size in every state: a button keeps the width that it was first given. */
 QPushButton {{
-    background: {button}; color: {text}; border: 1px solid {border}; padding: 5px 12px;
-    min-width: 50px;
+    background: {button}; color: {text}; border: 1px solid {border}; padding: 5px 14px;
 }}
 QPushButton:hover {{ background: {base}; }}
 QPushButton:pressed {{ background: {border}; }}
@@ -144,9 +161,22 @@ QPushButton::menu-indicator {{
     subcontrol-origin: padding; subcontrol-position: center right; right: 8px;
 }}
 QPushButton::menu-indicator:disabled {{ image: url({down_off}); }}
-QPushButton#cross {{ padding: 5px 0; min-width: 0; }}
+QPushButton#link, QPushButton#dangerLink {{
+    background: transparent; border: 1px solid transparent; color: {link};
+    padding: 2px 4px;
+}}
+QPushButton#dangerLink {{ color: {danger}; }}
+QPushButton#link:hover, QPushButton#dangerLink:hover {{ background: {header}; }}
+QPushButton#link:focus, QPushButton#dangerLink:focus {{ border-color: {focus}; }}
+QPushButton#link:disabled, QPushButton#dangerLink:disabled {{ color: {disabled}; }}
+QPushButton#link::menu-indicator, QPushButton#more::menu-indicator {{ image: none; width: 0; }}
+QPushButton#choice {{ background: {input}; padding: 5px 4px; }}
+QPushButton#choice:checked {{ background: {chosen}; border-color: {focus}; color: {link}; }}
+QPushButton#choice:focus {{ border: 2px solid {focus}; padding: 4px 3px; }}
+QPushButton#choice:disabled {{ color: {disabled}; border-color: {border}; }}
+QPushButton#cross {{ padding: 5px 0; }}
 QPushButton#danger:enabled {{ border-color: {danger}; }}
-QPushButton#danger:enabled:focus {{ border: 2px solid {danger}; padding: 4px 11px; }}
+QPushButton#danger:enabled:focus {{ border: 2px solid {danger}; padding: 4px 13px; }}
 #bar QPushButton, #bar QComboBox {{
     background: rgba(255, 255, 255, 36); color: #ffffff; border-color: transparent;
 }}
@@ -158,9 +188,10 @@ QPushButton#danger:enabled:focus {{ border: 2px solid {danger}; padding: 4px 11p
 #bar QComboBox::down-arrow {{ image: url({down_bar}); }}
 #bar QComboBox QAbstractItemView {{ background: {base}; color: {text}; }}
 QPushButton#primary:enabled {{ background: #f2a942; color: #2a1c08; border-color: #c97f1e; }}
+QPushButton#primary::menu-indicator:enabled {{ image: url({down_dark}); }}
 QPushButton#primary:enabled:hover {{ background: #f6b75c; }}
 QPushButton#primary:enabled:pressed {{ background: #dd9430; }}
-QPushButton#primary:enabled:focus {{ border: 2px solid #8a5410; padding: 4px 11px; }}
+QPushButton#primary:enabled:focus {{ border: 2px solid #8a5410; padding: 4px 13px; }}
 """
 # Lines on a square of 12 by 12. A style sheet takes its symbols only from files.
 SHAPES = {
@@ -175,6 +206,7 @@ SYMBOLS = {  # name in the style sheet: shape, colour
     "down": ("down", "muted"),
     "down_off": ("down", "disabled"),
     "down_bar": ("down", "#ffffff"),
+    "down_dark": ("down", "#2a1c08"),
     "minus": ("minus", "muted"),
     "minus_off": ("minus", "disabled"),
     "plus": ("plus", "muted"),
@@ -216,7 +248,8 @@ def follow_system(app: QApplication) -> None:
 
 
 def apply(app: QApplication, dark: bool) -> None:
-    colors = DARK if dark else LIGHT
+    global current
+    current = colors = DARK if dark else LIGHT
     role = QPalette.ColorRole
     palette = QPalette(QColor(colors["button"]), QColor(colors["window"]))
     for name, roles in {
@@ -237,4 +270,4 @@ def apply(app: QApplication, dark: bool) -> None:
         palette.setColor(QPalette.ColorGroup.Disabled, each, QColor(colors["disabled"]))
     app.setStyle("Fusion")  # the same look on Windows and Linux
     app.setPalette(palette)
-    app.setStyleSheet(STYLE.format(**colors, **draw_symbols(colors)))
+    app.setStyleSheet(STYLE.format(orange=ORANGE, **colors, **draw_symbols(colors)))

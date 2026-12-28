@@ -1,14 +1,15 @@
 """Event loops (.becl)."""
 
 import json
+import random
 import re
 import struct
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
-from .cars import CarRules
-from .files import backup_path
+from .cars import ALL, CarRules
+from .files import backup_path, drop_count
 from .server_config import set_flag, split_flags
 from .tracks import ALL_CARS, BUILT_IN_AI_SETS, Track, unpack
 
@@ -40,6 +41,8 @@ class Event:
     laps: str
     minutes: str
     bots: str
+    flags: str = ""
+    cars: tuple[str, set[str]] | None = (ALL, frozenset())  # as CarRules.cars()
 
 
 class EventLoop(CarRules):
@@ -89,6 +92,10 @@ class EventLoop(CarRules):
             self.set(index, "mode", mode)
         return index
 
+    def shuffle(self) -> None:
+        random.shuffle(self.items)
+        drop_count(self.items)
+
     def apply_to_all(self, index: int, field: str) -> None:
         """Give all races this one's value. Flags that are not known stay as they are."""
         if field == "cars_allowed":
@@ -112,9 +119,9 @@ class EventLoop(CarRules):
         return too_many + super().outside_limits()
 
     def rows(self) -> list[Event]:
-        fields = ("track", "mode", "laps", "minutes", "bots")
+        fields = ("track", "mode", "laps", "minutes", "bots", "flags")
         return [
-            Event(*(self.text(index, field) for field in fields))
+            Event(*(self.text(index, field) for field in fields), self.cars(index))
             for index in range(len(self.items))
         ]
 

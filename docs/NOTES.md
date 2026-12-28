@@ -105,6 +105,11 @@ On Windows, compare the full path of each process. If only the file name is know
 
 - The Events tab lists event loops, cups and one *Tracks* entry on the left and the selected entry on the right.
   The event loop in use is chosen there.
+- *Add races* on an event loop only opens *Tracks*.
+- Rows are dragged with the app's own code (`ui/reorder.py`). Qt's dragging would copy rows between the lists.
+- `ui/race_table.py` paints the list of races. The text under a race names its rules. All four classes disabled is not
+  named, because the server ignores it.
+- *Shuffle* changes the file's order once.
 - *Tracks* lists all layouts, with the venues in the game's own order. They can be limited to those that allow a race
   type. The selected one shows its map and text. *Add to* adds the selected ones, or all if none is selected, with the
   chosen race type or else the track's usual one. The button is a menu of the event loops, the one in use first, so
@@ -138,9 +143,10 @@ On Windows, compare the full path of each process. If only the file name is know
 - *Allowed cars* of a race is the same rule as on a cup (`core/cars.py`). The app cannot tell when the list and the
   classes leave no car: no class was found in the files, and one model can be in more than one class. The
   dialog says what happens then.
-- *Runners* is `team split (%)`, and *Auto* is 0. It is on only for Chase (`gauntlet`), the only race type with teams. There
+- *Runners* is `team split (%)`, and *Auto* is 0. It is shown only for Chase (`gauntlet`), the only race type with teams. There
   is no setting for `number of teams`, which showed no effect (FORMATS.md, *Event*).
 - *Apply to all races* copies one field, or all but the track and race type. Unknown flags stay in their race.
+  They are named under *Allowed*.
 - The race types on offer are the ones that the track's file allows (FORMATS.md, *Event*). The file of a racing or derby
   layout does not name them, so the app holds those lists itself. A type without a name in the app shows its id and
   "(unknown)".
@@ -276,9 +282,10 @@ fill the window, with *All races* to go back and arrows to the next race.
 Build order. Test and commit each step by itself:
 
 1. Done: `ui/events_tab.py` is split into event loops, cups and tracks. Nothing visible changed.
-2. Built, and not yet seen by the user: the style for the whole app. Show the user the real app before going on. Labels
-   are above their fields only in Settings. The other pages get that with their new layout.
-3. The new Events tab with cups: list, settings on the right, rules, dragging, *Shuffle*.
+2. Done, and the user approved it: the style for the whole app. Server and Roles & Bans get labels above their fields
+   with their new layout.
+3. Built, and not yet seen by the user: the new Events tab with cups. Rules are always on a second line. The smallest
+   window is 944 × 545.
 4. Server, and Roles & Bans.
 5. Small windows.
 6. New README pictures, and a check on Windows.

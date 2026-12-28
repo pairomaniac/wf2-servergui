@@ -93,27 +93,20 @@ class CarRulesBox(QWidget):
 
 
 class CarsDialog(QDialog):
-    """The cars that one race allows."""
+    """The cars that a race or a cup allows."""
 
     def __init__(
         self,
         parent: QWidget,
         rules: tuple[str, set[str]] | None,
         names: dict[str, str],
-        classes_limited: bool,
+        note: str = "",
     ) -> None:
         super().__init__(parent)
         self.setWindowTitle("Allowed cars")
         self.resize(320, 480)
         self.box = CarRulesBox()
         self.box.load(rules, names)
-        text = "A cup with its own list of cars uses that one instead."
-        if classes_limited:
-            text += (
-                " The car classes of this race count too. If the two leave no car, bots drive any."
-            )
-        note = QLabel(text)
-        note.setWordWrap(True)
         button = QDialogButtonBox.StandardButton
         buttons = QDialogButtonBox(button.Ok | button.Cancel)
         buttons.button(button.Ok).setEnabled(self.box.known)
@@ -121,6 +114,9 @@ class CarsDialog(QDialog):
         buttons.rejected.connect(self.reject)
         layout = QVBoxLayout(self)
         layout.addWidget(self.box, 1)
-        layout.addWidget(note)
+        if note:
+            label = QLabel(note)
+            label.setWordWrap(True)
+            layout.addWidget(label)
         layout.addWidget(buttons)
         WheelGuard(self)
