@@ -201,7 +201,13 @@ The README lists these for users. None of it is built. The order is a suggestion
    - Only while the server is stopped. Files are renamed to `.bak`, never deleted.
    - The user's own event loops stay.
    - The password and the name go too, so an online server must not start again by itself.
-7. **Remote servers over SSH.**
+7. **Generate an event loop.** The idea is from wreckevents.com: common settings, then a table of tracks with laps, own
+   settings and a tick to include the track. Then the length and how often derbies, Chase and waypoint races come up.
+   The *Tracks* page has the layouts already. The result is a normal event loop.
+8. **Import a `.becl` file** with a button. Copying it into the save folder works now.
+9. **Shuffle, and drag to reorder.**
+10. **Remote servers over SSH.** `olawton/wreckfest-2-headless-server` runs the server with real standard input and
+    output. It injects a DLL and has no licence, so read it only as a reference.
 
 Smaller things:
 
@@ -211,6 +217,12 @@ Smaller things:
 - The notice about reachability could show this computer's local address.
 - Creating or deleting an event loop and resetting the cups do not check again for a running server when they write. It
   matters only if the server is started elsewhere while the question is open. Left as it is on purpose.
+
+To look into:
+
+- Modded tracks. Whether the app lists a mod's tracks is not tested.
+- A memory leak in the server, which the README of `olawton/wreckfest-2-egg` calls known. It suggests a restart each day.
+  Measure it first. If it is there, a restart at a set time would help.
 
 Only if users ask: several servers or profiles, translations, telemetry settings, switching off a race without removing it.
 

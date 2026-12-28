@@ -235,6 +235,10 @@ Remember that before you send them to anyone.
   loads the changes. It restarts the current race.
 - **Change server settings while it runs** - name, password, flags and
   countdown, and a button to end the race.
+- **Generate an event loop** - choose the tracks, the length and the mix of race
+  types, then edit the result.
+- **Import event loops** - open a `.becl` file made with another tool.
+- **Shuffle races and drag them** into another order.
 - **Notice of server updates** - check for a new version of the dedicated server
   and say when it is out.
 - **Reset the server** - a button that puts the files aside as backups, so that

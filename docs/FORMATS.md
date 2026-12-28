@@ -209,6 +209,9 @@ A race as the server saves it with `eventloop save` (U, build 385103):
   event loop ("has no valid events!") and one with too many different races ("has too many events!"). 66
   different layouts and race types were accepted and 69 were not, 150 races that differ in laps were, and so
   were 1000 equal ones. It may be a limit on the packed size; that is a guess.
+- The site splutbot.com says that a cup takes at most 29 races. Cups with 29, 30, 31 and 44 races, of two layouts,
+  started, and the server gave all of them as valid for `eventloop select` (U, 2026-12-28). Not tried: playing such a
+  cup through, or with players.
 - `race settings`: `point distribution`, `flags`, `start order`, `points for best lap time`,
   `points for highest score`, `last race multiplier`. One object in a list.
 - The last number of `point distribution` also counts for all positions after it: `3;2;1` is `3;2;1;1;1`. At most
