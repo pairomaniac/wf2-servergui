@@ -17,7 +17,9 @@ with Lab(30391, files={"default_loop.becl": {"events": RACES}}) as lab:
     print("started:", lab.levels)
     print("name kept:", "Renamed" in lab.say("name"))
     print("players answered:", "BOT" in lab.say("players"))
-    events.tree.setCurrentItem(events.tree.topLevelItem(3).child(2).child(0))
+    events.tree.setCurrentItem(events.find("group Tracks"))
+    ids = [track.id for track in events.shown_tracks]
+    events.table.selectRow(ids.index("track15_1"))
     before = len(lab.levels)
     events.play_button.click()
     print("play now:", lab.until(lambda: len(lab.levels) > before, 10), lab.levels[-1])

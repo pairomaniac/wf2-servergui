@@ -87,10 +87,12 @@ On Windows, compare the full path of each process. If only the file name is know
 
 ## Track names and maps
 
-- The Events tab lists event loops, cups, race types and single races (venues with their layouts) on the left and the
-  selected entry on the right. The event loop in use is chosen there. Venues follow the game's own order.
-- A race type lists the layouts that allow it. *Add* adds the selected ones with that type, or all if none is
-  selected. The button is a menu of the event loops, the one in use first, so nothing depends on what was opened before.
+- The Events tab lists event loops, cups and one *Tracks* entry on the left and the selected entry on the right.
+  The event loop in use is chosen there.
+- *Tracks* lists all layouts, with the venues in the game's own order. They can be limited to those that allow a race
+  type. The selected one shows its map and text. *Add to* adds the selected ones, or all if none is selected, with the
+  chosen race type or else the track's usual one. The button is a menu of the event loops, the one in use first, so
+  nothing depends on what was opened before.
 - While the server runs, *Play now* sends `level`, *Jump to this race* sends `eventloop select`, *Start this
   cup* sends `cup start` and *End cup* sends `cup abandon`.
   If the server refuses to start a cup, a message says why.

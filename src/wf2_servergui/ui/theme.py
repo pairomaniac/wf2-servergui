@@ -41,6 +41,11 @@ STYLE = """
 #bar QLabel {{ color: #ffffff; }}
 #notice {{ background: {notice}; }}
 #notice QLabel {{ color: {notice_text}; }}
+#sidebar {{ background: {window}; border: none; outline: none; }}
+#sidebar::item {{ padding: 4px 6px; border-radius: 3px; }}
+#sidebar::item:hover:!selected {{ background: {alternate}; }}
+#sidebar::item:selected {{ background: {highlight}; color: #ffffff; }}
+#sidebar::branch {{ background: {window}; }}
 QTabWidget::pane {{ border: 1px solid {border}; background: {window}; top: -1px; }}
 QComboBox {{ combobox-popup: 0; }}  /* a list that scrolls, not one as high as the screen */
 QTabBar::tab {{

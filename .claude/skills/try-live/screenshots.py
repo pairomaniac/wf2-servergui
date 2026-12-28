@@ -41,9 +41,9 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     lab.picture(window.server_page, out / "server.png")
     lab.picture(roles, out / "roles-and-bans.png")
     lab.start()
-    venue = events.tree.topLevelItem(3).child(4)  # Dalsbanen: its map has two routes
-    venue.setExpanded(True)
-    events.tree.setCurrentItem(venue.child(0))
+    events.tree.setCurrentItem(events.find("group Tracks"))
+    ids = [track.id for track in events.shown_tracks]
+    events.table.selectRow(ids.index("track12_1"))  # Dalsbanen: its map has two routes
     lab.picture(events, out / "play-now.png")
     lab.say("players")
     window.tabs.setCurrentWidget(window.log)

@@ -1,8 +1,7 @@
 from collections.abc import Callable
-from itertools import groupby
 from pathlib import Path
 
-from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer, Signal
 from PySide6.QtWidgets import (
     QAbstractItemView,
     QComboBox,
@@ -47,6 +46,7 @@ from .event_editor import MODES, EventEditor, mode_name
 from .track_map import TrackMapView
 
 HEADERS = ["#", "Track", "Layout", "Race", "Laps", "Time", "Bots"]
+TYPES = 3  # the column of the race types
 SHOW = Qt.ItemDataRole.UserRole  # function that shows the entry on the right
 KEY = SHOW + 1  # tells the entries apart, also after the files are read again
 
@@ -73,7 +73,8 @@ class EventsTab(QWidget):
         self.loop_items: dict[str, QTreeWidgetItem] = {}
         self.shown_loop: str | None = None
         self.shown_track: Track | None = None
-        self.shown_mode = ""  # the race type whose layouts are listed
+        self.tracks_shown = False
+        self.shown_tracks: list[Track] = []  # the rows of the Tracks page
         self.cups: CupFile | None = None
         self.shown_cup = -1
         self.cups_shown = False  # the Cups heading or one of the cups
@@ -81,7 +82,11 @@ class EventsTab(QWidget):
         self.loop_at_load = ""  # the loop in use according to the saved file
 
         self.tree = QTreeWidget()
+        self.tree.setObjectName("sidebar")
         self.tree.setHeaderHidden(True)
+        self.tree.setRootIsDecorated(False)
+        self.tree.setItemsExpandable(False)
+        self.tree.setIndentation(12)
         self.tree.currentItemChanged.connect(self.show_item)
 
         self.title = QLabel()
@@ -93,6 +98,9 @@ class EventsTab(QWidget):
         self.use_button.clicked.connect(self.use_loop)
         self.play_button = QPushButton("Play now")
         self.play_button.clicked.connect(self.play_track)
+        self.type_filter = QComboBox()
+        self.type_filter.setToolTip("Show only the layouts that allow a race type")
+        self.type_filter.currentIndexChanged.connect(self.filter_tracks)
         self.weather = QComboBox()
         self.weather.setToolTip("Weather for Play now. It lasts until the next track.")
         self.jump_button = QPushButton("Jump to this race")
@@ -161,7 +169,10 @@ class EventsTab(QWidget):
         self.text = QLabel()
         self.text.setWordWrap(True)
         self.text.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
-        for label in (self.title, self.text):
+        self.about = QLabel()  # the selected track
+        self.about.setWordWrap(True)
+        self.about.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        for label in (self.title, self.text, self.about):
             label.setTextFormat(Qt.TextFormat.PlainText)
 
         self.map = TrackMapView()
@@ -184,6 +195,7 @@ class EventsTab(QWidget):
         top = QHBoxLayout()
         top.addWidget(self.title, 1)
         for button in (
+            self.type_filter,
             self.weather,
             self.play_button,
             self.add_button,
@@ -204,12 +216,13 @@ class EventsTab(QWidget):
         layout.setContentsMargins(8, 0, 0, 0)
         layout.addLayout(top)
         layout.addWidget(self.text)
-        layout.addWidget(self.map, 1)
         ai_row = QHBoxLayout()
         ai_row.addWidget(self.ai_note, 1)
         ai_row.addWidget(self.ai_button)
         layout.addLayout(ai_row)
         layout.addWidget(self.table, 1)
+        layout.addWidget(self.about)
+        layout.addWidget(self.map, 1)
         edit_row = QHBoxLayout()
         for button in self.edit_buttons.values():
             edit_row.addWidget(button)
@@ -245,6 +258,14 @@ class EventsTab(QWidget):
         self.tracks = tracks
         self.ai_sets = ai_sets
         self.damage = damage
+        allowed = {mode for track in tracks for mode in track.modes}
+        with QSignalBlocker(self.type_filter):
+            chosen = self.type_filter.currentData()
+            self.type_filter.clear()
+            self.type_filter.addItem("All race types", "")
+            for mode in [*(m for m in MODES if m in allowed), *sorted(allowed - MODES.keys())]:
+                self.type_filter.addItem(mode_name(mode), mode)
+            self.type_filter.setCurrentIndex(max(self.type_filter.findData(chosen), 0))
         self.editor.set_game_data(tracks, ai_sets, damage)
         self.cup_editor.car_names = cars
         self.editor.car_names = cars
@@ -285,34 +306,10 @@ class EventsTab(QWidget):
             self.cups_error = f"The cups cannot be read: {error}"
         self.fill_cups()
 
-        types = self.group("Race types")
-        allowed = {mode for track in self.tracks for mode in track.modes}
-        for mode in [*(m for m in MODES if m in allowed), *sorted(allowed - MODES.keys())]:
-            self.entry(
-                types, mode_name(mode), lambda mode=mode: self.show_mode(mode), f"mode {mode}"
-            )
-
-        races = self.group("Single races")
-        for _, layouts in groupby(self.tracks, key=lambda track: track.venue_id):
-            layouts = list(layouts)
-            first = layouts[0]
-            text = "\n\n".join(filter(None, (first.country, first.venue_description)))
-            venue = self.entry(
-                races,
-                first.venue,
-                lambda first=first, text=text: self.show_text(first.venue, text),
-                f"venue {first.venue_id}",
-            )
-            for track in layouts:
-                self.entry(
-                    venue,
-                    track.layout,
-                    lambda track=track: self.show_track(track),
-                    f"track {track.id}",
-                )
+        self.group("Tracks").setData(0, SHOW, self.show_tracks)
         same = self.find(shown)
         self.tree.setCurrentItem(same or self.loop_items.get(active) or loops)
-        if same and self.loop() and 0 <= row < self.table.rowCount():
+        if same and (self.loop() or self.tracks_shown) and 0 <= row < self.table.rowCount():
             self.table.selectRow(row)
             self.table.verticalScrollBar().setValue(position)
 
@@ -354,7 +351,7 @@ class EventsTab(QWidget):
     def show_item(self, item: QTreeWidgetItem | None) -> None:
         self.shown_loop = None
         self.shown_track = None
-        self.shown_mode = ""
+        self.tracks_shown = False
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.shown_cup = -1
         self.cups_shown = False
@@ -454,34 +451,44 @@ class EventsTab(QWidget):
     def loop(self) -> EventLoop | None:
         return self.loops.get(self.shown_loop)
 
-    def show_track(self, track: Track) -> None:
-        self.shown_track = track
-        types = ", ".join(map(mode_name, track.modes))
-        about = (track.country, track.description, types and f"Race types: {types}")
-        text = "\n\n".join(filter(None, (*about, f"Id: {track.id}")))
-        self.show_text(f"{track.venue}: {track.layout}", text)
-        self.map.show_map(read_map(self.server_dir, track) if self.server_dir else None)
-        self.weather.clear()
-        self.weather.addItem("Any weather", "")
-        for weather, name in self.weathers(track.id).items():
-            self.weather.addItem(name, weather)
-
-    def show_mode(self, mode: str) -> None:
-        """The layouts that allow a race type, to add all or some of them."""
-        self.shown_mode = mode
-        layouts = [track for track in self.tracks if mode in track.modes]
-        self.show_rows(mode_name(mode), "", [Event(t.id, mode, "", "", "") for t in layouts])
-        count = f"{len(layouts)} layout{'' if len(layouts) == 1 else 's'}"
-        self.text.setText(f"{count}. Select some with Ctrl or Shift to add only those.")
+    def show_tracks(self) -> None:
+        """All layouts, or those that allow the chosen race type."""
+        self.tracks_shown = True
+        mode = self.type_filter.currentData() or ""
+        self.shown_tracks = [track for track in self.tracks if not mode or mode in track.modes]
+        rows = [Event(track.id, mode, "", "", "") for track in self.shown_tracks]
+        self.show_rows("Tracks", "", rows)
+        for row, track in enumerate(self.shown_tracks):
+            self.table.item(row, TYPES).setText(", ".join(map(mode_name, track.modes)))
+        self.table.setColumnHidden(TYPES, bool(mode))
+        count = f"{len(rows)} layout{'' if len(rows) == 1 else 's'}"
+        self.text.setText(f"{count}. Select one for its map, or several with Ctrl or Shift.")
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
 
-    def chosen_tracks(self) -> list[Track]:
-        """What the Add button adds: the layout shown, or those selected for a race type, or all."""
-        if self.shown_track:
-            return [self.shown_track]
-        layouts = [track for track in self.tracks if self.shown_mode in track.modes]
+    def filter_tracks(self) -> None:
+        if self.tracks_shown:
+            self.show_item(self.tree.currentItem())
+
+    def selected_tracks(self) -> list[Track]:
         rows = sorted(index.row() for index in self.table.selectionModel().selectedRows())
-        return [layouts[row] for row in rows] or layouts
+        return [self.shown_tracks[row] for row in rows]
+
+    def show_track(self) -> None:
+        """The map and text of the selected layout, if it is only one."""
+        selected = self.selected_tracks()
+        self.shown_track = track = selected[0] if len(selected) == 1 else None
+        self.about.setVisible(track is not None)
+        self.map.show_map(read_map(self.server_dir, track) if track and self.server_dir else None)
+        if track:
+            place = " · ".join(filter(None, (track.country, f"Id: {track.id}")))
+            text = track.description or track.venue_description
+            self.about.setText("\n\n".join(filter(None, (text, place))))
+            self.weather.clear()
+            self.weather.addItem("Any weather", "")
+            for weather, name in self.weathers(track.id).items():
+                self.weather.addItem(name, weather)
+            # The map takes room from the list, which can hide the selected row.
+            QTimer.singleShot(0, self.table, lambda: self.table.scrollTo(self.table.currentIndex()))
 
     def weathers(self, track_id: str) -> dict[str, str]:
         track = next((track for track in self.tracks if track.id == track_id), None)
@@ -492,6 +499,7 @@ class EventsTab(QWidget):
         self.text.setText(text)
         self.text.setVisible(bool(text))
         self.map.show_map(None)
+        self.about.hide()
         self.table.hide()
 
     def show_events(self, title: str, text: str, path: Path) -> None:
@@ -507,8 +515,11 @@ class EventsTab(QWidget):
         self.show_text(title, "\n\n".join(filter(None, (text, count))))
         tracks = {track.id: track for track in self.tracks}
         self.table.clearSelection()
-        for column in range(3, len(HEADERS)):  # a race type's layouts have no rules to show
-            self.table.setColumnHidden(column, bool(self.shown_mode))
+        for column in range(len(HEADERS)):  # on the Tracks page there are no rules to show
+            self.table.setColumnHidden(column, self.tracks_shown and column not in (1, 2, TYPES))
+        self.table.horizontalHeaderItem(TYPES).setText(
+            "Race types" if self.tracks_shown else HEADERS[TYPES]
+        )
         self.table.setRowCount(len(events))
         for row, event in enumerate(events):
             for column, value in enumerate(self.row(event, tracks.get(event.track))):
@@ -553,6 +564,8 @@ class EventsTab(QWidget):
         self.select_race()
 
     def select_race(self) -> None:
+        if self.tracks_shown:
+            self.show_track()
         loop, row = self.loop(), self.table.currentRow()
         selected = loop is not None and 0 <= row < len(loop.items)
         self.editor.load(loop if selected else None, row)
@@ -611,7 +624,9 @@ class EventsTab(QWidget):
         except (OSError, ValueError) as error:
             self.message.emit(f"{target} cannot be read: {error}")
             return
-        numbers = [loop.add(track, self.shown_mode) + 1 for track in self.chosen_tracks()]
+        mode = self.type_filter.currentData()
+        tracks = self.selected_tracks() or self.shown_tracks
+        numbers = [loop.add(track, mode) + 1 for track in tracks]
         races = f"race {numbers[0]}"
         if len(numbers) > 1:
             races = f"races {numbers[0]}-{numbers[-1]}"
@@ -633,7 +648,7 @@ class EventsTab(QWidget):
         self.loop_items[name] = self.loop_entry(name)
         self.tree.setCurrentItem(self.loop_items[name])
         if not source:
-            self.message.emit("Add races to it from Race types or Single races, on the left.")
+            self.message.emit("Add races to it from Tracks, on the left.")
         return name
 
     def delete_loop(self) -> None:
@@ -759,9 +774,10 @@ class EventsTab(QWidget):
 
     def update_buttons(self) -> None:
         loop = self.loop()
-        self.play_button.setVisible(self.shown_track is not None)
+        self.type_filter.setVisible(self.tracks_shown)
+        self.play_button.setVisible(self.tracks_shown)
         ready = self.can_send and not self.changing
-        self.play_button.setEnabled(ready)
+        self.play_button.setEnabled(ready and self.shown_track is not None)
         self.play_button.setText("Changing…" if self.changing else "Play now")
         self.jump_button.setText("Changing…" if self.changing else "Jump to this race")
         self.start_cup_button.setEnabled(ready)
@@ -771,6 +787,8 @@ class EventsTab(QWidget):
         self.play_button.setToolTip(
             "Changes the track. Laps and other rules stay as they are, and so does the race type "
             "if the track allows it."
+            if self.can_send and self.shown_track
+            else "Select one track in the list first"
             if self.can_send
             else "The server is not running"
         )
@@ -818,10 +836,9 @@ class EventsTab(QWidget):
         cups_running = self.can_send and not (self.cups and self.cups.changed)
         self.start_cup_button.setVisible(cup >= 0 and cups_running)
         self.end_cup_button.setVisible(self.cups_shown and self.can_send)
-        self.add_button.setVisible(bool(self.shown_track or self.shown_mode))
-        what = ""
-        if self.shown_mode:
-            what = f"{len(self.chosen_tracks())} " if self.table.selectedItems() else "all "
+        self.add_button.setVisible(self.tracks_shown and bool(self.shown_tracks))
+        chosen = len(self.selected_tracks()) if self.tracks_shown else 0
+        what = {0: "all ", 1: ""}.get(chosen, f"{chosen} ")
         self.add_button.setText(f"Add {what}to")
         self.add_button.setEnabled(not self.locked and bool(self.loop_items))
         self.update_loop_buttons()

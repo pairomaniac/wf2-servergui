@@ -110,8 +110,7 @@ Every release is built on GitHub from this repository.
 
 ## Events
 
-The list on the left is laid out like the game's own. It has event loops,
-cups, race types and single races.
+The list on the left has your event loops, your cups and the tracks.
 
 An event loop is the list of races that the server repeats. **Use this event
 loop** picks the one to run. For each race you can set:
@@ -128,12 +127,10 @@ loop** picks the one to run. For each race you can set:
 
 **Apply to all races** copies a setting to the rest of the loop.
 
-To add a race, find the layout under **Single races**, press **Add to** and
-choose the event loop. The race takes its rules from the last one in that loop.
-
-To add many at once, choose one of the **Race types**. It lists every layout
-that allows the type. Select some, or none to add them all, and use
-the same button.
+To add races, open **Tracks**. It lists every layout, and you can show only
+those that allow a race type. Select one or more, press **Add to** and choose
+the event loop. With none selected, all in the list are added. New races take
+their rules from the last one in that loop.
 
 **New** makes an empty loop. **Copy** makes a second one from the loop you are
 looking at. **Reset** brings back what comes with the server. You find it on
