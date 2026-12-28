@@ -39,6 +39,7 @@ from . import theme
 from .event_editor import (
     MODES,
     NUMBERS,
+    ORDER_NAMES,
     EventEditor,
     fill,
     mode_name,
@@ -418,6 +419,8 @@ class GeneratorDialog(QDialog):
                 found.append(f"{label} {own[name]}{suffix}")
         if "damage" in own:
             found.append(f"Damage {self.tab.damage.get(own['damage'], own['damage'])}")
+        if "order" in own:
+            found.append(f"Waypoints {ORDER_NAMES.get(own['order'], own['order']).lower()}")
         if "ai_set" in own:
             found.append(f"Bots drive {self.tab.ai_sets.get(own['ai_set'], own['ai_set'])}")
         if "flags" in own or "cars_allowed" in own:
@@ -435,7 +438,7 @@ class GeneratorDialog(QDialog):
 
     def show_rules(self) -> None:
         common = self.plan.common
-        others = ("cars", "reset_delay", "runners", "ai_set")
+        others = ("cars", "reset_delay", "runners", "order", "ai_set")
         changed = any(not same(name, common[name], SETTINGS[name]) for name in others)
         text = self.rules_of(common) or ("Changed" if changed else "Usual")
         name = presets.name_of(presets.RACE, common, presets.saved(), APART)

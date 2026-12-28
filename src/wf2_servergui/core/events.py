@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
 from .cars import ALL, CarRules
-from .files import backup_path, drop_count
+from .files import back_up, drop_count
 from .server_config import set_flag, split_flags
 from .tracks import ALL_CARS, BUILT_IN_AI_SETS, Track, unpack
 
@@ -18,6 +18,8 @@ MAX_EVENTS = 1024
 SHIPPED = "data/property/settings/cup"  # the event loops of the shipped cups
 DEFAULT_LOOP = "default_loop"  # the server makes it again when it is missing
 SHIPPED_FLAGS = {0: "", 2: "disable wrong way limiter"}  # by the number in the shipped files
+SEQUENTIAL = "Collecting Sequential"
+ORDERS = (SEQUENTIAL, "Collecting Random", "Collecting Free", "Collecting None")
 FLAGS = (
     "disable car resets",
     "disable wrong way limiter",
@@ -62,6 +64,7 @@ class EventLoop(CarRules):
         "cars": ("rules", "max number of participants", 24),
         "reset_delay": ("rules", "car reset delay (seconds)", 2),
         "runners": ("rules", "team split (%)", 0),
+        "order": ("rules", "collecting order", SEQUENTIAL),
         "flags": ("rules", "flags", ""),
         "damage": ("rules", "vehicle damage id", ""),
         "bots": ("", "bot count", 0),
@@ -122,7 +125,18 @@ class EventLoop(CarRules):
 
     def outside_limits(self) -> list[str]:
         too_many = [f"at most {MAX_EVENTS} races"] if len(self.items) > MAX_EVENTS else []
-        return too_many + super().outside_limits()
+        orders = [
+            f"{self.label(index)}: the server does not know the waypoint order "
+            f"{self.order(index)!r} and refuses the whole file"
+            for index in range(len(self.items))
+            if self.order(index) not in ORDERS
+        ]
+        return too_many + super().outside_limits() + orders
+
+    def order(self, index: int) -> str:
+        """The waypoint order as it is in the file, also a bad one."""
+        key = self.FIELDS["order"][1]
+        return str((self._part(index, "rules") or {}).get(key, SEQUENTIAL))
 
     def rows(self) -> list[Event]:
         fields = ("track", "mode", "laps", "minutes", "bots", "flags")
@@ -181,7 +195,7 @@ def create_loop(save_dir: Path, name: str, source: Path | None = None) -> None:
 def delete_loop(save_dir: Path, name: str) -> Path:
     """Rename the file to a backup, whose path is returned. Raises OSError."""
     path = loop_path(save_dir, name)
-    return path.rename(backup_path(path))
+    return back_up(path, move=True)
 
 
 def read_events(path: Path) -> list[Event]:
@@ -215,7 +229,7 @@ def shipped_events(path: Path) -> list[dict]:
             "number of teams": teams,
             "max number of participants": cars,
             "flags": SHIPPED_FLAGS[flags],
-            "collecting order": "Collecting Sequential",
+            "collecting order": SEQUENTIAL,
             "car reset delay (seconds)": delay,
             "team split (%)": split,
             "vehicle damage id": "",

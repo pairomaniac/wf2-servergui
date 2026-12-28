@@ -1,4 +1,4 @@
-"""The Settings tab: the app's own settings, updates, export and reset."""
+"""The Settings tab: the app's own settings, updates, export, backups and reset."""
 
 import sys
 from dataclasses import replace
@@ -19,6 +19,7 @@ from PySide6.QtWidgets import (
 
 from wf2_servergui.core import steamcmd
 from wf2_servergui.core.control import command_line
+from wf2_servergui.core.files import KEEP
 from wf2_servergui.core.process import EXECUTABLE
 from wf2_servergui.core.settings import Settings
 from wf2_servergui.core.steam import (
@@ -48,6 +49,7 @@ class SettingsTab(QWidget):
     check_server = Signal()
     reset_server = Signal()
     export = Signal()
+    backups = Signal()
 
     def __init__(self) -> None:
         super().__init__()
@@ -122,17 +124,28 @@ class SettingsTab(QWidget):
         fields.addWidget(labelled("The whole command", self.runs))
         self.changed.connect(self.show_found)
 
-        files = Section("Export and reset")
+        files = Section("Export, backups and reset")
         rows = QVBoxLayout(files)
         rows.setSpacing(ROWS)
         row = QHBoxLayout()
         rows.addLayout(row)
-        text = QLabel("The settings, event loops, cups, roles and bans in one zip file.")
+        text = QLabel(
+            "The settings, event loops, cups, roles, bans and your presets in one zip file."
+        )
         text.setWordWrap(True)
         row.addWidget(text, 1)
         self.export_button = QPushButton("Export…")
         self.export_button.clicked.connect(self.export)
         row.addWidget(self.export_button)
+
+        row = QHBoxLayout()
+        rows.addLayout(row)
+        text = QLabel(f"Each save keeps the old file. The newest {KEEP} of each file stay.")
+        text.setWordWrap(True)
+        row.addWidget(text, 1)
+        self.backups_button = QPushButton("Backups…")
+        self.backups_button.clicked.connect(self.backups)
+        row.addWidget(self.backups_button)
 
         row = QHBoxLayout()
         rows.addLayout(row)

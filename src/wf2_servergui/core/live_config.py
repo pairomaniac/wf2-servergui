@@ -1,12 +1,11 @@
 """Change the settings of a running server with console commands. The server writes the file."""
 
-import shutil
 import time
 from collections.abc import Callable
 from pathlib import Path
 
 from . import control, live
-from .files import backup_path
+from .files import back_up
 from .server_config import ServerConfig, section, spaces_between_flags, split_flags
 
 NET, GAME = "net server config", "game server config"
@@ -101,7 +100,7 @@ def apply(
     `answered` gets each command and its answer. Raises ControlError.
     """
     try:
-        shutil.copy2(path, backup_path(path))
+        back_up(path)
     except OSError as error:
         raise control.ControlError(f"No backup could be made: {error}") from error
     for command in commands(changed):

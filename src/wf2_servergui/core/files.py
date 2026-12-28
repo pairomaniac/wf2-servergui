@@ -11,6 +11,9 @@ from datetime import datetime
 from pathlib import Path
 
 BOM = b"\xef\xbb\xbf"
+STAMP = "%Y%m%d-%H%M%S-%f"
+BACKUP = re.compile(r"(.+)\.(\d{8}-\d{6}-\d{6})\.bak")  # the file's name and the time
+KEEP = 20  # backups of one file
 UNTESTED_LIMIT = 99999  # how far a number can go when the server's build is not the tested one
 
 
@@ -18,9 +21,27 @@ class SaveRefused(Exception):
     """Nothing was written."""
 
 
-def backup_path(path: Path) -> Path:
-    stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
-    return path.with_name(f"{path.name}.{stamp}.bak")
+def back_up(path: Path, move: bool = False) -> Path:
+    """Copy or rename the file to a backup, whose path is returned. Raises OSError.
+
+    Only the newest KEEP backups of the file stay.
+    """
+    backup = path.with_name(f"{path.name}.{datetime.now().strftime(STAMP)}.bak")
+    if move:
+        path.rename(backup)
+    else:
+        shutil.copy2(path, backup)
+    try:
+        others = [
+            other
+            for other in path.parent.iterdir()
+            if other != backup and (match := BACKUP.fullmatch(other.name)) and match[1] == path.name
+        ]
+        for old in sorted(others, reverse=True)[KEEP - 1 :]:
+            old.unlink()
+    except OSError:  # one too many does no harm
+        pass
+    return backup
 
 
 def write_atomic(path: Path, raw: bytes) -> None:
@@ -126,8 +147,7 @@ class JsonFile:
             raise SaveRefused(f"{self.path.name} has changed on disk since it was loaded.")
         backup = None
         if exists:
-            backup = backup_path(self.path)
-            shutil.copy2(self.path, backup)
+            backup = back_up(self.path)
         write_atomic(self.path, raw)
         self._raw = raw
         self._loaded = copy.deepcopy(self.data)

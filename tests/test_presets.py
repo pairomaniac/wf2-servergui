@@ -42,3 +42,42 @@ def test_a_damaged_file_is_not_overwritten():
 def test_names(name):
     with pytest.raises(ValueError):
         presets.save("points", name, [1])
+
+
+def test_bring_from_another_file(tmp_path):
+    presets.save("points", "Mine", [1])
+    presets.save("points", "Same", [2, 1])
+    other = tmp_path / "other.json"
+    theirs = {
+        "points": {"Mine": [9], "Same": [2, 1], "bad": ["x"], "default": [7]},
+        "cars": {"Buses": {"rule": "only", "cars": ["bus"]}},
+        "race": {"Long": {"laps": 50, "order": "Collecting Free"}},
+        "later": {"new": 1},
+    }
+    other.write_text(json.dumps(theirs), "utf-8")
+    assert presets.is_file(other)
+    assert presets.bring(other) == ["Mine 2", "default 2", "Buses", "Long"]
+    assert presets.read("points") == {
+        "default 2": [7], "Mine": [1], "Mine 2": [9], "Same": [2, 1]
+    }
+    assert presets.read("race")["Long"] == {"laps": 50, "order": "Collecting Free"}
+    assert presets.bring(other) == []  # again: all are there
+
+
+def test_bring_a_long_name_that_is_taken(tmp_path):
+    presets.save("points", "x" * 64, [1])
+    other = tmp_path / "other.json"
+    other.write_text(json.dumps({"points": {"x" * 90: [2]}}), "utf-8")
+    assert presets.bring(other) == ["x" * 62 + " 2"]
+
+
+@pytest.mark.parametrize("text", ["no", "[]", '{"events": []}', '{"cups": []}', '{"points": 3}'])
+def test_other_files_are_not_presets(tmp_path, text):
+    (tmp_path / "a.json").write_text(text, "utf-8")
+    assert not presets.is_file(tmp_path / "a.json")
+
+
+def test_a_race_preset_from_before_the_waypoint_order_still_fits():
+    rules = dict(presets.RULES)
+    old = {name: value for name, value in rules.items() if name != "order"} | {"laps": 9}
+    assert presets.same("race", old, rules | {"laps": 9, "order": "Collecting Random"})

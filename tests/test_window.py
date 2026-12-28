@@ -52,6 +52,7 @@ from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import TrackMap
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, DERBIES, SINGLES, Track
 from wf2_servergui.ui import events_tab, main_window, theme, tracks_page
+from wf2_servergui.ui.backups_dialog import BackupsDialog
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.duration import DurationBox, duration_text, parse_duration
 from wf2_servergui.ui.error_window import ErrorReporter
@@ -3750,6 +3751,125 @@ def test_a_long_name_is_whole_in_the_opened_dropdown(window, editing, styled):
     QApplication.processEvents()
     assert combo.view().viewport().width() >= combo.view().sizeHintForColumn(0) > combo.width()
     combo.hidePopup()
+
+
+def test_waypoint_order(editing):
+    editing.page.table.selectRow(1)
+    page = editing.loops_page
+    loop, editor = page.loop(), page.editor
+    shown = lambda: [editor.order.itemText(i) for i in range(editor.order.count())]  # noqa: E731
+    loop.set(1, "mode", "waypointrace")
+    before = json.dumps(loop.data)
+    editor.load(loop, 1)
+    assert not editor.order_field.isHidden() and editor.runners.isHidden()
+    assert shown() == ["Sequential", "Random", "Free"] and editor.order.currentIndex() == 0
+    assert json.dumps(loop.data) == before  # showing it writes nothing
+    editor.order.setCurrentIndex(1)
+    assert loop.items[1]["rules"][0]["collecting order"] == "Collecting Random"
+    editor.apply_to_all(("order",))
+    assert loop.order(0) == "Collecting Random"
+    loop.set(1, "order", "Collecting None")  # the server knows it, but it is not offered
+    editor.load(loop, 1)
+    assert editor.order.currentText() == "None" and not loop.outside_limits()
+
+    loop.set(1, "mode", "gauntlet")
+    editor.load(loop, 1)
+    assert editor.order_field.isHidden() and not editor.runners.isHidden()
+    loop.set(1, "mode", "bangerrace")
+    editor.load(loop, 1)
+    assert editor.order_field.isHidden() and editor.runners.isHidden()
+
+
+@pytest.mark.parametrize("bad", ["", "collecting random", 2])
+def test_a_waypoint_order_that_the_server_refuses(editing, bad):
+    """The server then reads nothing of the file. The field shows, so that it can be corrected."""
+    editing.page.table.selectRow(1)
+    loop, editor = editing.loops_page.loop(), editing.loops_page.editor
+    loop.set(1, "mode", "bangerrace")
+    loop.set(1, "order", bad)
+    editor.load(loop, 1)
+    assert any("race 2: the server does not know the waypoint" in p for p in loop.problems())
+    assert not editor.order_field.isHidden()
+    editor.order.setCurrentIndex(0)
+    assert not any("waypoint" in p for p in loop.problems())
+
+
+def test_nothing_moves_with_the_waypoint_order(editing, styled):
+    editing.page.table.selectRow(1)
+    loop, editor = editing.loops_page.loop(), editing.loops_page.editor
+    places = set()
+    for mode in ("bangerrace", "gauntlet", "waypointrace"):
+        loop.set(1, "mode", mode)
+        editor.load(loop, 1)
+        QApplication.processEvents()
+        places.add((editor.numbers["laps"].mapTo(editor, QPoint(0, 0)).y(), editor.height()))
+    assert len(places) == 1
+
+
+def test_generated_races_have_the_waypoint_order(window, editing):
+    dialog = GeneratorDialog(editing, Plan())
+    dialog.plan.common["order"] = "Collecting Free"
+    dialog.show_rules()
+    assert dialog.rules.text() == "Changed…"
+    assert dialog.own_text({"order": "Collecting Random"}) == "Waypoints random"
+
+
+def test_backups_window(window, save_dir, processes, errors, monkeypatch):
+    button = window.settings.backups_button
+    path = save_dir / "default_loop.becl"
+    before = path.read_bytes()
+    loop = window.events.loops["default_loop"]
+    loop.duplicate(0)
+    window.events.edited()
+    assert not button.isEnabled()  # unsaved changes would be lost
+    window.save()
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert not button.isEnabled() and "Stop" in button.toolTip()
+    processes.clear()
+    window.poll()
+    seen = []
+
+    def choose_first(dialog):
+        top = dialog.tree.topLevelItem(0)
+        assert not dialog.restore_button.isEnabled()
+        dialog.tree.setCurrentItem(top)
+        assert not dialog.restore_button.isEnabled()  # a file, not one of its backups
+        top.setExpanded(True)
+        dialog.tree.setCurrentItem(top.child(0))
+        assert dialog.restore_button.isEnabled()
+        height = dialog.tree.visualItemRect(top.child(0)).height()
+        assert height > dialog.tree.fontMetrics().height() + 4
+        seen.append((top.text(0), top.child(0).text(1)))
+        return True
+
+    monkeypatch.setattr(BackupsDialog, "exec", choose_first)
+    replies = [QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Yes]
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: replies.pop(0))
+    button.click()
+    assert path.read_bytes() != before
+    button.click()
+    assert path.read_bytes() == before and not errors
+    assert seen[0] == ("default_loop.becl", "1 race")
+    assert len(window.events.loops["default_loop"].items) == 1 and not window.dirty
+    assert "Restored default_loop.becl" in window.changes.text()
+
+
+def test_presets_go_out_and_come_in(window, editing, tmp_path, monkeypatch, chosen):
+    presets.save("points", "Mine", [3])
+    target = tmp_path / "out.zip"
+    monkeypatch.setattr(
+        QMessageBox, "question", lambda *_: QMessageBox.StandardButton.No
+    )
+    monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(target), ""))
+    window.export_config()
+    with zipfile.ZipFile(target) as archive:
+        archive.extractall(tmp_path / "out")
+    presets.delete("points", "Mine")
+    chosen[0].append(tmp_path / "out/wf2-servergui/presets.json")
+    editing.import_files()
+    assert presets.read("points") == {"Mine": [3]}
+    assert "the preset Mine" in window.changes.text()
 
 
 def test_enter_adds_a_role(window, save_dir):

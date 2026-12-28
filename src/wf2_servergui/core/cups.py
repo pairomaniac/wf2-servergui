@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .cars import CarRules
 from .events import SHIPPED
-from .files import backup_path
+from .files import back_up
 
 FILE_NAME = "server_cup_config.ccnl"
 MAX_CUPS = 9
@@ -112,7 +112,7 @@ def trimmed(points: list[int]) -> list[int]:
 def reset_cups(save_dir: Path) -> Path:
     """Rename the file to a backup. The server makes one with its own cups when it starts."""
     path = save_dir / FILE_NAME
-    return path.rename(backup_path(path))
+    return back_up(path, move=True)
 
 
 def cup_loops(save_dir: Path, server_dir: Path | None) -> dict[str, str]:

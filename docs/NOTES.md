@@ -114,14 +114,19 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
 - Fields that a running server has no command for are read-only and grey, so values can still be copied.
 - Refuse to save if the file has changed on disk since it was loaded.
 - Save: validate, back up as `<name>.<timestamp>.bak`, write a temp file in the same directory,
-  `os.replace`. Backups are never deleted.
+  `os.replace`. The newest 20 backups of each file stay (`back_up` in `core/files.py`). Only names that the
+  app itself makes are deleted, so a copy made by hand is safe.
+- *Backups…* in *Settings* puts one back (`core/backups.py`), also a deleted event loop. The server must be stopped and all
+  changes saved. The file that it replaces becomes a backup first. One that cannot be read is refused.
 - Mask passwords in the UI and never log them.
 
 - *Reset server* renames `server_config.scnf`, `default_loop.becl` and `server_cup_config.ccnl` to `.bak`
   (`core/reset.py`). Other event loops, roles and bans stay. The mode goes to *Local*, because the password is gone too.
 - *Export* packs the files as they are on disk, so it waits until changes are saved. The backups and the log are left
-  out. It asks before it includes the password. There is no import. The zip has the layout of the save folder, in a
+  out. It asks before it includes the password. The only import of the zip's files is *Import…* on the *Events* tab. The zip has the layout of the save folder, in a
   folder named `Wreckfest 2`. It includes `telemetry/config.json` and the mod list, which the app does not edit.
+  The presets are in `wf2-servergui/presets.json`, outside that folder, because the server does not read them. *Import…*
+  adds them. A preset whose name is taken by another one gets a number, and nothing is replaced.
 
 ## Server settings while it runs
 
@@ -202,6 +207,10 @@ On Windows, compare the full path of each process. If only the file name is know
   dialog says what happens then.
 - *Runners* is `team split (%)`, and *Auto* is 0. It is shown only for Chase (`gauntlet`), the only race type with teams. There
   is no setting for `number of teams`, which showed no effect (FORMATS.md, *Event*).
+- *Waypoint order* is `collecting order`. It has the place of *Runners* and is shown for a Waypoint Race. `Collecting None`
+  is not offered, but kept if a file has it. A value that the server does not know stops the save, because the server then
+  reads nothing of the file. The field is then shown for other race types too, except Chase. *Current race…* does not have
+  it: `collectingOrder` was not tried while cars were driving.
 - *Apply to all races* copies one field, or all but the track and race type. Unknown flags stay in their race.
   They are named under *Allowed*.
 - The race types on offer are the ones that the track's file allows (FORMATS.md, *Event*). The file of a racing or derby

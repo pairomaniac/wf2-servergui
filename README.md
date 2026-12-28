@@ -143,6 +143,7 @@ Select a race to change it on the right. You can set:
 - damage and car reset delay
 - whether to allow upgrades, tuning, car resets and the outside camera
 - how many of the cars are runners in Chase
+- the waypoint order in a Waypoint Race: sequential, random or free
 
 **Apply to all races** in the **⋯** menu beside **Remove** copies a setting to the rest of the
 loop.
@@ -162,7 +163,7 @@ saved until you press **Save**.
 
 **Import** takes event loops and cups from files, such as ones from a friend or
 another tool. Select **Event loops** or **Cups** on the left to see the button.
-It opens `.becl` files with event loops and `.ccnl` files with cups. The event loops of the cups come along if
+It opens `.becl` files with event loops, `.ccnl` files with cups and an exported `presets.json`. The event loops of the cups come along if
 they are in the same folder.
 
 **Copy** in the **⋯** menu
@@ -253,20 +254,25 @@ it. The app finds it again when you open it.
 While the server runs, it writes the settings file itself. The app then sends
 your changes to the server and does not touch the file.
 
-Every save first makes a `.bak` copy beside the file. Settings that the app
+Every save first makes a `.bak` copy beside the file. The newest 20 of each file
+are kept, and older ones are deleted. **Backups** under **Settings** lists them
+and puts one back while the server is stopped. A deleted event loop can come
+back that way too. Settings that the app
 does not know are left alone, but the server removes the ones that it does not
 know when it writes the file.
 
 When the log is over 10 MB, **Start server** renames it with the date and the
 server begins a new one. The five newest old logs are kept.
 
-**Export** under **Settings** packs the settings, event loops, cups, roles and
-bans into one zip file. It asks whether to include the server password. The
+**Export** under **Settings** packs the settings, event loops, cups, roles,
+bans and your presets into one zip file. It asks whether to include the server password. The
 Steam IDs of roles and bans are always included.
 
 The zip holds a `Wreckfest 2` folder laid out like the server's own. To use it
 again, stop the server and unpack it where that folder is:
 `%LOCALAPPDATA%` on Windows, or `AppData/Local` in the server's Proton prefix.
+Your presets are in `wf2-servergui/presets.json` in the zip. **Import** on the
+**Events** tab adds them to the ones you have.
 
 **Reset server** under **Settings** starts over with the server's own settings,
 `default_loop` and cups. The old files are kept as `.bak` files. Your other

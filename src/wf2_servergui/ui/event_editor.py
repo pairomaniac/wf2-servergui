@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core.cars import ALL
-from wf2_servergui.core.events import FLAGS, EventLoop
+from wf2_servergui.core.events import FLAGS, ORDERS, SEQUENTIAL, EventLoop
 from wf2_servergui.core.presets import CARS, RACE, name_of, saved
 from wf2_servergui.core.server_config import set_flag, split_flags
 from wf2_servergui.core.tracks import ALL_CARS, DERBIES, SINGLES, Track
@@ -54,6 +54,9 @@ NUMBERS = {
     "runners": ("Runners (Chase)", " %"),
 }
 CHASE = "gauntlet"  # the only race type with teams
+WAYPOINTS = "waypointrace"  # the only race type with waypoints to collect
+ORDER_NAMES = dict(zip(ORDERS, ("Sequential", "Random", "Free", "None"), strict=True))
+ORDER_TIP = "The order in which the waypoints are collected"
 RUNNERS_TIP = "Share of the cars that are runners. The others chase them. Auto is half."
 MAX_NUMBER = 2**31 - 1  # the highest that a QSpinBox takes
 OPTIONS = {  # flag: (label when it is off, short text when it is on, tooltip)
@@ -83,12 +86,13 @@ COPIED = {
     "cars_allowed": "Allowed cars",
     "damage": "Damage",
     **{field: label for field, (label, _) in NUMBERS.items()},
+    "order": "Waypoint order",
     "flags": "Allowed and car classes",
 }
 
 PRESET_CONTENT = (
     "Saves the laps, time limit, bots, max cars, damage, car reset delay, runners,\n"
-    "the cars of the bots, the allowed cars and what is allowed.\n"
+    "the waypoint order, the cars of the bots, the allowed cars and what is allowed.\n"
     "Not the track, the race type and the weather."
 )
 
@@ -152,9 +156,14 @@ class EventEditor(QWidget):
         self.damage.currentIndexChanged.connect(
             lambda: self.write("damage", self.damage.currentData())
         )
+        self.order = Dropdown()
+        self.order.setToolTip(ORDER_TIP)
+        self.order.currentIndexChanged.connect(
+            lambda: self.write("order", self.order.currentData())
+        )
         # Long names must not widen the panel.
         for combo in (
-            self.venue, self.track, self.mode, self.car_set, self.car, self.damage
+            self.venue, self.track, self.mode, self.car_set, self.car, self.damage, self.order
         ):
             combo.setSizeAdjustPolicy(
                 QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
@@ -199,10 +208,14 @@ class EventEditor(QWidget):
         race, cars, allowed = QWidget(), Section("Cars"), Section("Allowed")
         fields = {name: labelled(label, self.numbers[name]) for name, (label, _) in NUMBERS.items()}
         self.runners = fields["runners"]
-        keep = self.runners.sizePolicy()
-        keep.setRetainSizeWhenHidden(True)
-        self.runners.setSizePolicy(keep)
-        self.fields = fields | {"damage": labelled("Damage", self.damage)}
+        self.order_field = labelled("Waypoint order", self.order)
+        for field in (self.runners, self.order_field):
+            keep = field.sizePolicy()
+            keep.setRetainSizeWhenHidden(True)
+            field.setSizePolicy(keep)
+        self.fields = fields | {
+            "order": self.order_field, "damage": labelled("Damage", self.damage)
+        }
         self.layout_field = labelled("Layout", self.track)
         self.venue_field = labelled("Track", self.venue)
         self.mode_field = labelled("Race type", self.mode)
@@ -249,8 +262,9 @@ class EventEditor(QWidget):
         layout.addLayout(head)
         for section in (race, cars, allowed):
             section.layout().setContentsMargins(0, 0, 0, 0)
-        # Runners come and go with the race type. Nothing else moves then.
+        # Runners and the waypoint order share a place and go with the race type. Nothing moves.
         where = pairs(self.venue_field, self.layout_field, self.mode_field, self.runners)
+        where.addWidget(self.order_field, 1, 1, Qt.AlignmentFlag.AlignTop)
         self.parts = two_parts([where, race], [cars, allowed])
         layout.addLayout(self.parts)
         layout.addStretch()
@@ -318,6 +332,8 @@ class EventEditor(QWidget):
             with QSignalBlocker(box):
                 set_number(box, low, high, value)
         name_auto(self.numbers["runners"])
+        order = loop.order(index)
+        fill(self.order, {o: n for o, n in ORDER_NAMES.items() if n != "None" or o == order}, order)
         self.show_teams()
         self.show_flags()
         self.show_cars()
@@ -350,6 +366,8 @@ class EventEditor(QWidget):
         if "damage" in values:
             damage = values["damage"] or "normal"
             parts.append(f"damage {self.damages.get(damage, damage)}")
+        if values.get("order", SEQUENTIAL) != SEQUENTIAL:
+            parts.append(f"waypoints {ORDER_NAMES.get(values['order'], values['order']).lower()}")
         if "flags" in values and (flags := split_flags(values["flags"], FLAGS)[0]):
             parts.append(", ".join(sorted(flags)))
         if "cars_allowed" in values:
@@ -417,7 +435,10 @@ class EventEditor(QWidget):
         self.class_note.setVisible(self.loop.strict and allowed == ["disable class a"])
 
     def show_teams(self) -> None:
-        self.runners.setVisible(self.for_many or self.mode.currentData() == CHASE)
+        mode = self.mode.currentData()
+        self.runners.setVisible(self.for_many or mode == CHASE)
+        bad = self.loop is not None and self.loop.order(self.index) not in ORDERS
+        self.order_field.setVisible(self.for_many or mode == WAYPOINTS or (bad and mode != CHASE))
 
     def write(self, field: str, value: str | int) -> None:
         self.loop.set(self.index, field, value)

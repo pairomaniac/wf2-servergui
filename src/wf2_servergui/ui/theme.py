@@ -123,7 +123,7 @@ QTabBar::tab:disabled {{ color: {disabled}; }}
 #sidebar::item:hover:!selected {{ background: {header}; }}
 #sidebar::item:selected {{ background: {highlight}; color: #ffffff; }}
 #sidebar::branch {{ background: {window}; }}
-QTableView, QListView {{
+QTableView, QListView, #backups {{
     border: 1px solid {border}; border-radius: {slight}px; outline: none;
 }}
 QListView::item {{ padding: 4px 0; }}

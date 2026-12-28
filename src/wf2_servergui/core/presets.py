@@ -6,7 +6,7 @@ from pathlib import Path
 from . import platform
 from .cars import ALL, EXCEPT, ONLY
 from .cups import POINTS, parse_points
-from .events import FLAGS
+from .events import FLAGS, SEQUENTIAL
 from .files import write_atomic
 from .generator import LAPS, SETTINGS
 from .server_config import split_flags
@@ -58,6 +58,47 @@ def delete(kind: str, name: str) -> None:
         _write(data)
 
 
+def is_file(source: Path) -> bool:
+    """Whether it has presets, by what is in it."""
+    try:
+        data = json.loads(source.read_text("utf-8-sig"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(data, dict) and any(isinstance(data.get(kind), dict) for kind in DEFAULTS)
+
+
+def bring(source: Path) -> list[str]:
+    """Add the presets of another file. Returns the names of the new ones.
+
+    One with a name that is taken gets a number, unless it is the same. Raises OSError or
+    ValueError.
+    """
+    found, data, new = json.loads(source.read_text("utf-8-sig")), _load(), []
+    for kind in DEFAULTS:
+        theirs = found.get(kind)
+        if not isinstance(theirs, dict):
+            continue
+        if not isinstance(data.get(kind), dict):
+            data[kind] = {}
+        ours = data[kind]
+        for name, value in theirs.items():
+            try:
+                plain = _encode(kind, _decode(kind, value))
+            except (TypeError, ValueError, AttributeError):
+                continue
+            name = name.strip()[:MAX_NAME] or "Imported"
+            free, number = name, 2
+            while free in ours and ours[free] != plain or free.lower() == DEFAULT.lower():
+                ending = f" {number}"
+                free, number = name[: MAX_NAME - len(ending)] + ending, number + 1
+            if free not in ours:
+                ours[free] = plain
+                new.append(free)
+    if new:
+        _write(data)
+    return new
+
+
 def same(kind: str, value: object, now: object, skip: tuple[str, ...] = ()) -> bool:
     """Whether `now` has all that the preset sets. For a race, `skip` names what does not count."""
     if kind == RACE:
@@ -93,6 +134,8 @@ def _plain(name: str, value: object) -> object:
         return set(split_flags(value or "", FLAGS)[0])
     if name == "damage":
         return value or "normal"
+    if name == "order":
+        return value or SEQUENTIAL
     if name == "ai_set":
         return value or ALL_CARS
     return value

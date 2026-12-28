@@ -38,6 +38,7 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core import (
+    backups,
     control,
     live,
     live_config,
@@ -64,6 +65,7 @@ from wf2_servergui.core.tracks import (
 )
 
 from . import theme
+from .backups_dialog import BackupsDialog, when
 from .events_tab import EventsTab
 from .keys import KeysDialog
 from .log_tab import LogTab
@@ -224,6 +226,7 @@ class MainWindow(QMainWindow):
         self.settings.check_server.connect(self.ask_newest_build)
         self.settings.reset_server.connect(self.reset_server)
         self.settings.export.connect(self.export_config)
+        self.settings.backups.connect(self.open_backups)
         self.server_page = scrolling(self.server)
         self.tabs = QTabWidget()
         self.tabs.addTab(self.server_page, "Server")
@@ -514,9 +517,10 @@ class MainWindow(QMainWindow):
         )
         can_reset = not busy and not self.dirty and self.save_dir and reset.files(self.save_dir)
         self.settings.reset_button.setEnabled(bool(can_reset))
-        self.settings.reset_button.setToolTip(
-            "Stop the server first" if busy else "Save or revert first" if self.dirty else ""
-        )
+        first = "Stop the server first" if busy else "Save or revert first" if self.dirty else ""
+        self.settings.reset_button.setToolTip(first)
+        self.settings.backups_button.setEnabled(self.save_dir is not None and not first)
+        self.settings.backups_button.setToolTip(first)
 
         dirty = self.dirty
         problems = self.settings.problems()
@@ -700,6 +704,31 @@ class MainWindow(QMainWindow):
         else:
             self.mode.setCurrentIndex(MODES.index("local"))
             self.tell("Done. Start the server to make its new files.", "good")
+        self.reload()
+
+    def open_backups(self) -> None:
+        try:
+            dialog = BackupsDialog(self, self.save_dir)
+        except OSError as error:
+            self.show_error("Backups", str(error))
+            return
+        if not dialog.exec() or not (backup := dialog.backup()):
+            return
+        button = QMessageBox.StandardButton
+        text = f"Put back {backup.name} as it was until {when(backup)}?"
+        if backup.target.exists():
+            text += "\n\nThe file as it is now becomes a backup."
+        answer = QMessageBox.question(
+            self, "Restore", text, button.Yes | button.Cancel, button.Cancel
+        )
+        if answer != button.Yes:
+            return
+        try:
+            backups.restore(backup, self.is_running)
+        except (SaveRefused, OSError) as error:
+            self.show_error("Not restored", str(error))
+        else:
+            self.tell(f"Restored {backup.name} as it was until {when(backup)}.", "good")
         self.reload()
 
     def export_config(self) -> None:

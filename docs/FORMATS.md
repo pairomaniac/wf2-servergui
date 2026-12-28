@@ -161,7 +161,12 @@ A race as the server saves it with `eventloop save` (U, build 385103):
 - The bots drove cars of the chosen set (U: muscle, class A). `quickchallenge/qc_demolition_derby.aist` and
   `quickchallenge/qc_folk_racing.aist`, which the shipped cups use, are accepted though the folder does not exist.
 - A loop of 1025 races is not read at all ("Too many values. Max=1024"), and the server used its default loop (U).
-- Collecting orders (R): `Collecting None`, `Collecting Sequential`, `Collecting Random`, `Collecting Free`.
+- Collecting orders (U, 2026-12-29): `Collecting None`, `Collecting Sequential`, `Collecting Random`, `Collecting Free`. `rules`
+  printed each as it was in the file, for a waypoint race and for a banger race, and `eventloop save` kept them. Without
+  the key it is sequential. Any other value, also an empty one, lower case or a number, makes the server refuse the
+  whole file ("Invalid value ... attr=collecting order"). At the start it then used its default loop, and after
+  `eventloop load` it stayed on the old one. The command `collectingOrder` takes 0 to 3 in the order above. 4 gave
+  sequential. What each order looks like to a player has not been seen.
 - Rule flags that the server kept (U, build 385103): `disable car resets`, `disable tuning`, `disable upgrades`,
   `disable wrong way limiter`, `disable class a` to `d`, `disable special vehicles`, `disable off-board camera`.
   It dropped `disable off board camera` and `disable mechanical particle effects`.

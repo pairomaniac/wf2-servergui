@@ -8,7 +8,7 @@ from itertools import pairwise
 from pathlib import Path
 
 from .cars import ALL
-from .events import EventLoop, read_events
+from .events import SEQUENTIAL, EventLoop, read_events
 from .tracks import DERBIES, Track
 
 # What all races share, and what a track can have of its own. "cars_allowed" is CarRules.cars().
@@ -19,6 +19,7 @@ SETTINGS = {
     "cars": 24,
     "reset_delay": 2,
     "runners": 0,
+    "order": SEQUENTIAL,
     "ai_set": "",
     "flags": "",
     "cars_allowed": (ALL, set()),

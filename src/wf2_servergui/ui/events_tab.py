@@ -22,7 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from wf2_servergui.core import imports
+from wf2_servergui.core import imports, presets
 from wf2_servergui.core.cups import MAX_CUPS, CupFile, cup_loop_path, race_warning, refusal
 from wf2_servergui.core.events import (
     EventLoop,
@@ -462,8 +462,8 @@ class EventsTab(QWidget):
             raise ValueError(f"{name} exists already.")
 
     def import_files(self) -> None:
-        """Event loops are copied at once, like with Copy. Cups are added and not saved."""
-        kinds = "Event loops and cups (*.becl *.ccnl *.json);;All files (*)"
+        """Event loops are copied at once, like with Copy, and presets too. Cups are not saved."""
+        kinds = "Event loops, cups and presets (*.becl *.ccnl *.json);;All files (*)"
         chosen, _ = QFileDialog.getOpenFileNames(self, "Import", "", kinds)
         # First the event loops: cups from the same choice then use them.
         cup_files = {path for path in map(Path, chosen) if imports.has_cups(path)}
@@ -476,6 +476,12 @@ class EventsTab(QWidget):
                     raise ValueError("the server is starting. Try again when it runs.")
                 if path in cup_files:
                     done += self.import_cups(path, renamed, notes)
+                elif presets.is_file(path):
+                    if new := presets.bring(path):
+                        done.append(f"the preset{'' if len(new) == 1 else 's'} {', '.join(new)}")
+                        stored.changed.emit()
+                    else:
+                        notes.append(f"{path.name} has no presets that you do not have already.")
                 elif name := self.import_loop(path, notes):
                     renamed[path.name.lower()] = name
                     done.append(name)

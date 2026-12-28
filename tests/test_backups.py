@@ -1,0 +1,127 @@
+import json
+from datetime import datetime
+
+import pytest
+
+from wf2_servergui.core import backups, events, files
+from wf2_servergui.core.files import KEEP, SaveRefused, back_up
+
+LOOP = '{"events": [{}, {}]}'
+
+
+def old(path, number, text="{}"):
+    """A backup from day `number` of 2025."""
+    stamp = datetime.strptime(f"2025 {number}", "%Y %j").strftime(files.STAMP)
+    backup = path.with_name(f"{path.name}.{stamp}.bak")
+    backup.write_text(text, "utf-8")
+    return backup
+
+
+@pytest.mark.parametrize("move", [False, True])
+def test_only_the_newest_of_each_file_stay(tmp_path, move):
+    path = tmp_path / "a.becl"
+    path.write_text(LOOP, "utf-8")
+    mine = [old(path, day) for day in range(1, KEEP + 6)]
+    others = [
+        old(tmp_path / "b.a.becl", 1),
+        old(tmp_path / "A.becl2", 1),
+        tmp_path / "a.becl.bak",  # made by hand
+        tmp_path / "a.becl.old.bak",
+        tmp_path / "a.becl.20250101.bak",
+        tmp_path / "a.becl.20250101-000000-000000.bak.txt",
+    ]
+    for other in others[2:]:
+        other.write_text("mine", "utf-8")
+    backup = back_up(path, move)
+    assert backup.read_text("utf-8") == LOOP and path.exists() != move
+    assert [each for each in mine if each.exists()] == mine[-(KEEP - 1) :]
+    assert all(other.exists() for other in others)
+
+
+def test_the_new_backup_stays_when_the_clock_was_wrong(tmp_path):
+    path = tmp_path / "a.becl"
+    path.write_text(LOOP, "utf-8")
+    for number in range(KEEP + 3):
+        (tmp_path / f"a.becl.2999{number:04}-000000-000000.bak").write_text("{}", "utf-8")
+    assert back_up(path).exists()
+    assert len(list(tmp_path.glob("*.bak"))) == KEEP
+
+
+def test_a_backup_that_cannot_be_deleted_stops_nothing(tmp_path, monkeypatch):
+    path = tmp_path / "a.becl"
+    path.write_text(LOOP, "utf-8")
+    for day in range(1, KEEP + 3):
+        old(path, day)
+
+    def refuse(*_):
+        raise PermissionError
+
+    monkeypatch.setattr(type(path), "unlink", refuse)
+    assert back_up(path).exists()
+
+
+def test_find(tmp_path):
+    for name in ("b.becl", "a.becl"):
+        for day in (1, 3, 2):
+            old(tmp_path / name, day)
+    (tmp_path / "c.becl.bak").touch()
+    (tmp_path / "c.becl.99999999-000000-000000.bak").touch()  # not a date
+    found = backups.find(tmp_path)
+    assert list(found) == ["a.becl", "b.becl"]
+    assert [each.replaced.day for each in found["a.becl"]] == [3, 2, 1]
+    assert found["a.becl"][0].target == tmp_path / "a.becl"
+
+
+@pytest.mark.parametrize(
+    "text, shown",
+    [
+        (LOOP, "2 races"),
+        ('{"cups": [{}]}', "1 cup"),
+        ('{"roles": [{}], "bans": []}', "1 role, 0 bans"),
+        ('{"net server config": [{"name": "Mine", "password": "dummy"}]}', "Server name: Mine"),
+        ('{"net server config": []}', "Settings"),
+        ("no", "Cannot be read"),
+        ("[]", "Cannot be read"),
+        ("\x07\0\0\0", "The server's own format"),
+    ],
+)
+def test_contents(tmp_path, text, shown):
+    path = tmp_path / "a.becl"
+    old(path, 1, text)
+    (backup,) = backups.find(tmp_path)["a.becl"]
+    assert backups.contents(backup) == shown
+    path.write_text(text, "utf-8")
+    ending = "" if shown == "Cannot be read" else ", same as now"
+    assert backups.contents(backup) == shown + ending
+
+
+def test_restore(tmp_path):
+    path = tmp_path / "a.becl"
+    path.write_text("{}", "utf-8")
+    for day in range(1, KEEP + 1):  # full: the backup of the file now pushes out the oldest
+        old(path, day, json.dumps({"events": [{}] * day}))
+    oldest = backups.find(tmp_path)["a.becl"][-1]
+    with pytest.raises(SaveRefused):
+        backups.restore(oldest, lambda: True)
+    assert path.read_text("utf-8") == "{}"
+    backups.restore(oldest, lambda: False)
+    assert json.loads(path.read_text("utf-8")) == {"events": [{}]}
+    left = backups.find(tmp_path)["a.becl"]
+    assert len(left) == KEEP and left[0].path.read_text("utf-8") == "{}"
+
+
+def test_restore_a_deleted_event_loop(tmp_path):
+    (tmp_path / "a.becl").write_text(LOOP, "utf-8")
+    events.delete_loop(tmp_path, "a")
+    assert events.event_loops(tmp_path) == []
+    backups.restore(backups.find(tmp_path)["a.becl"][0], lambda: False)
+    assert (tmp_path / "a.becl").read_text("utf-8") == LOOP
+
+
+def test_a_damaged_backup_is_not_put_back(tmp_path):
+    path = tmp_path / "a.becl"
+    path.write_text(LOOP, "utf-8")
+    old(path, 1, "{")
+    with pytest.raises(SaveRefused):
+        backups.restore(backups.find(tmp_path)["a.becl"][0], lambda: False)
+    assert path.read_text("utf-8") == LOOP and len(list(tmp_path.iterdir())) == 2

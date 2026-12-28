@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .cups import FILE_NAME as CUPS
 from .events import DEFAULT_LOOP, loop_path
-from .files import SaveRefused, backup_path
+from .files import SaveRefused, back_up
 from .server_config import FILE_NAME as CONFIG
 
 
@@ -19,4 +19,4 @@ def reset(save_dir: Path, is_running: Callable[[], bool]) -> list[Path]:
     """Rename the files to backups, whose paths are returned. Raises SaveRefused or OSError."""
     if is_running():
         raise SaveRefused("The server is running and would go on without its files.")
-    return [path.rename(backup_path(path)) for path in files(save_dir)]
+    return [back_up(path, move=True) for path in files(save_dir)]
