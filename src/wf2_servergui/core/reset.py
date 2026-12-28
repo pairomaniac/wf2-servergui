@@ -16,7 +16,7 @@ def files(save_dir: Path) -> list[Path]:
 
 
 def reset(save_dir: Path, is_running: Callable[[], bool]) -> list[Path]:
-    """Rename the files to backups, whose paths are returned. Raises SaveRefused or OSError."""
+    """Move the files to the backups. Returns their paths there. Raises SaveRefused or OSError."""
     if is_running():
         raise SaveRefused("The server is running and would go on without its files.")
     return [back_up(path, move=True) for path in files(save_dir)]

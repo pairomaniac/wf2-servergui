@@ -13,6 +13,7 @@ from pathlib import Path
 BOM = b"\xef\xbb\xbf"
 STAMP = "%Y%m%d-%H%M%S-%f"
 BACKUP = re.compile(r"(.+)\.(\d{8}-\d{6}-\d{6})\.bak")  # the file's name and the time
+BACKUPS = "backups"  # their folder, in the save folder
 KEEP = 20  # backups of one file
 UNTESTED_LIMIT = 99999  # how far a number can go when the server's build is not the tested one
 
@@ -22,11 +23,13 @@ class SaveRefused(Exception):
 
 
 def back_up(path: Path, move: bool = False) -> Path:
-    """Copy or rename the file to a backup, whose path is returned. Raises OSError.
+    """Copy or move the file to the folder with backups. Returns its path there. Raises OSError.
 
     Only the newest KEEP backups of the file stay.
     """
-    backup = path.with_name(f"{path.name}.{datetime.now().strftime(STAMP)}.bak")
+    folder = path.parent / BACKUPS
+    folder.mkdir(exist_ok=True)
+    backup = folder / f"{path.name}.{datetime.now().strftime(STAMP)}.bak"
     if move:
         path.rename(backup)
     else:
@@ -34,7 +37,7 @@ def back_up(path: Path, move: bool = False) -> Path:
     try:
         others = [
             other
-            for other in path.parent.iterdir()
+            for other in folder.iterdir()
             if other != backup and (match := BACKUP.fullmatch(other.name)) and match[1] == path.name
         ]
         for old in sorted(others, reverse=True)[KEEP - 1 :]:

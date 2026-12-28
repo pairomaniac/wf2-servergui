@@ -12,7 +12,8 @@ LOOP = '{"events": [{}, {}]}'
 def old(path, number, text="{}"):
     """A backup from day `number` of 2025."""
     stamp = datetime.strptime(f"2025 {number}", "%Y %j").strftime(files.STAMP)
-    backup = path.with_name(f"{path.name}.{stamp}.bak")
+    backup = path.parent / files.BACKUPS / f"{path.name}.{stamp}.bak"
+    backup.parent.mkdir(exist_ok=True)
     backup.write_text(text, "utf-8")
     return backup
 
@@ -25,10 +26,10 @@ def test_only_the_newest_of_each_file_stay(tmp_path, move):
     others = [
         old(tmp_path / "b.a.becl", 1),
         old(tmp_path / "A.becl2", 1),
-        tmp_path / "a.becl.bak",  # made by hand
-        tmp_path / "a.becl.old.bak",
-        tmp_path / "a.becl.20250101.bak",
-        tmp_path / "a.becl.20250101-000000-000000.bak.txt",
+        tmp_path / files.BACKUPS / "a.becl.bak",  # made by hand
+        tmp_path / files.BACKUPS / "a.becl.old.bak",
+        tmp_path / files.BACKUPS / "a.becl.20250101.bak",
+        tmp_path / files.BACKUPS / "a.becl.20250101-000000-000000.bak.txt",
     ]
     for other in others[2:]:
         other.write_text("mine", "utf-8")
@@ -41,10 +42,12 @@ def test_only_the_newest_of_each_file_stay(tmp_path, move):
 def test_the_new_backup_stays_when_the_clock_was_wrong(tmp_path):
     path = tmp_path / "a.becl"
     path.write_text(LOOP, "utf-8")
+    (tmp_path / files.BACKUPS).mkdir()
     for number in range(KEEP + 3):
-        (tmp_path / f"a.becl.2999{number:04}-000000-000000.bak").write_text("{}", "utf-8")
+        name = f"a.becl.2999{number:04}-000000-000000.bak"
+        (tmp_path / files.BACKUPS / name).write_text("{}", "utf-8")
     assert back_up(path).exists()
-    assert len(list(tmp_path.glob("*.bak"))) == KEEP
+    assert len(list(tmp_path.glob("backups/*.bak"))) == KEEP
 
 
 def test_a_backup_that_cannot_be_deleted_stops_nothing(tmp_path, monkeypatch):
@@ -60,12 +63,33 @@ def test_a_backup_that_cannot_be_deleted_stops_nothing(tmp_path, monkeypatch):
     assert back_up(path).exists()
 
 
+def test_old_ones_beside_the_files_move_to_the_folder(tmp_path):
+    names = ["a.becl.20250101-000000-000000.bak", "b.becl.20250101-000000-000000.bak"]
+    others = ["a.becl", "a.becl.bak", "server-2025-01-01.log"]
+    for name in names + others:
+        (tmp_path / name).write_text(name, "utf-8")
+    (tmp_path / "backups").mkdir()
+    (tmp_path / "backups" / names[1]).write_text("there already", "utf-8")
+    for _ in range(2):
+        backups.gather(tmp_path)
+        assert (tmp_path / "backups" / names[0]).read_text("utf-8") == names[0]
+        assert (tmp_path / "backups" / names[1]).read_text("utf-8") == "there already"
+        left = {path.name for path in tmp_path.iterdir()}
+        assert left == {"backups", names[1], *others}  # nothing is written over
+
+
+def test_no_folder_without_backups(tmp_path):
+    (tmp_path / "a.becl").write_text(LOOP, "utf-8")
+    backups.gather(tmp_path)
+    assert backups.find(tmp_path) == {} and len(list(tmp_path.iterdir())) == 1
+
+
 def test_find(tmp_path):
     for name in ("b.becl", "a.becl"):
         for day in (1, 3, 2):
             old(tmp_path / name, day)
-    (tmp_path / "c.becl.bak").touch()
-    (tmp_path / "c.becl.99999999-000000-000000.bak").touch()  # not a date
+    (tmp_path / files.BACKUPS / "c.becl.bak").touch()
+    (tmp_path / files.BACKUPS / "c.becl.99999999-000000-000000.bak").touch()  # not a date
     found = backups.find(tmp_path)
     assert list(found) == ["a.becl", "b.becl"]
     assert [each.replaced.day for each in found["a.becl"]] == [3, 2, 1]

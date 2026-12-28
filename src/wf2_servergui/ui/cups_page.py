@@ -165,7 +165,7 @@ class CupsPage(RacePage):
     def reset_cups(self) -> None:
         text = (
             "Go back to the server's own cups? The server writes them when it starts. The current "
-            "file is renamed to a .bak file."
+            "file goes to the backups, in Settings."
         )
         if not self.tab.confirmed("Cups", text):
             return

@@ -53,7 +53,8 @@ def test_edit_changes_only_that_value(path):
     assert backup.read_bytes() == old
     config.net["name"] = "Again"
     config.save(stopped)
-    assert len(list(path.parent.iterdir())) == 3  # the file and two backups
+    assert len(list(path.parent.iterdir())) == 2  # the file and the folder
+    assert len(list(path.parent.glob("backups/*"))) == 2
 
 
 def refused(config, is_running=stopped):

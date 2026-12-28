@@ -109,7 +109,8 @@ the server. It uses Valve's SteamCMD, which needs no account. The app downloads
 it the first time, after asking you. It takes about 260 MB.
 
 From then on the app checks each time it opens. That takes a few seconds in the
-background. If there is a new version, the **Settings** tab says so. Stop the
+background. The **Settings** tab says when it last checked and whether there is a
+new version. Stop the
 server to update it: Steam does that itself, or press **Update server** if you
 installed it without Steam. The app never opens Steam by itself.
 
@@ -254,8 +255,8 @@ it. The app finds it again when you open it.
 While the server runs, it writes the settings file itself. The app then sends
 your changes to the server and does not touch the file.
 
-Every save first makes a `.bak` copy beside the file. The newest 20 of each file
-are kept, and older ones are deleted. **Backups** under **Settings** lists them
+Every save first puts a copy of the old file in the folder `backups`, beside the
+server's files. The newest 20 of each file are kept, and older ones are deleted. **Backups** under **Settings** lists them
 and puts one back while the server is stopped. A deleted event loop can come
 back that way too. Settings that the app
 does not know are left alone, but the server removes the ones that it does not
@@ -275,7 +276,7 @@ Your presets are in `wf2-servergui/presets.json` in the zip. **Import** on the
 **Events** tab adds them to the ones you have.
 
 **Reset server** under **Settings** starts over with the server's own settings,
-`default_loop` and cups. The old files are kept as `.bak` files. Your other
+`default_loop` and cups. The old files go to the backups. Your other
 event loops, roles and bans stay.
 
 The settings file and its backups hold the server password in plain text.
@@ -322,6 +323,15 @@ documentation was written with one. How the server behaves comes from
 Bugbear's guide, the server's own files and scripted tests against a real
 server. The scope, the design choices and the playing on real servers are
 human.
+
+## Credits
+
+These projects were helpful as inspiration, reference and research:
+
+- [wf2s](https://github.com/kvgenius/wf2s) by [@gerp93](https://github.com/gerp93)
+- [WSM2](https://github.com/weijc01/WSM2) by [@weijc01](https://github.com/weijc01)
+- The Wreckfest 2 projects of [@olawton](https://github.com/olawton)
+- [SplutBot](https://splutbot.com/) by Splut
 
 ## Licence
 

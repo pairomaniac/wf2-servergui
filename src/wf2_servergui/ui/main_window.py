@@ -9,7 +9,7 @@ import time
 from collections.abc import Callable
 from contextlib import suppress
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from functools import partial
 from html import escape
 from pathlib import Path
@@ -328,6 +328,7 @@ class MainWindow(QMainWindow):
                 "Settings."
             )
         else:
+            backups.gather(self.save_dir)
             try:
                 self.config = ServerConfig(self.save_dir)
                 self.config.strict = is_tested(self.build)
@@ -649,7 +650,7 @@ class MainWindow(QMainWindow):
     def check_server_build(self) -> None:
         """When the app opens. Only if SteamCMD is there: it is a large download."""
         if self.build and steamcmd.checker(self.server_dir).is_file():
-            self.find_newest_build(asked=False)
+            self.find_newest_build()
 
     def ask_newest_build(self) -> None:
         """The button in Settings."""
@@ -667,20 +668,21 @@ class MainWindow(QMainWindow):
             )
             if answer != button.Yes:
                 return
-        self.find_newest_build(asked=True)
+        self.find_newest_build()
 
-    def find_newest_build(self, asked: bool) -> None:
+    def find_newest_build(self) -> None:
         self.checking, self.check_error = True, ""
         self.refresh()
         self.in_background(
             partial(steamcmd.newest_build, steamcmd.checker(self.server_dir)),
-            partial(self.show_newest_build, asked),
+            self.show_newest_build,
         )
 
-    def show_newest_build(self, asked: bool, found: str | None, error: str) -> None:
+    def show_newest_build(self, found: str | None, error: str) -> None:
         self.checking = False
-        self.check_error = f"Not checked: {error}" if error and asked else ""
+        self.check_error = f"Not checked: {error}" if error else ""
         self.newest_build = self.settings.newest = found or ""
+        self.settings.checked = f"{datetime.now():%H:%M}"
         self.refresh()
 
     def reset_server(self) -> None:
@@ -689,8 +691,8 @@ class MainWindow(QMainWindow):
             self,
             "Reset server",
             "Start over with the server's own settings, default_loop and cups?\n\n"
-            "The server's name, password and port are reset too. The old files are kept as .bak "
-            "files in the save folder. Your other event loops, roles and bans stay.\n\n"
+            "The server's name, password and port are reset too. The old files go to "
+            "the backups. Your other event loops, roles and bans stay.\n\n"
             "The app switches to Local, so that the server is not listed without a password.",
             button.Yes | button.Cancel,
             button.Cancel,

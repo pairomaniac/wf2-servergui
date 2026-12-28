@@ -1293,7 +1293,7 @@ def test_copy_loop(window, editing, save_dir, monkeypatch):
 
 
 def backups(save_dir, name):
-    return list(save_dir.glob(f"{name}.*.bak"))
+    return list(save_dir.glob(f"backups/{name}.*.bak"))
 
 
 def test_new_and_deleted_loop(window, editing, save_dir, monkeypatch):
@@ -2358,7 +2358,7 @@ def test_start_adds_a_log_file(window, save_dir, errors, monkeypatch):
     expected["net server config"][0]["log file name"] = "server.log"
     window.start_button.click()
     assert stored(save_dir) == expected
-    assert len(list(save_dir.glob("*.bak"))) == 1
+    assert len(list(save_dir.glob("backups/*.bak"))) == 1
     assert "Starting" in window.state.text() and not window.dirty and not errors
 
 
@@ -2726,6 +2726,7 @@ def test_server_update(window, valve, errors, processes, monkeypatch):
     answers, asked, manifest = valve
     window.check_server_build()  # SteamCMD is not there, and nothing is downloaded unasked
     assert not window.checking
+    assert "Press Check for updates once" in window.settings.update_text.text()
     replies = [QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Yes]
     monkeypatch.setattr(QMessageBox, "question", lambda *_: replies.pop(0))
     button = window.settings.check_button
@@ -2749,7 +2750,7 @@ def test_server_update(window, valve, errors, processes, monkeypatch):
     assert text().startswith("Up to date.") and window.settings.steam_button.isHidden()
     window.check_server_build()
     wait_until(lambda: not window.checking)
-    assert "Not checked" not in text()  # nobody asked
+    assert text() == "Not checked: no network"  # also when the app opened
     window.check_server_build()
     wait_until(lambda: not window.checking)
     assert "Build 250 is out. Steam installs it" in text() and not errors
@@ -2764,7 +2765,7 @@ def test_server_update(window, valve, errors, processes, monkeypatch):
     processes.clear()
     manifest.write_text(manifest.read_text("utf-8").replace("100", "250"), "utf-8")
     window.poll()
-    assert "newest build" in text() and window.build == "250"
+    assert "no newer build at" in text() and window.build == "250"
     assert window.tabs.tabText(4) == "Settings"
 
 
@@ -2789,7 +2790,7 @@ def test_reset(window, save_dir, processes, errors, monkeypatch):
     button.click()
     assert {path.name: path.read_bytes() for path in save_dir.iterdir()} == before
     button.click()
-    left = {path.name for path in save_dir.iterdir() if path.suffix != ".bak"}
+    left = {path.name for path in save_dir.iterdir() if path.name != "backups"}
     assert left == {"other.becl", "server_privilege.sprv"} and not errors
     for name in before.keys() - left:
         (backup,) = backups(save_dir, name)
@@ -2805,7 +2806,8 @@ def test_export(window, save_dir, tmp_path, monkeypatch, answer):
     target = tmp_path / "out.zip"
     monkeypatch.setattr(QMessageBox, "question", lambda *_: button)
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(target), ""))
-    (save_dir / "server_config.scnf.1.bak").write_text("old", "utf-8")
+    (save_dir / "backups").mkdir()
+    (save_dir / "backups/server_config.scnf.1.bak").write_text("old", "utf-8")
     (save_dir / "telemetry").mkdir()
     (save_dir / "telemetry/config.json").write_text("{}", "utf-8")
     read = lambda: {p.name: p.read_bytes() for p in save_dir.rglob("*") if p.is_file()}  # noqa: E731
@@ -3423,7 +3425,7 @@ def test_unexpected_error(window, reporter, processes, errors, monkeypatch):
         raise RuntimeError("from the background")
 
     monkeypatch.setattr(steamcmd, "newest_build", update)
-    window.find_newest_build(asked=True)
+    window.find_newest_build()
     wait_until(lambda: reporter.window)
     assert "from the background" in reporter.window.text.toPlainText()
     assert not window.checking
@@ -4073,7 +4075,7 @@ def test_colours_of_the_updates(window, valve, errors, monkeypatch):
         assert settings.release_text.property("tone") == tone
         assert settings.release_button.isHidden() == (found != "9.0")
     for found, error, tone in (("100", "", "good"), ("250", "", "warn"), (None, "no", "bad")):
-        window.show_newest_build(True, found, error)
+        window.show_newest_build(found, error)
         assert settings.update_text.property("tone") == tone
     window.show_installed("Not updated", None, "busy")
     assert settings.update_text.text() == "Not updated: busy"

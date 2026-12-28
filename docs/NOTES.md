@@ -113,14 +113,16 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
 - The mouse wheel changes a number or a list only after a click on it (`ui/wheel.py`). Else it scrolls the page.
 - Fields that a running server has no command for are read-only and grey, so values can still be copied.
 - Refuse to save if the file has changed on disk since it was loaded.
-- Save: validate, back up as `<name>.<timestamp>.bak`, write a temp file in the same directory,
+- Save: validate, back up as `backups/<name>.<timestamp>.bak` in the save folder, write a temp file in the same directory,
   `os.replace`. The newest 20 backups of each file stay (`back_up` in `core/files.py`). Only names that the
   app itself makes are deleted, so a copy made by hand is safe.
+  Older versions of the app left them beside the files. `gather` moves those when the files are read. The server leaves the
+  folder alone (tried on 29 December 2026).
 - *Backups…* in *Settings* puts one back (`core/backups.py`), also a deleted event loop. The server must be stopped and all
   changes saved. The file that it replaces becomes a backup first. One that cannot be read is refused.
 - Mask passwords in the UI and never log them.
 
-- *Reset server* renames `server_config.scnf`, `default_loop.becl` and `server_cup_config.ccnl` to `.bak`
+- *Reset server* moves `server_config.scnf`, `default_loop.becl` and `server_cup_config.ccnl` into `backups`
   (`core/reset.py`). Other event loops, roles and bans stay. The mode goes to *Local*, because the password is gone too.
 - *Export* packs the files as they are on disk, so it waits until changes are saved. The backups and the log are left
   out. It asks before it includes the password. The only import of the zip's files is *Import…* on the *Events* tab. The zip has the layout of the save folder, in a
@@ -168,7 +170,8 @@ the installed one (`core/steamcmd.py`).
 - It is downloaded only after a question, to `~/.cache/wf2-servergui` or `%LOCALAPPDATA%\wf2-servergui`. If the server
   was installed without Steam, its own SteamCMD is used.
 - Measured on Linux (28 December 2026): 18 s the first time, when it updates itself, and 3 s after that. It takes 264 MB.
-- If it is there, the app checks at each start. An error is shown beside the button and only after a press of the button.
+- If it is there, the app checks at each start. The result, its time or an error is beside the button. If it is not there,
+  the text says to press the button once.
 - It keeps its files in a home folder of its own, so nothing is written to `~/Steam`.
 - The app does not update a server that Steam installed. *Open Steam* opens `steam://open/downloads`. That link is from
   the Valve Developer Community's wiki and has not been tried. Only that button opens Steam, never the app itself.
@@ -219,7 +222,7 @@ On Windows, compare the full path of each process. If only the file name is know
 - Bot cars that the server does not know are pointed out. *Update names* gives them today's names, or all cars.
 - An event loop that is in use, or that a cup uses, cannot be deleted: without its loop one cup stops them all.
   *Reset* on `default_loop` and on *Cups* removes the file, and the server writes its own at the next start.
-  Deleting and resetting rename the file to a `.bak`.
+  Deleting and resetting move the file to `backups`.
 - Adding, removing or moving races drops the `ecnf` tag, which holds the number of races.
 
 ## While the server runs

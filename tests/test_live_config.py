@@ -84,7 +84,7 @@ def test_apply_checks_the_file(config, monkeypatch):
     monkeypatch.setattr(live_config, "WRITE_SECONDS", 0.2)
     before = config.path.read_bytes()
     live_config.apply(config.path.parent, config.path, {"name": "New"}, lambda *_: None)
-    (backup,) = config.path.parent.glob("*.bak")
+    (backup,) = config.path.parent.glob("backups/*.bak")
     assert sent == ["name New"] and backup.read_bytes() == before
     with pytest.raises(control.ControlError, match="did not take: countdown time"):
         live_config.apply(

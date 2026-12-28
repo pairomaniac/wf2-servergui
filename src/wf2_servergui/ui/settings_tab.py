@@ -19,7 +19,7 @@ from PySide6.QtWidgets import (
 
 from wf2_servergui.core import steamcmd
 from wf2_servergui.core.control import command_line
-from wf2_servergui.core.files import KEEP
+from wf2_servergui.core.files import BACKUPS, KEEP
 from wf2_servergui.core.process import EXECUTABLE
 from wf2_servergui.core.settings import Settings
 from wf2_servergui.core.steam import (
@@ -90,6 +90,8 @@ class SettingsTab(QWidget):
         self.update_button.clicked.connect(self.update_server)
         self.buttons.append(self.update_button)
         self.newest = ""  # Steam's newest build, once it is known
+        self.checked = ""  # at what time
+        self.can_check = False  # without a download first
         self.by_steam = self.by_steamcmd = self.by_user = False  # who updates the server
         self.found_build = ""
         self.update_text = QLabel()
@@ -140,7 +142,9 @@ class SettingsTab(QWidget):
 
         row = QHBoxLayout()
         rows.addLayout(row)
-        text = QLabel(f"Each save keeps the old file. The newest {KEEP} of each file stay.")
+        text = QLabel(
+            f"Each save keeps the old file in the folder {BACKUPS}. The newest {KEEP} of each stay."
+        )
         text.setWordWrap(True)
         row.addWidget(text, 1)
         self.backups_button = QPushButton("Backups…")
@@ -222,6 +226,7 @@ class SettingsTab(QWidget):
         )
         self.by_steam = server is not None and is_steams(server) and not self.by_steamcmd
         self.by_user = server is not None and not self.by_steam and not self.by_steamcmd
+        self.can_check = steamcmd.checker(server).is_file()
         self.found_build = build = server_build(server) if server else ""
         if build == TESTED_BUILD:
             text = f"Build {build} (tested with this version of the app)"
@@ -236,7 +241,7 @@ class SettingsTab(QWidget):
 
     def show_update(self, running: bool, checking: bool, progress: str | None, error: str) -> None:
         """Beside the buttons: what is known about a newer server. `progress` of a download."""
-        new = self.has_update()
+        new, busy = self.has_update(), progress is not None or checking
         if progress is not None:
             text = f"Downloading{f': {progress} %' if progress else '…'}"
         elif checking:
@@ -252,16 +257,17 @@ class SettingsTab(QWidget):
             elif self.by_user:
                 text += " Update it with your own SteamCMD."
         elif self.newest and self.found_build:
-            text = "Up to date. This is the newest build."
+            text = f"Up to date. Steam had no newer build at {self.checked}."
         elif self.by_steam:
             text = "Steam updates this server."
         elif self.by_user:
             text = "Your own SteamCMD updates it."
         else:
             text = ""
+        if text and not self.can_check and not (busy or error or self.newest):
+            text += " Press Check for updates once, and the app looks each time it opens."
         self.update_text.setText(text)
         self.update_text.setVisible(bool(text))
-        busy = progress is not None or checking
         newest = bool(self.newest and self.found_build)
         tone = "bad" if error else "warn" if new else "good" if newest else "quiet"
         set_tone(self.update_text, "quiet" if busy else tone)

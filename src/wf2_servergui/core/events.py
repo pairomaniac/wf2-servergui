@@ -193,7 +193,7 @@ def create_loop(save_dir: Path, name: str, source: Path | None = None) -> None:
 
 
 def delete_loop(save_dir: Path, name: str) -> Path:
-    """Rename the file to a backup, whose path is returned. Raises OSError."""
+    """Move the file to the backups. Returns its path there. Raises OSError."""
     path = loop_path(save_dir, name)
     return back_up(path, move=True)
 

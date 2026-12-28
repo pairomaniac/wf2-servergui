@@ -214,11 +214,11 @@ class LoopsPage(RacePage):
 
     def delete_loop(self) -> None:
         name = self.shown_loop
-        text = f"Delete {name}? Its file is renamed to a .bak file in the save folder."
+        text = f"Delete {name}? Its file goes to the backups, in Settings."
         if name == DEFAULT_LOOP:
             text = (
                 f"Go back to the server's own {name}? The server writes it when it starts with "
-                "this event loop in use. The current file is renamed to a .bak file."
+                "this event loop in use. The current file goes to the backups, in Settings."
             )
         if not self.tab.confirmed("Event loop", text):
             return

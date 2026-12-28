@@ -110,7 +110,7 @@ def trimmed(points: list[int]) -> list[int]:
 
 
 def reset_cups(save_dir: Path) -> Path:
-    """Rename the file to a backup. The server makes one with its own cups when it starts."""
+    """Move the file to the backups. The server makes one with its own cups when it starts."""
     path = save_dir / FILE_NAME
     return back_up(path, move=True)
 

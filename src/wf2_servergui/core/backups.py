@@ -1,4 +1,4 @@
-"""The backups in the save folder: list them and put one back."""
+"""The backups of the server's files: list them and put one back."""
 
 import json
 from collections.abc import Callable
@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from .events import BINARY
-from .files import BACKUP, STAMP, SaveRefused, back_up, write_atomic
+from .files import BACKUP, BACKUPS, STAMP, SaveRefused, back_up, write_atomic
 
 COUNTED = {"events": "race", "cups": "cup", "roles": "role", "bans": "ban"}
 
@@ -22,13 +22,27 @@ class Backup:
 
     @property
     def target(self) -> Path:
-        return self.path.with_name(self.name)
+        return self.path.parent.parent / self.name
+
+
+def gather(save_dir: Path) -> None:
+    """Move the ones that older versions of the app left beside the files to their folder."""
+    folder = save_dir / BACKUPS
+    try:
+        for path in list(save_dir.iterdir()):
+            if BACKUP.fullmatch(path.name) and path.is_file():
+                folder.mkdir(exist_ok=True)
+                if not (folder / path.name).exists():
+                    path.rename(folder / path.name)
+    except OSError:  # they do no harm where they are, and the next start tries again
+        pass
 
 
 def find(save_dir: Path) -> dict[str, list[Backup]]:
     """By file name, the newest first. Raises OSError."""
     found: dict[str, list[Backup]] = {}
-    for path in sorted(save_dir.iterdir(), reverse=True):
+    folder = save_dir / BACKUPS
+    for path in sorted(folder.iterdir(), reverse=True) if folder.is_dir() else ():
         match = BACKUP.fullmatch(path.name)
         if not match:
             continue
