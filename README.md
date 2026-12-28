@@ -231,6 +231,10 @@ Remember that before you send them to anyone.
 
 ## Planned
 
+- **Edit event loops and cups while the server runs** - an *Apply now* button
+  loads the changes. It restarts the current race.
+- **Change server settings while it runs** - name, password, flags and
+  countdown, and a button to end the race.
 - **Remote servers over SSH** - set up and run a server on another computer.
 
 ## Reporting a bug
