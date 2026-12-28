@@ -59,7 +59,8 @@ wordmark and key art. No other game images are shipped.
 The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only for the command, files and repository.
 
 - Notices are under the top bar, one row each with its own buttons (`ui/notice.py`). Problems come first and have a red
-  edge. The one about a new version can be hidden until the next start.
+  edge. Three can be closed: a new version, names that could not be read, and a
+  server that is not reachable. That one comes back at the server's next start, the others when the app opens.
 - A page that is locked while the server runs says so itself, in grey at its top.
 - Results of an action are in the status bar for some seconds.
 

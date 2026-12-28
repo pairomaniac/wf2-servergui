@@ -142,21 +142,16 @@ class MainWindow(QMainWindow):
         self.release_button.clicked.connect(
             lambda: QDesktopServices.openUrl(QUrl(update.LATEST))
         )
-        hide_button = QPushButton("×")
-        hide_button.setFixedWidth(28)
-        hide_button.setToolTip("Hide until the next start")
-        hide_button.setAccessibleName("Hide")
-        hide_button.clicked.connect(lambda: self.show_update("", ""))
         self.missing = Notice(self.install_button, self.no_steam_button, problem=True)
         self.config_notice = Notice(problem=True)
         self.no_start = Notice(problem=True)
         self.reported = Notice(self.names_button, problem=True)
-        self.unreachable = Notice()
+        self.unreachable = Notice(closable=True)
         self.found = Notice()
         self.downloading = Notice()
         self.untested = Notice()
-        self.ids_shown = Notice()
-        self.release = Notice(self.release_button, hide_button)
+        self.ids_shown = Notice(closable=True)
+        self.release = Notice(self.release_button, closable=True)
         self.notice = NoticeBar(
             self.missing,
             self.config_notice,

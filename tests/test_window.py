@@ -1981,13 +1981,46 @@ def test_export_waits_for_saving(window):
     assert not window.settings.export_button.isEnabled()
 
 
+def close(notice):
+    (cross,) = [b for b in notice.findChildren(QPushButton) if b.text() == "×"]
+    cross.click()
+
+
+def test_closed_notice_comes_back_at_the_next_start(window, processes, monkeypatch):
+    reachable = [False]
+    monkeypatch.setattr(window.log, "reachable", lambda: reachable[0])
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert not window.unreachable.isHidden()
+    close(window.unreachable)
+    window.poll()
+    assert window.unreachable.isHidden()
+    reachable[0] = None  # started again, not known yet
+    window.poll()
+    reachable[0] = False
+    window.poll()
+    assert not window.unreachable.isHidden()
+
+
+def test_only_some_notices_can_be_closed(window):
+    crosses = {
+        row for row in window.notice.rows for b in row.findChildren(QPushButton) if b.text() == "×"
+    }
+    assert crosses == {window.unreachable, window.ids_shown, window.release}
+    window.names_missing = True
+    window.refresh()
+    close(window.ids_shown)
+    window.reload()
+    assert window.names_missing and window.ids_shown.isHidden()
+
+
 def test_new_version_notice(window):
     assert window.release.isHidden()
     window.show_update("9.0", "")
     assert "ServerGUI 9.0 is out" in window.notice.text()
     assert not window.release.isHidden()
-    (hide,) = [b for b in window.release.findChildren(QPushButton) if b.text() == "×"]
-    hide.click()
+    close(window.release)
+    window.refresh()
     assert window.release.isHidden()
 
 
