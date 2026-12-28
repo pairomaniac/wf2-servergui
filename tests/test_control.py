@@ -31,7 +31,8 @@ def test_default_save_dir_is_left_out(library):
 
 
 def test_start_needs_the_server(library):
-    with pytest.raises(control.ControlError, match="not found"):
+    (library / FOLDER / "Wreckfest2.exe").unlink()
+    with pytest.raises(control.ControlError, match="server was not found"):
         control.start(Settings())
 
 
