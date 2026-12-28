@@ -424,11 +424,11 @@ class MainWindow(QMainWindow):
         net = self.config.net if self.config else {}
         if net.get("public address"):
             return (
-                "The server says that it cannot be reached from the internet directly. That may "
-                "not matter if players join through the public address."
+                "The server did not find itself reachable from the internet. That may not "
+                "matter if players join through the public address."
             )
         return (
-            "The server says that it cannot be reached from the internet. Forward UDP port "
+            "The server did not find itself reachable from the internet. Forward UDP port "
             f"{net.get('game port', 30100)} on your router to this computer."
         )
 

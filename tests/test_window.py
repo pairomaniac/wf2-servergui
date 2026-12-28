@@ -1714,7 +1714,7 @@ def test_reachable(window, save_dir, processes):
     window.poll()
     assert "Reachable from the internet" in window.state.text()
     with log.open("a", encoding="utf-8") as file:
-        file.write(f"{start}{time}Server is unreachable.\n")
+        file.write(f"{start}{time}Server address set to: 192.0.2.1:30100\n")
     window.poll()
     assert "Reachable" not in window.state.text()
     assert "UDP port 30100" in window.notice.text()

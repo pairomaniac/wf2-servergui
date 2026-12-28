@@ -376,9 +376,11 @@ Tested on 2026-12-27 with build 385103 and Proton-CachyOS 11.0-100, `--local-ser
 - While the server runs, its log can be read and copied, but not renamed or emptied by a Windows program (U, under
   Proton). Emptied from Linux, the server went on writing to it. Renamed from Linux, it went on in the renamed file.
 - Loading a track with 24 bots added about 2 KB to the log (U).
-- An online server logged "Server is reachable from public network." within 2.5 s of its start (U, two starts). About 6 s
-  later it logged "Router port forwarding using UPnP unavailable. Use manual port forwarding if needed." Local servers
-  log neither. The exe also has "Server is unreachable." and "Router port forwarded using UPnP." (R, not seen).
+- An online server logged "Server is reachable from public network." within 2.5 s of its start, and then "Server address set
+  to:" (U, three starts). With a port that was not forwarded, the first line was missing and the second was there (U,
+  one start). Local servers log neither. "Server is unreachable." in the exe stands among connection errors (R).
+- A few seconds later online servers logged "Router port forwarding using UPnP unavailable. Use manual port forwarding
+  if needed." The exe also has "Router port forwarded using UPnP." (R, not seen).
 - Events go to the log file when `log file name` is set. Replies to commands do not: they are only on
   the console's screen, which the same kind of program can read (`ReadConsoleOutputCharacterW`). New text
   does not clear what was under it, so the helper empties the screen first.

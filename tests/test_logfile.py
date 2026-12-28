@@ -44,10 +44,17 @@ def test_reachable(tmp_path):
     time = "27-12-2026 20:13:09.874: "
     reader = LogReader(path)
     for text, expected in (
-        ("Server is reachable from public network.", True),
-        ("Someone: Server is unreachable.", True),  # a chat message
-        ("Server is unreachable.", False),
         ("--- Server log started ---", None),
+        ("Server is reachable from public network.", True),
+        ("Server address set to: 192.0.2.1:30100", True),
+        ("Server Started", True),
+        ("--- Server log started ---", None),
+        ("Someone: Server is reachable from public network.", None),  # a chat message
+        ("Server address set to: 192.0.2.1:30101", False),
+        ("Server Started", False),
+        ("Server address set to: 192.0.2.1:30101", False),
+        ("--- Server log started ---", None),
+        ("Server Started", None),  # a local server
     ):
         with path.open("a", encoding="utf-8") as file:
             file.write(f"{time}{text}\n")

@@ -12,8 +12,9 @@ STARTING = "--- Server log started ---"  # one log holds many starts
 STARTED = "Server Started"
 LEVEL = re.compile(r"Level loaded: (.+) \(\w+\)$")
 WEATHER = re.compile(r"Weather changed to (.+) \(\S+\)$")
-# Only online servers say this. The time before it tells it from a chat message.
-REACHABLE = re.compile(r"[\d-]+ [\d:.]+: Server is (un)?reachable\b")
+# Only online servers log these, at their start. The first is missing if the server found itself
+# not reachable. The time at the start of the line tells them from chat messages.
+REACHABLE = re.compile(r"[\d-]+ [\d:.]+: Server (?:(is reachable)|address set to:)")
 ERROR = re.compile(r"Server Error: (?:Validation Error: )?(.+)")
 # The server makes this one itself.
 NO_DEFAULT_LOOP = re.compile(r"Event loop '\S*default_loop\.becl' doesn't exist")
@@ -101,8 +102,8 @@ class LogReader:
                 self.track = match[1]
             elif match := WEATHER.search(line):
                 self.weather = match[1]
-            elif match := REACHABLE.match(line):
-                self.reachable = not match[1]
+            elif self._starting and (match := REACHABLE.match(line)):
+                self.reachable = bool(self.reachable or match[1])
             if line.endswith(STARTING):
                 self.errors = []
                 self.track = self.weather = ""
