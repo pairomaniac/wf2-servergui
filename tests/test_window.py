@@ -1165,7 +1165,7 @@ def test_chosen_folders_are_checked_before_saving(library, processes, monkeypatc
     window.settings.edits["server_dir"].setText(str(server))
     assert window.install_button.isHidden()
     assert "tested with this version" in window.settings.build.text()
-    assert "server was not found" in window.notice.text()
+    assert "save folder was not found" in window.notice.text()
     folder = tmp_path / "saves"
     folder.mkdir()
     shutil.copy(FIXTURE, folder)
@@ -1659,6 +1659,7 @@ def test_server_and_save_folder_appear(library, processes, monkeypatch):
     manifest = library / "steamapps/appmanifest_3519390.acf"
     text = manifest.read_text("utf-8")
     manifest.unlink()
+    (server / "Wreckfest2.exe").unlink()
     opened = []
     monkeypatch.setattr(
         "wf2_servergui.ui.main_window.QDesktopServices.openUrl",
@@ -1686,6 +1687,18 @@ def test_server_and_save_folder_appear(library, processes, monkeypatch):
     assert window.server.name.text() == "Test Server"
     window.hide()
     window.deleteLater()
+
+
+def test_chosen_folder_without_the_server(window, library, tmp_path):
+    edit = window.settings.edits["server_dir"]
+    edit.setText(str(tmp_path))
+    assert "Clear that field" in window.notice.text()
+    assert window.install_button.isHidden()  # Steam has it
+    assert "no Wreckfest2.exe" in window.changes.text() and not window.save_button.isEnabled()
+    (library / "steamapps/appmanifest_3519390.acf").unlink()
+    window.refresh()
+    assert "choose another folder" in window.notice.text()
+    assert not window.install_button.isHidden()
 
 
 def test_steam_that_does_not_open(window, errors, monkeypatch):

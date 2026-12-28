@@ -14,6 +14,7 @@ def library(tmp_path, monkeypatch):
     library = tmp_path / "Second library"
     (root / "steamapps").mkdir(parents=True)
     (library / "steamapps/common/Wreckfest 2 Dedicated Server").mkdir(parents=True)
+    (library / "steamapps/common/Wreckfest 2 Dedicated Server/Wreckfest2.exe").touch()
     escaped = str(library).replace("\\", "\\\\")
     (root / "steamapps/libraryfolders.vdf").write_text(f'"0" {{ "path" "{escaped}" }}', "utf-8")
     (library / "steamapps/appmanifest_3519390.acf").write_text(

@@ -28,7 +28,7 @@ from wf2_servergui.core import control, live, players
 from wf2_servergui.core.events import shipped_ai_sets
 from wf2_servergui.core.files import JsonFile, SaveRefused
 from wf2_servergui.core.logfile import put_aside, summary
-from wf2_servergui.core.process import EXECUTABLE, find_server
+from wf2_servergui.core.process import find_server
 from wf2_servergui.core.server_config import FILE_NAME, LOG_FILE, ServerConfig
 from wf2_servergui.core.settings import load_settings, save_settings
 from wf2_servergui.core.steam import INSTALL_LINK, TESTED_BUILD, is_tested, server_build
@@ -226,12 +226,7 @@ class MainWindow(QMainWindow):
         self.roles.file = None
         self.config_error = ""
         self.disk_state = self.read_disk_state()
-        if self.save_dir is None and self.server_dir is None:
-            self.config_error = (
-                "The server was not found. Install Wreckfest 2 Dedicated Server from Steam "
-                "(Library → Tools), or choose its folder in Settings."
-            )
-        elif self.save_dir is None:
+        if self.save_dir is None:
             self.config_error = (
                 "The save folder was not found. Start the server once from Steam, or choose the "
                 "folder in Settings."
@@ -308,8 +303,7 @@ class MainWindow(QMainWindow):
         """Whether Steam has installed the server, or its first start has made the save folder."""
         settings = self.settings.settings
         if self.server_dir is None:
-            server = settings.find_server()
-            return server is not None and (server / EXECUTABLE).is_file()
+            return settings.find_server() is not None
         return self.save_dir is None and settings.find_save_dir() is not None
 
     @property
@@ -344,10 +338,16 @@ class MainWindow(QMainWindow):
             text += f"<br>{escape(race)}"
         self.state.setText(text)
         notices = []
+        settings = self.settings.edited()
+        missing = settings.find_server() is None
+        in_steam = replace(settings, server_dir="").find_server() is not None
+        if missing:
+            notices.append(self.missing_text(bool(settings.server_dir), in_steam))
         if self.config_error and self.new_save_dir():
             notices.append("The server's files were found in the chosen folder. Save to open them.")
         elif self.config_error:
-            notices.append(self.config_error)
+            if not (missing and self.save_dir is None):  # the server comes first
+                notices.append(self.config_error)
         elif self.running:
             notices.append(
                 "The server is running. Stop it to edit its settings and events: it reads those "
@@ -379,7 +379,7 @@ class MainWindow(QMainWindow):
         self.notice_bar.setVisible(bool(notices))
         old_names = any("AI set path" in error for error in self.start_errors)
         self.names_button.setVisible(old_names and self.events.old_names_in_use())
-        self.install_button.setVisible(self.settings.edited().find_server() is None)
+        self.install_button.setVisible(missing and not in_steam)
         for page in (self.server_page, self.events, self.roles):
             self.tabs.setTabEnabled(self.tabs.indexOf(page), self.config is not None)
         busy = self.running or self.starting_since is not None
@@ -419,6 +419,18 @@ class MainWindow(QMainWindow):
         name = self.config.net.get("log file name") if self.config else None
         valid = self.save_dir and name and isinstance(name, str)
         self.log.set_file(self.save_dir / name if valid else None)
+
+    def missing_text(self, chosen: bool, in_steam: bool) -> str:
+        if chosen and in_steam:
+            return (
+                "The server is not in the folder chosen in Settings. Clear that field to use the "
+                "one that Steam installed."
+            )
+        where = "is not in the folder chosen in Settings" if chosen else "was not found"
+        return (
+            f"The server {where}. Install Wreckfest 2 Dedicated Server from Steam "
+            f"(Library → Tools), or choose {'another' if chosen else 'its'} folder in Settings."
+        )
 
     def unreachable_text(self) -> str:
         net = self.config.net if self.config else {}

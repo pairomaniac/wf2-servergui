@@ -40,7 +40,7 @@ def command_line(settings: Settings) -> str:
 
 def start(settings: Settings) -> subprocess.Popen:
     server = settings.find_server()
-    if not server or not (server / EXECUTABLE).is_file():
+    if not server:
         raise ControlError("The server was not found. Choose its folder in Settings.")
     try:
         if find_server(server):

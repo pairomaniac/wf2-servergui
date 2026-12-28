@@ -6,6 +6,7 @@ from pathlib import Path
 
 from . import platform, steam
 from .files import write_atomic
+from .process import EXECUTABLE
 
 RESERVED = ("--server", "--local-server", "--save-dir")
 
@@ -19,7 +20,10 @@ class Settings:
     mode: str = "local"  # or "online"
 
     def find_server(self) -> Path | None:
-        return Path(self.server_dir) if self.server_dir else steam.find_install(steam.SERVER_APP)
+        """The chosen folder or Steam's. None if the server is not in it, or not downloaded yet."""
+        chosen = Path(self.server_dir) if self.server_dir else None
+        folder = chosen or steam.find_install(steam.SERVER_APP)
+        return folder if folder and (folder / EXECUTABLE).is_file() else None
 
     def find_save_dir(self) -> Path | None:
         if self.save_dir:

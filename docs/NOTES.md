@@ -23,6 +23,9 @@ and extra launch parameters.
 - Stored in `settings.json`. Windows: `%APPDATA%\wf2-servergui`. Linux: `~/.config/wf2-servergui`
   or under `XDG_CONFIG_HOME`.
 
+A server folder counts only if `Wreckfest2.exe` is in it. A chosen folder without it cannot be saved. If Steam has
+the server elsewhere, the notice says to clear the field.
+
 If the server is not found, *Install in Steam* opens `steam://install/3519390`. Steam does the rest, and also keeps
 the server up to date. The window looks every second for the server, and then for the save folder that its first
 start makes. The link has not been tried on a computer without the server.

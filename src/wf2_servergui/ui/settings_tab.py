@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core.control import command_line
+from wf2_servergui.core.process import EXECUTABLE
 from wf2_servergui.core.settings import Settings
 from wf2_servergui.core.steam import TESTED_BUILD, server_build
 
@@ -114,6 +115,9 @@ class SettingsTab(QWidget):
             for key, label, _ in FOLDERS
             if self.edits[key].text() and not Path(self.edits[key].text()).is_dir()
         ]
+        server = self.edits["server_dir"].text()
+        if server and Path(server).is_dir() and not (Path(server) / EXECUTABLE).is_file():
+            found.append(f"Server: the folder has no {EXECUTABLE}")
         proton = self.edits.get("proton_dir")
         if proton and proton.text() and not (Path(proton.text()) / "proton").is_file():
             found.append("Proton: the folder has no file named proton")

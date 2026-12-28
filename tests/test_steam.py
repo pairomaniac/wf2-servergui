@@ -35,6 +35,8 @@ def test_save_dir_is_in_the_proton_prefix(library):
 
 def test_chosen_folders_win(library, tmp_path):
     chosen = Settings(server_dir=str(tmp_path), save_dir=str(tmp_path / "save"))
+    assert chosen.find_server() is None
+    (tmp_path / "Wreckfest2.exe").touch()
     assert chosen.find_server() == tmp_path
     assert chosen.find_save_dir() == tmp_path / "save"
 
