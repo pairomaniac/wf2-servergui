@@ -30,6 +30,8 @@ If the server is not found, *Install in Steam* opens `steam://install/3519390`. 
 the server up to date. The window looks every second for the server, and then for the save folder that its first
 start makes. The link has not been tried on a computer without the server.
 
+There is no Linux version of the server. Asked for one, SteamCMD answers `Invalid platform` (28 December 2026).
+
 *Install without Steam* is for Windows only: on Linux the server needs Steam's Proton. `core/steamcmd.py`
 downloads Valve's SteamCMD to `steamcmd/` beside the server's folder and runs it in a window of its own, which
 shows the progress. *Update server* runs the same command again.
