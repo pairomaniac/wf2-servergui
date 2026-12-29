@@ -91,7 +91,7 @@ def test_split_and_save(window, editing, dialog, save_dir):
 
 def test_revert_drops_the_new_cups(window, editing, dialog, monkeypatch):
     button = QMessageBox.StandardButton
-    monkeypatch.setattr(QMessageBox, "question", lambda *a: a[3] & ~button.Cancel)
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: button.Discard)
     dialog.append(lambda split: None)
     editing.cups_page.split_button.click()
     assert len(group(window, 1)) == 1 and "Cup_1" in editing.loop_items
