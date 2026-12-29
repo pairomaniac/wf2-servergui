@@ -21,6 +21,8 @@ otherwise. Take a new first seed each time, such as 5000: the same seeds do the 
   it fails on any error in a button's code, if the list and the settings are about different races, or if a file could
   not be saved as JSON. It uses the fixtures of `tests/conftest.py`, so all files are in a temporary folder.
 - It also imports good and broken files at random.
+- `test_damaged.py` opens event loops and cups with one value replaced by something odd, for 20 seconds. A failure names
+  the seed, the file and the value.
 - `test_text.py` opens every page at three window sizes and four font sizes and names text that does not fit.
 
 It does not find a wrong or late message, or a button that does the wrong thing without an error. Those need a test of

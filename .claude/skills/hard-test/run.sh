@@ -5,6 +5,7 @@ seed=${1:-0}
 export SESSIONS=${2:-40}
 "$here/../../../.venv/bin/python" "$here/solver.py" "$seed" & jobs=($!)
 "$here/spam.sh" "$here/test_text.py::test_text_fits" & jobs+=($!)
+SEED=$seed "$here/spam.sh" "$here/test_damaged.py" & jobs+=($!)
 for part in 0 1 2; do
   SEED=$((seed + part * SESSIONS)) "$here/spam.sh" & jobs+=($!)
 done
