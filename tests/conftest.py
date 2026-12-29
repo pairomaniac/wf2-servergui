@@ -1,8 +1,9 @@
 import os
 import sys
+from pathlib import Path
 
 import pytest
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QFontDatabase
 from PySide6.QtWidgets import QApplication
 
 from wf2_servergui.core import control, platform
@@ -12,9 +13,12 @@ os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
 @pytest.fixture(autouse=True, scope="session")
 def usual_text():
-    """Without a screen Qt takes another font on Windows, which is wider than what people have."""
+    """Without a screen Qt finds no fonts on Windows, and measures each letter as a wide box."""
     app = QApplication.instance() or QApplication([])
     if sys.platform == "win32":
+        folder = Path(os.environ["WINDIR"]) / "Fonts"
+        for file in ("segoeui.ttf", "segoeuib.ttf"):
+            assert QFontDatabase.addApplicationFont(str(folder / file)) >= 0, f"no {file}"
         app.setFont(QFont("Segoe UI", 9))
     return app
 
