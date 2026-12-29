@@ -271,10 +271,6 @@ Remember that before you send them to anyone.
 
 ### Backups
 
-<p align="center">
-  <img src="assets/readme/backups.png" alt="The Backups window with older versions of each file and the number of races in them" width="560" />
-</p>
-
 <img src="assets/readme/backups.png" alt="The Backups window with older versions of each file and the number of races in them" width="100%" />
 
 Every save first puts a copy of the old file in the folder `backups`, beside the

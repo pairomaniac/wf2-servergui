@@ -30,6 +30,7 @@ NAMES = {"name": "Friday Night Wreckfest", "password": "dummy",
          "description": "Bangers every Friday. No hard feelings."}
 GAP = 8  # around a part of the window
 WINDOW = QSize(1080, 760)  # small, so that its text can be read in the README
+LOOPS = ("derby_evening", "friday_night", "long_races", "short_tracks")  # beside default_loop
 WIDE = 860  # of what is about as wide as the README
 HALF = 456  # of each picture of a pair
 
@@ -110,6 +111,9 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     lab.wait(2)
     window, events, roles = lab.window, lab.window.events, lab.window.roles
     window.resize(WINDOW)
+    for name in LOOPS:
+        (lab.save / f"{name}.becl").write_bytes((lab.save / "default_loop.becl").read_bytes())
+    window.reload()
     for number, role in ((11, "Admin"), (12, "Moderator"), (13, "VIP")):
         roles.role_id.setText(str(76561200000000000 + number))
         roles.role.setCurrentText(role)
@@ -148,7 +152,7 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     window.resize(WINDOW)
     counts = {"bangerrace": 12, "gauntlet": 2, "suiciderace": 2, "waypointrace": 1, "derby": 3}
     generator = GeneratorDialog(events, Plan(counts=counts))
-    generator.name.setText("friday_night")
+    generator.name.setText("saturday_mix")
     dialog_picture(lab, generator, out / "generator.png", WINDOW.width(), WINDOW.height())
 
     lab.start()
@@ -162,11 +166,6 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     window.read_race()
     assert lab.until(lambda: window.race_dialog.old, 15), "the server did not answer"
     dialog_picture(lab, window.race_dialog, out / "current-race.png", HALF, 448)
-    more = [lab.save / f"{name}.becl" for name in ("derby_evening", "friday_night")]
-    for path in more:
-        path.write_bytes((lab.save / "default_loop.becl").read_bytes())
-    window.reload()
-    events.tree.setCurrentItem(events.find("group Tracks"))
     tracks.type_filter.setCurrentIndex(tracks.type_filter.findData("bangerrace"))
     for row in (1, 2, 4):
         flag = QItemSelectionModel.SelectionFlag
@@ -175,11 +174,8 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
         )
     half_picture(lab, tracks.list_part, out / "add-to.png", 390, tracks.add_button)
     tracks.type_filter.setCurrentIndex(0)
-    for path in more:
-        path.unlink()
-    window.reload()
-    names = (("RustyFender", "admin"), ("Mudflap", "moderator"), ("Sofa King", NO_ROLE),
-             ("Banger Betty", "vip"), ("DentCollector", NO_ROLE))
+    names = (("Piplup", "admin"), ("Wobbuffet", "moderator"), ("Meowth", NO_ROLE),
+             ("Jigglypuff", "vip"), ("Oshawott", NO_ROLE))
     people = PlayersDialog(window)
     people.show_players([
         Player(number, name, 76561200000000031 + number, role, "")
