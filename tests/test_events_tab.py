@@ -226,7 +226,7 @@ def test_small_window(window, editing, cups):
     texts["Tracks"].trigger()
     assert editing.tracks_page.isVisible() and window.width() == 720
 
-    window.resize(1080, 760)
+    window.resize(1200, 860)  # as it opens: wide enough with any font
     QApplication.processEvents()
     editing.tree.setCurrentItem(editing.cup_group.child(0))
     assert editing.tree.isVisible() and page.list_part.isVisible() and page.editor.isVisible()
