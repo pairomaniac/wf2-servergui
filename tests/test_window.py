@@ -55,7 +55,7 @@ from wf2_servergui.core import (
 from wf2_servergui.core.cars import ALL
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, SINGLES
-from wf2_servergui.ui import addresses, main_window, section, theme, updates
+from wf2_servergui.ui import addresses, section, server_runner, theme, updates
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.error_window import ErrorReporter
 from wf2_servergui.ui.main_window import MainWindow
@@ -68,9 +68,9 @@ from wf2_servergui.ui.section import Dropdown
 def test_shows_the_file(window):
     assert window.server.name.text() == "Test Server"
     assert window.server.countdown.text() == "100 s"
-    assert "Stopped" in window.state.text()
+    assert "Stopped" in window.bar.state.text()
     assert not window.dirty
-    assert not window.save_button.isEnabled()
+    assert not window.foot.save_button.isEnabled()
 
 
 def test_remove_is_on_the_selected_row(window):
@@ -99,15 +99,15 @@ def test_revert(window):
 
 def test_problem_blocks_saving(window):
     window.server.description.setPlainText("x" * 512)
-    assert not window.save_button.isEnabled()
-    assert "description" in window.changes.text()
+    assert not window.foot.save_button.isEnabled()
+    assert "description" in window.foot.changes.text()
 
 
 def test_running_server_locks_fields(window, processes):
     server = window.server
     processes.append((5, [SERVER]))
     window.poll()
-    assert "Running" in window.state.text()
+    assert "Running" in window.bar.state.text()
     for box in (server.port, server.log_file, server.voting):
         assert box.isReadOnly() and box.isEnabled()
     for box in (server.name, server.description, server.password, server.address,
@@ -115,7 +115,7 @@ def test_running_server_locks_fields(window, processes):
         assert not box.isReadOnly()
     assert server.flags["leader enabled"].isEnabled()
     assert not server.flags["event loop disabled"].isEnabled()
-    window.stopping_since = time.monotonic()  # it takes no commands then
+    window.runner.stopping_since = time.monotonic()  # it takes no commands then
     window.refresh()
     assert server.name.isReadOnly() and not server.flags["leader enabled"].isEnabled()
     processes.clear()
@@ -129,7 +129,7 @@ def test_server_started_after_last_poll(window, processes, save_dir, monkeypatch
     before = stored(save_dir)
     window.server.port.setValue(30200)
     processes.append((5, [SERVER]))
-    window.save_button.click()
+    window.foot.save_button.click()
     assert len(errors) == 1
     assert stored(save_dir) == before
     assert window.dirty
@@ -153,7 +153,7 @@ def test_unknown_server_state_locks(window, monkeypatch):
     monkeypatch.setattr(platform, "processes", fail)
     window.server.port.setValue(30200)
     window.poll()
-    assert not window.save_button.isEnabled()
+    assert not window.foot.save_button.isEnabled()
 
 
 def test_close_asks_about_unsaved_changes(window, monkeypatch):
@@ -181,40 +181,40 @@ def test_start_and_stop(window, processes, errors, monkeypatch):
     monkeypatch.setattr(control, "start", lambda settings: started.append(settings.mode)
                         or FakeProcess())
     monkeypatch.setattr(control, "send", lambda folder, text: commands.append(text))
-    window.mode.setCurrentIndex(1)
+    window.bar.mode.setCurrentIndex(1)
     assert load_settings().mode == "online"
-    window.start_button.click()
+    window.bar.start_button.click()
     assert started == ["online"]
-    assert "Starting" in window.state.text()
-    assert not window.start_button.isEnabled() and not window.mode.isEnabled()
+    assert "Starting" in window.bar.state.text()
+    assert not window.bar.start_button.isEnabled() and not window.bar.mode.isEnabled()
     assert window.server.name.isReadOnly()
     processes.append((5, [SERVER, "--server"]))
     log = window.log.reader.path
     log.write_text(START + "20:13:14.874: Server Started\n", "utf-8")
     window.poll()
-    assert "Running (online)" in window.state.text() and window.start_button.isHidden()
-    window.stop_button.click()
+    assert "Running (online)" in window.bar.state.text() and window.bar.start_button.isHidden()
+    window.bar.stop_button.click()
     wait_until(lambda: commands == ["shutdown"])
-    assert "Stopping" in window.state.text() and not window.stop_button.isEnabled()
-    window.stopping_since -= 100
+    assert "Stopping" in window.bar.state.text() and not window.bar.stop_button.isEnabled()
+    window.runner.stopping_since -= 100
     window.poll()
-    assert "Still running" in window.state.text()
+    assert "Still running" in window.bar.state.text()
     processes.clear()
     window.poll()
-    assert "Stopped" in window.state.text()
-    assert window.start_button.isEnabled() and window.mode.isEnabled()
-    assert not window.start_button.isHidden() and not errors
+    assert "Stopped" in window.bar.state.text()
+    assert window.bar.start_button.isEnabled() and window.bar.mode.isEnabled()
+    assert not window.bar.start_button.isHidden() and not errors
 
 
 def test_failed_start(window, errors, monkeypatch):
     process = FakeProcess()
     monkeypatch.setattr(control, "start", lambda settings: process)
-    window.start_button.click()
+    window.bar.start_button.click()
     process.code = 1
     window.poll()
     assert "code 1" in errors[0]
-    assert "Stopped" in window.state.text()
-    assert window.start_button.isEnabled()
+    assert "Stopped" in window.bar.state.text()
+    assert window.bar.start_button.isEnabled()
 
 
 def test_failed_shutdown_is_reported(window, processes, errors, monkeypatch):
@@ -224,11 +224,11 @@ def test_failed_shutdown_is_reported(window, processes, errors, monkeypatch):
     monkeypatch.setattr(control, "send", fail)
     processes.append((5, [SERVER]))
     window.poll()
-    window.stop_button.click()
+    window.bar.stop_button.click()
     wait_until(lambda: errors)
     window.poll()
     assert errors == ["no console"]
-    assert window.stop_button.isEnabled()
+    assert window.bar.stop_button.isEnabled()
 
 
 def test_shutdown_is_sent_again_if_the_server_dropped_it(window, processes, errors, monkeypatch):
@@ -239,11 +239,11 @@ def test_shutdown_is_sent_again_if_the_server_dropped_it(window, processes, erro
         commands.append(text)
         return answers[len(commands) - 1]
 
-    monkeypatch.setattr(main_window, "STOP_AGAIN", 10)
+    monkeypatch.setattr(server_runner, "STOP_AGAIN", 10)
     monkeypatch.setattr(control, "send", send)
     processes.append((5, [SERVER]))
     window.poll()
-    window.stop_button.click()
+    window.bar.stop_button.click()
     wait_until(lambda: len(commands) == 3)
     for _ in range(10):  # not after the server has taken it
         QApplication.processEvents()
@@ -260,9 +260,9 @@ def test_force_stop_asks_first(window, processes, monkeypatch):
     monkeypatch.setattr(platform, "kill", killed.append)
     processes.append((5, [SERVER]))
     window.poll()
-    window.kill_button.click()
+    window.bar.kill_button.click()
     assert not killed
-    window.kill_button.click()
+    window.bar.kill_button.click()
     assert killed == [5]
 
 
@@ -291,11 +291,12 @@ def test_stop_and_restart_ask_when_somebody_is_on_the_server(
     log_lines(window, save_dir, "Server Started", *JOINED)
     processes.append((5, [SERVER, "--server"]))
     window.poll()
-    assert "Running (online) · 2 players" in window.state.text()
-    window.stop_button.click()
-    window.restart_button.click()
-    assert window.stopping_since is None and window.restart_mode is None and not commands
-    window.stop_button.click()
+    assert "Running (online) · 2 players" in window.bar.state.text()
+    window.bar.stop_button.click()
+    window.bar.restart_button.click()
+    assert window.runner.stopping_since is None and window.runner.restart_mode is None
+    assert not commands
+    window.bar.stop_button.click()
     wait_until(lambda: commands == ["shutdown"])
     assert len(asked) == 3 and all("2 players are on it" in text for text in asked)
 
@@ -311,20 +312,20 @@ def test_restart(window, processes, save_dir, errors, monkeypatch):
     assert load_settings().mode == "local"
     processes.append((5, [SERVER, "--server"]))
     window.poll()
-    assert not window.restart_button.isHidden() and window.kill_button.isHidden()
+    assert not window.bar.restart_button.isHidden() and window.bar.kill_button.isHidden()
     window.server.name.textEdited.emit("New")
-    assert not window.restart_button.isEnabled()  # it would lose that
+    assert not window.bar.restart_button.isEnabled()  # it would lose that
     window.reload()
-    window.restart_button.click()
+    window.bar.restart_button.click()
     wait_until(lambda: commands == ["shutdown"])
     window.poll()
-    assert "Restarting" in window.state.text() and not started
-    assert window.restart_button.isHidden() and not window.kill_button.isHidden()
+    assert "Restarting" in window.bar.state.text() and not started
+    assert window.bar.restart_button.isHidden() and not window.bar.kill_button.isHidden()
     processes.clear()
     window.poll()
     window.poll()
-    assert started == ["online"] and "Starting" in window.state.text()
-    assert load_settings().mode == "local" and window.crashed.isHidden() and not errors
+    assert started == ["online"] and "Starting" in window.bar.state.text()
+    assert load_settings().mode == "local" and window.notices.crashed.isHidden() and not errors
 
 
 @pytest.mark.parametrize("how", ["force", "failed"])
@@ -339,14 +340,14 @@ def test_no_restart_after(window, console, processes, errors, monkeypatch, how):
 
     if how == "failed":
         monkeypatch.setattr(control, "send", fail)
-    window.restart_button.click()
+    window.bar.restart_button.click()
     if how == "failed":
         wait_until(lambda: errors)
-    assert not window.kill_button.isHidden()  # it is needed then
-    window.kill_button.click()
+    assert not window.bar.kill_button.isHidden()  # it is needed then
+    window.bar.kill_button.click()
     processes.clear()
     window.poll()
-    assert not started and "Stopped" in window.state.text()
+    assert not started and "Stopped" in window.bar.state.text()
 
 
 @pytest.fixture
@@ -366,7 +367,7 @@ def test_addresses_of_a_local_server(window, processes, save_dir, copied, monkey
     asked, answers = [], ["", "192.0.2.7"]
     monkeypatch.setattr(network, "public_address", lambda: asked.append(1) or answers.pop(0))
     window.resize(1200, 800)
-    bar = window.addresses
+    bar = window.bar.addresses
     log_lines(window, save_dir, "Server Started")
     assert bar.isHidden()
     processes.append((5, [SERVER, "--local-server"]))
@@ -376,11 +377,12 @@ def test_addresses_of_a_local_server(window, processes, save_dir, copied, monkey
     assert copied == ["192.168.1.5:30100"] and not asked
     bar.show_button.click()
     wait_until(lambda: not bar.looking)
-    assert "did not answer" in window.changes.text() and bar.show_button.text() == "Show"
+    assert "did not answer" in window.foot.changes.text() and bar.show_button.text() == "Show"
     bar.copy_public.click()
     wait_until(lambda: len(copied) == 2)
     assert copied[1] == "192.0.2.7:30100" and len(asked) == 2
-    assert "192.0" not in window.changes.text() + bar.public_text.text() + bar.public_text.toolTip()
+    shown = bar.public_text.text() + bar.public_text.toolTip()
+    assert "192.0" not in window.foot.changes.text() + shown
     bar.show_button.click()
     assert bar.public_text.text() == "192.0.2.7:30100" and bar.show_button.text() == "Hide"
     window.poll()
@@ -398,7 +400,7 @@ def test_public_address_is_covered_again_after_a_restart(
     """It was empty then, beside a button that said Hide."""
     monkeypatch.setattr(network, "public_address", lambda: "192.0.2.7")
     window.resize(1200, 800)
-    bar = window.addresses
+    bar = window.bar.addresses
     log_lines(window, save_dir, "Server Started")
     for _ in range(2):
         processes.append((5, [SERVER, "--local-server"]))
@@ -417,7 +419,7 @@ def test_public_address_is_covered_again_after_a_restart(
 
 def test_addresses_of_an_online_server(window, processes, save_dir, copied, monkeypatch):
     monkeypatch.setattr(network, "public_address", lambda: pytest.fail("the log tells it"))
-    bar = window.addresses
+    bar = window.bar.addresses
     log_lines(window, save_dir, "Server address set to: 192.0.2.1:30100", "Server Started")
     processes.append((5, [SERVER, "--server"]))
     window.poll()
@@ -430,7 +432,7 @@ def test_addresses_of_an_online_server(window, processes, save_dir, copied, monk
     assert copied == ["192.0.2.1:30100", "name.example.com:12345"]
     window.resize(720, 540)
     QApplication.processEvents()
-    assert window.logo.isHidden() and "Running" in window.state.text()
+    assert window.bar.logo.isHidden() and "Running" in window.bar.state.text()
     assert bar.public_text.isHidden() and not bar.copy_public.isHidden()
 
 
@@ -449,7 +451,7 @@ def test_a_missing_event_loop_does_not_cost_the_default_one(window, save_dir, mo
     window.config.save(lambda: False)
     window.reload()
     assert "The event loop gone does not exist" in window.notice.text()
-    window.start_button.click()
+    window.bar.start_button.click()
     (kept,) = backups(save_dir, "default_loop.becl")
     assert kept.read_bytes() == old
 
@@ -457,7 +459,7 @@ def test_a_missing_event_loop_does_not_cost_the_default_one(window, save_dir, mo
 def test_start_button_is_as_wide_when_disabled(window):
     """It kept the narrower width of its disabled state, which cut the text."""
     theme.apply(QApplication.instance(), False)
-    button = window.start_button
+    button = window.bar.start_button
     widths = set()
     for enabled in (False, True):
         button.setEnabled(enabled)
@@ -470,7 +472,7 @@ def test_start_button_is_as_wide_when_disabled(window):
 
 def test_no_start_with_unsaved_changes(window):
     window.server.port.setValue(30200)
-    assert not window.start_button.isEnabled()
+    assert not window.bar.start_button.isEnabled()
 
 
 def test_new_and_deleted_loop(window, editing, save_dir, monkeypatch):
@@ -483,7 +485,7 @@ def test_new_and_deleted_loop(window, editing, save_dir, monkeypatch):
     assert editing.loops_page.shown_loop == "mine" and editing.loops_page.loop().items == []
     show_tracks(window, "", 2)
     add_to(editing, "mine")
-    window.save_button.click()
+    window.foot.save_button.click()
     data = json.loads((save_dir / "mine.becl").read_text("utf-8"))
     assert data["events"][0]["level"][0]["game mode id"] == "deathmatch"
     editing.tree.setCurrentItem(editing.loop_items["mine"])
@@ -515,7 +517,7 @@ def test_reset_to_the_servers_own(window, cups, save_dir, monkeypatch, processes
     cups.loops_page.delete_action.trigger()
     assert "when it starts" in cups.page.text.text()
     assert not (save_dir / "default_loop.becl").exists()
-    assert not window.dirty and window.start_button.isEnabled()
+    assert not window.dirty and window.bar.start_button.isEnabled()
     (save_dir / "default_loop.becl").write_text('{"events": []}', "utf-8")
     (save_dir / "server_cup_config.ccnl").write_text('{"cups": []}', "utf-8")
     window.reload()
@@ -530,21 +532,21 @@ def test_reset_to_the_servers_own(window, cups, save_dir, monkeypatch, processes
 
 def test_save_and_apply_an_event_loop(window, editing, console, save_dir, errors):
     answers, typed = console
-    assert window.apply_button.isHidden()
+    assert window.foot.apply_button.isHidden()
     editing.loops_page.editor.numbers["laps"].setValue(9)
     assert not editing.loops_page.jump_button.isEnabled()
-    window.save_button.click()
+    window.foot.save_button.click()
     assert saved_loop(save_dir)[0]["rules"][0]["laps"] == 9 and typed == []
-    assert "from race 1" in window.changes.text() and not window.apply_button.isHidden()
+    assert "from race 1" in window.foot.changes.text() and not window.foot.apply_button.isHidden()
     assert not editing.loops_page.jump_button.isEnabled()  # the server has the old races
     answers["event"] = '"eventId": "track01_1"'
     answers["rules"] = '"laps": 3'  # not taken
-    window.apply_button.click()
+    window.foot.apply_button.click()
     wait_until(lambda: errors)
-    assert "did not take all" in errors[0] and not window.apply_button.isHidden()
+    assert "did not take all" in errors[0] and not window.foot.apply_button.isHidden()
     answers["rules"] = '"laps": 9'
-    window.apply_button.click()
-    wait_until(lambda: window.apply_button.isHidden())
+    window.foot.apply_button.click()
+    wait_until(lambda: window.foot.apply_button.isHidden())
     assert typed[-4:-2] == ["cup", "eventloop reload"] and set(typed[-2:]) == {"event", "rules"}
     assert editing.loops_page.jump_button.isEnabled() and len(errors) == 1
 
@@ -554,16 +556,16 @@ def test_apply_during_a_race_says_why(window, editing, console, save_dir, errors
     log_lines(window, save_dir, "Server Started", "Race Started")
     window.poll()
     editing.loops_page.editor.numbers["laps"].setValue(9)
-    window.save_button.click()
+    window.foot.save_button.click()
     answers["event"] = '"eventId": "track77_7"'  # as on 29 December 2026: the track stays
     answers["rules"] = '"laps": 9'
-    window.apply_button.click()
+    window.foot.apply_button.click()
     wait_until(lambda: errors)
     assert "A race is being driven" in errors[0] and "track77_7" in errors[0]
-    assert not window.apply_button.isHidden()
+    assert not window.foot.apply_button.isHidden()
     with (save_dir / "server.log").open("a", encoding="utf-8") as file:
         file.write("29-12-2026 20:19:18.370: Race Abandoned\n")
-    window.apply_button.click()
+    window.foot.apply_button.click()
     wait_until(lambda: len(errors) == 2)
     assert "did not take all" in errors[1]
 
@@ -571,29 +573,30 @@ def test_apply_during_a_race_says_why(window, editing, console, save_dir, errors
 def test_saved_changes_wait_for_the_end_of_a_cup(window, cups, console, save_dir, errors):
     answers, typed = console
     cups.cups_page.editor.lines["name"].textEdited.emit("Uno")
-    window.save_button.click()
+    window.foot.save_button.click()
     assert saved_cups(save_dir)[0]["cup name"] == "Uno"
-    assert "does not interrupt" in window.changes.text()
+    assert "does not interrupt" in window.foot.changes.text()
     assert not cups.cups_page.start_button.isEnabled()
     assert "Apply now first" in cups.cups_page.start_button.toolTip()
     answers["cup"] = "Cup is active. Cup commands:"
-    window.apply_button.click()
+    window.foot.apply_button.click()
     wait_until(lambda: errors)
-    assert "End cup first" in errors[0] and typed == ["cup"] and not window.apply_button.isHidden()
+    assert "End cup first" in errors[0] and typed == ["cup"]
+    assert not window.foot.apply_button.isHidden()
     answers["cup"] = "Cup is inactive. Cup commands:"
-    window.apply_button.click()
-    wait_until(lambda: window.apply_button.isHidden())
+    window.foot.apply_button.click()
+    wait_until(lambda: window.foot.apply_button.isHidden())
     assert typed[1:] == ["cup", "cup reload"] and cups.cups_page.start_button.isEnabled()
 
 
 def test_stopping_ends_the_wait_for_apply(window, editing, console, processes):
     editing.loops_page.shuffle_button.click()
     editing.loops_page.editor.numbers["laps"].setValue(9)
-    window.save_button.click()
-    assert not window.apply_button.isHidden()
+    window.foot.save_button.click()
+    assert not window.foot.apply_button.isHidden()
     processes.clear()
     window.poll()
-    assert window.apply_button.isHidden() and editing.unapplied == set()
+    assert window.foot.apply_button.isHidden() and editing.unapplied == set()
 
 
 def test_at_most_nine_cups(window, cups):
@@ -642,7 +645,7 @@ def test_stop_buttons_are_red(window, styled, processes):
     """Also that they stand out from the bar and that their text can be read."""
     processes.append((5, [SERVER]))
     window.poll()
-    window.stop_failed = True  # else there is no Force stop
+    window.runner.stop_failed = True  # else there is no Force stop
     window.refresh()
     QApplication.processEvents()
     picture = window.grab()
@@ -652,11 +655,11 @@ def test_stop_buttons_are_red(window, styled, processes):
         place = button.mapTo(window, QPoint(x, y))
         return image.pixelColor(round(place.x() * ratio), round(place.y() * ratio))
 
-    for button in (window.stop_button, window.kill_button, window.players_button):
+    for button in (window.bar.stop_button, window.bar.kill_button, window.bar.players_button):
         edge, inside = color(button, button.width() // 2, 0), color(button, 5, 12)
-        stops = button is not window.players_button
+        stops = button is not window.bar.players_button
         assert (edge.red() > edge.blue() + 50) == stops, button.text()
-        assert (inside.red() > inside.blue() + 50) == (button is window.stop_button)
+        assert (inside.red() > inside.blue() + 50) == (button is window.bar.stop_button)
         assert contrast("#ffffff", inside) >= 4.5, button.text()
         if stops:
             assert min(contrast(edge, each["bar"]) for each in (theme.LIGHT, theme.DARK)) >= 3
@@ -680,11 +683,11 @@ def test_new_cup_asks_for_an_event_loop(window, cups):
     assert all("not here" not in combo.itemText(row) for row in range(combo.count()))
     assert "Choose an event loop" in cups.page.text.text()
     assert cups.cups_page.edit_races_button.isHidden()
-    assert not window.save_button.isEnabled()
+    assert not window.foot.save_button.isEnabled()
     combo.setCurrentIndex(0)
     assert cups.cups.get(cups.cups_page.shown_cup, "loop") == combo.currentData()
     assert not cups.cups_page.edit_races_button.isHidden()
-    assert window.save_button.isEnabled()
+    assert window.foot.save_button.isEnabled()
 
 
 def test_map_in_a_small_window(window, editing):
@@ -713,10 +716,10 @@ def test_current_race(window, processes, errors, monkeypatch):
         return {"laps": 7, "bots": 6}
 
     monkeypatch.setattr(live, "change", change)
-    assert window.race_button.isHidden()
+    assert window.bar.race_button.isHidden()
     processes.append((5, [SERVER]))
     window.poll()
-    window.race_button.click()
+    window.bar.race_button.click()
     dialog = window.commands.race_dialog
     assert dialog.isVisible() and not dialog.numbers["laps"].isEnabled()  # open before the answer
     wait_until(dialog.numbers["laps"].isEnabled)
@@ -724,12 +727,12 @@ def test_current_race(window, processes, errors, monkeypatch):
     dialog.numbers["laps"].setValue(7)
     dialog.numbers["bots"].setValue(4)
     dialog.accept()
-    assert window.commands.changing and "Changing" in window.changes.text()
-    assert not window.race_button.isEnabled()
+    assert window.commands.changing and "Changing" in window.foot.changes.text()
+    assert not window.bar.race_button.isEnabled()
     wait_until(lambda: not window.commands.changing)
     assert started == [["laps 7", "bots 4"]]
     assert "It has: bots 6" in errors[0]  # the server kept its own number
-    assert window.race_button.isEnabled()
+    assert window.bar.race_button.isEnabled()
 
 
 def test_runners_of_the_current_race(window, processes, errors, monkeypatch):
@@ -740,7 +743,7 @@ def test_runners_of_the_current_race(window, processes, errors, monkeypatch):
     )
     processes.append((5, [SERVER]))
     window.poll()
-    window.race_button.click()
+    window.bar.race_button.click()
     runners = window.commands.race_dialog.numbers["runners"]
     wait_until(runners.isEnabled)
     assert runners.text() == "Auto"
@@ -748,14 +751,14 @@ def test_runners_of_the_current_race(window, processes, errors, monkeypatch):
     window.commands.race_dialog.accept()
     wait_until(lambda: not window.commands.changing)
     assert started == [["team_split 25"]] and not errors
-    assert "runners 25%" in window.changes.text()
+    assert "runners 25%" in window.foot.changes.text()
 
 
 def test_closed_dialog_ignores_the_answer(window, processes, errors, monkeypatch):
     monkeypatch.setattr(live, "read_race", lambda folder: None)
     processes.append((5, [SERVER]))
     window.poll()
-    window.race_button.click()
+    window.bar.race_button.click()
     window.commands.race_dialog.reject()
     window.commands.show_race(window.commands.race_dialog, None, "no answer")
     assert not errors
@@ -772,14 +775,14 @@ def test_track_and_weather_in_the_top_bar(window, processes, save_dir):
     )
     (save_dir / "a.log").write_text(START + "".join(f"20:13:10.1: {x}\n" for x in lines), "utf-8")
     window.poll()
-    assert "Cannonhill" not in window.state.text()  # not running
+    assert "Cannonhill" not in window.bar.state.text()  # not running
     processes.append((5, [SERVER]))
     window.poll()
-    assert "Cannonhill, Main Circuit · Overcast Midday" in window.state.text()
+    assert "Cannonhill, Main Circuit · Overcast Midday" in window.bar.state.text()
     with (save_dir / "a.log").open("a") as file:
         file.write(START)
     window.poll()
-    assert "Cannonhill" not in window.state.text()
+    assert "Cannonhill" not in window.bar.state.text()
 
 
 def test_one_bot_car(editing):
@@ -808,27 +811,27 @@ def test_result_of_a_change_is_shown(window, processes, errors, monkeypatch):
     window.poll()
     window.commands.change(["laps 7"], {"laps": 7})
     wait_until(lambda: not window.commands.changing)
-    assert "Done. laps 7" in window.changes.text()
+    assert "Done. laps 7" in window.foot.changes.text()
     window.server.port.setValue(0)
-    window.message_since -= 100
+    window.foot.message_since -= 100
     window.poll()
-    assert "Done" not in window.changes.text()
+    assert "Done" not in window.foot.changes.text()
     assert not errors
 
 
 def test_an_error_is_not_covered_by_a_message(window):
     window.tell("Done.")
-    assert window.changes.text() == "Done."
+    assert window.foot.changes.text() == "Done."
     window.settings.edits["server_dir"].setText("/nowhere")
     window.refresh()
-    assert "Cannot save" in window.changes.text()
+    assert "Cannot save" in window.foot.changes.text()
 
 
 def test_a_long_path_in_a_message_is_cut(window):
     window.tell("Exported 5 files to /home/" + "folder/" * 60 + "a.zip")
-    text = window.changes.text().replace("\u200b", "")
+    text = window.foot.changes.text().replace("\u200b", "")
     assert text.startswith("Exported 5 files") and text.endswith("a.zip") and "…" in text
-    assert "folder/" * 60 in window.changes.toolTip()
+    assert "folder/" * 60 in window.foot.changes.toolTip()
 
 
 def test_keys_for_saving_and_the_tabs(window):
@@ -860,17 +863,17 @@ def test_server_and_save_folder_appear(library, processes, monkeypatch):
     window.show()
     app.processEvents()
     assert "server was not found" in window.notice.text()
-    assert window.config_notice.isHidden()  # one step at a time
-    window.install_button.click()
+    assert window.notices.config_notice.isHidden()  # one step at a time
+    window.notices.install_button.click()
     assert opened == ["steam://install/3519390"]
     manifest.write_text(text, "utf-8")
     window.poll()
     assert window.server_dir is None  # still downloading
     (server / "Wreckfest2.exe").touch()
     window.poll()
-    assert window.server_dir == server and window.install_button.isHidden()
+    assert window.server_dir == server and window.notices.install_button.isHidden()
     assert "save folder was not found" in window.notice.text()
-    assert not window.config_notice.isHidden()
+    assert not window.notices.config_notice.isHidden()
     folder = platform.local_appdata(server, steam.SERVER_APP) / "Wreckfest 2"
     folder.mkdir(parents=True)
     shutil.copy(FIXTURE, folder)
@@ -897,18 +900,18 @@ def test_reachable(window, save_dir, processes):
     start = f"{time}--- Server log started ---\n"
     log.write_text(f"{start}{time}Server is reachable from public network.\n", "utf-8")
     window.poll()
-    assert "Reachable" not in window.state.text()  # not running
+    assert "Reachable" not in window.bar.state.text()  # not running
     processes.append((5, [SERVER, "--server"]))
     window.poll()
-    assert "Reachable" not in window.state.text()  # that was the last start
+    assert "Reachable" not in window.bar.state.text()  # that was the last start
     with log.open("a", encoding="utf-8") as file:
         file.write(f"{start}{time}Server is reachable from public network.\n")
     window.poll()
-    assert "Reachable" in window.state.text()
+    assert "Reachable" in window.bar.state.text()
     with log.open("a", encoding="utf-8") as file:
         file.write(f"{start}{time}Server address set to: 192.0.2.1:30100\n")
     window.poll()
-    assert "Reachable" not in window.state.text()
+    assert "Reachable" not in window.bar.state.text()
     assert "UDP port 30100" in window.news.text()
     window.config.net["public address"] = "name.example.com:12345"
     window.refresh()
@@ -925,15 +928,15 @@ def test_closed_notice_comes_back_at_the_next_start(window, processes, monkeypat
     monkeypatch.setattr(window.log, "reachable", lambda: reachable[0])
     processes.append((5, [SERVER]))
     window.poll()
-    assert not window.unreachable.isHidden()
-    close(window.unreachable)
+    assert not window.notices.unreachable.isHidden()
+    close(window.notices.unreachable)
     window.poll()
-    assert window.unreachable.isHidden()
+    assert window.notices.unreachable.isHidden()
     reachable[0] = None  # started again, not known yet
     window.poll()
     reachable[0] = False
     window.poll()
-    assert not window.unreachable.isHidden()
+    assert not window.notices.unreachable.isHidden()
 
 
 def test_only_some_notices_can_be_closed(window):
@@ -941,17 +944,18 @@ def test_only_some_notices_can_be_closed(window):
     crosses = {
         row for row in rows for b in row.findChildren(QPushButton) if b.text() == "×"
     }
-    assert crosses == {window.lost, window.crashed, window.unreachable, window.ids_shown}
+    notices = window.notices
+    assert crosses == {notices.lost, notices.crashed, notices.unreachable, notices.ids_shown}
     window.names_missing = True
     window.refresh()
-    close(window.ids_shown)
+    close(window.notices.ids_shown)
     window.reload()
-    assert window.names_missing and window.ids_shown.isHidden()
+    assert window.names_missing and window.notices.ids_shown.isHidden()
 
 
 def test_each_notice_has_its_own_row_and_problems_come_first(window):
     window.names_missing = True
-    window.start_errors = ["Problem 1"]
+    window.runner.start_errors = ["Problem 1"]
     window.refresh()
     rows = (*window.notice.rows, *window.news.rows)
     shown = [row for row in rows if not row.isHidden()]
@@ -960,17 +964,18 @@ def test_each_notice_has_its_own_row_and_problems_come_first(window):
 
 
 def test_the_foot_says_what_a_running_server_takes(window, processes):
-    assert window.changes.text() == "No unsaved changes"
+    assert window.foot.changes.text() == "No unsaved changes"
     processes.append((5, [SERVER]))
     window.poll()
     for tab, text in ((0, "grey fields"), (1, "Apply now"), (3, "changes. "), (4, "Stop the")):
         window.tabs.setCurrentIndex(tab)
-        assert text in window.changes.text()
+        assert text in window.foot.changes.text()
     window.tabs.setCurrentIndex(0)
     window.server.name.textEdited.emit("")
     window.server.countdown.setValue(45.5)
-    assert "cannot be emptied" in window.changes.text() and "1 more" in window.changes.text()
-    assert "whole seconds" in window.changes.toolTip()
+    assert "cannot be emptied" in window.foot.changes.text()
+    assert "1 more" in window.foot.changes.text()
+    assert "whole seconds" in window.foot.changes.toolTip()
 
 
 @pytest.mark.parametrize("size", [(1080, 760), (720, 540)])
@@ -1025,11 +1030,11 @@ def test_nothing_moves(window, cups, console, processes, errors, monkeypatch, si
     page.editor.mode.setCurrentIndex(1)
     page.editor.mode.activated.emit(1)
     same(before, "race type")
-    window.save_button.click()
+    window.foot.save_button.click()
     same(before, "save")
     track = cups.loops["default_loop"].get(0, "track")
     answers.update({"event": f'"eventId": "{track}"', "rules": '"laps": 9'})
-    window.apply_button.click()
+    window.foot.apply_button.click()
     same(before, "applying")
     wait_until(lambda: not window.commands.changing)
     same(before, "applied")
@@ -1061,10 +1066,10 @@ def test_hidden_buttons_do_not_widen_the_window(window):
 
 
 def test_mode_is_hidden_while_the_server_runs(window, processes):
-    assert not window.mode.isHidden()
+    assert not window.bar.mode.isHidden()
     processes.append((5, [SERVER]))
     window.poll()
-    assert window.mode.isHidden()
+    assert window.bar.mode.isHidden()
 
 
 @pytest.mark.parametrize("points", [10, 18])  # the font's size: Windows has wider fonts
@@ -1115,12 +1120,12 @@ def test_wheel_changes_only_a_clicked_field(window):
     window.server.name.setFocus()
     box = window.server.fields[-1][0]
     before = box.value()
-    mode = window.mode.currentIndex()
+    mode = window.bar.mode.currentIndex()
     for notches in (1, -1):
         wheel(box, notches)
-        wheel(window.mode, notches)
-        assert box.value() == before and window.mode.currentIndex() == mode
-    assert not box.hasFocus() and not window.mode.hasFocus()
+        wheel(window.bar.mode, notches)
+        assert box.value() == before and window.bar.mode.currentIndex() == mode
+    assert not box.hasFocus() and not window.bar.mode.hasFocus()
     window.server_page.ensureWidgetVisible(box)
     QTest.mouseClick(box.lineEdit(), Qt.MouseButton.LeftButton)
     box.setValue(1111)
@@ -1160,7 +1165,7 @@ def test_end_race(window, console, errors, monkeypatch):
     replies = [QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Yes]
     monkeypatch.setattr(QMessageBox, "warning", lambda *_: replies.pop(0))
     answers["race_end"] = "Command 'race_end' can't be executed: Race not started!"
-    window.race_button.click()
+    window.bar.race_button.click()
     wait_until(lambda: errors)  # the fake server says nothing about the race
     dialog = window.commands.race_dialog = RaceDialog(window)
     dialog.end_race.connect(lambda: window.commands.change(["race_end"], {}))
@@ -1216,9 +1221,9 @@ def test_unexpected_error(window, reporter, processes, errors, monkeypatch):
 
 def test_unreachable_names_this_computer(window, monkeypatch):
     monkeypatch.setattr(network, "local_address", lambda: "192.168.1.5")
-    assert window.unreachable_text().endswith("to this computer, 192.168.1.5.")
+    assert window.notices.unreachable_text().endswith("to this computer, 192.168.1.5.")
     monkeypatch.setattr(network, "local_address", lambda: "")
-    assert window.unreachable_text().endswith("to this computer.")
+    assert window.notices.unreachable_text().endswith("to this computer.")
 
 
 def test_a_long_name_in_a_dropdown_ends_in_an_ellipsis(window, monkeypatch):
@@ -1252,7 +1257,9 @@ def test_keys_in_the_list_of_races(window, editing):
     assert page.editor.heading.text() == "2 races" and not page.editor.venue.isEnabled()
     assert page.editor.remove_button.isEnabled()
     key(page.table, keys.Key_Down, Qt.KeyboardModifier.AltModifier)
-    assert tracks() == first  # only one race moves
+    assert tracks() == [first[2], *first[:2]] and page.selected_races() == [1, 2]
+    key(page.table, keys.Key_Up, Qt.KeyboardModifier.AltModifier)
+    assert tracks() == first and page.selected_races() == [0, 1]
     page.editor.duplicate_button.click()
     assert tracks() == [*first[:2], *first[:2], first[2]] and page.selected_races() == [2, 3]
     key(page.table, keys.Key_Delete)
@@ -1366,23 +1373,24 @@ def test_apply_saves_first(window, cups, console, processes, errors, save_dir, m
     window.tabs.setCurrentWidget(cups)
     cups.cups.set(0, "name", "Broken")
     cups.cups_page.cup_edited()
-    window.save_button.click()
-    assert not window.apply_button.isHidden()
+    window.foot.save_button.click()
+    assert not window.foot.apply_button.isHidden()
     cups.tree.setCurrentItem(cups.cup_group.child(0))
     cups.cups_page.remove()
-    assert window.dirty and window.apply_button.isEnabled()
-    window.apply_button.click()
+    assert window.dirty and window.foot.apply_button.isEnabled()
+    window.foot.apply_button.click()
     wait_until(lambda: not window.commands.changing)
-    assert read == [["Two"]] and not window.dirty and window.apply_button.isHidden()
+    assert read == [["Two"]] and not window.dirty and window.foot.apply_button.isHidden()
 
     cups.cups.set(0, "name", "Three")
     cups.cups_page.cup_edited()
-    window.save_button.click()
+    window.foot.save_button.click()
     cups.cups_page.new_cup()  # it has no event loop, so it cannot be saved
-    assert not window.apply_button.isEnabled() and "no races yet" in window.apply_button.toolTip()
+    assert not window.foot.apply_button.isEnabled()
+    assert "no races yet" in window.foot.apply_button.toolTip()
     window.reload()
     window.server.port.setValue(30333)
-    assert not window.apply_button.isEnabled() or not window.dirty
+    assert not window.foot.apply_button.isEnabled() or not window.dirty
     assert not errors
 
 
@@ -1406,7 +1414,7 @@ def test_a_larger_text_size_while_the_app_is_open(window, cups, styled):
             "description": window.server.description.height(),
             "chooser": page.chooser.width(),
             "tick box": window.server.findChild(QCheckBox).sizeHint().height(),
-            "logo": window.logo.pixmap().height(),
+            "logo": window.bar.logo.pixmap().height(),
         }
 
     before = sizes()
@@ -1442,21 +1450,22 @@ def test_a_message_does_not_cover_what_is_newer(window, editing, console):
     answers, _ = console
     laps = editing.loops_page.editor.numbers["laps"]
     laps.setValue(9)
-    assert "After Save, Apply now starts the event loop again" in window.changes.text()
-    window.save_button.click()
+    assert "After Save, Apply now starts the event loop again" in window.foot.changes.text()
+    window.foot.save_button.click()
     answers |= {"event": '"eventId": "track01_1"', "rules": '"laps": 9'}
-    window.apply_button.click()
-    wait_until(lambda: "Applied" in window.changes.text())
+    window.foot.apply_button.click()
+    wait_until(lambda: "Applied" in window.foot.changes.text())
     window.poll()
-    assert "Applied" in window.changes.text()  # until something happens
+    assert "Applied" in window.foot.changes.text()  # until something happens
     laps.setValue(8)
-    assert "Unsaved changes" in window.changes.text()
+    assert "Unsaved changes" in window.foot.changes.text()
     window.tell("Something else.")
-    window.save_button.click()
-    assert window.changes.text().startswith("Saved, but") and "race 1" in window.changes.text()
+    window.foot.save_button.click()
+    assert window.foot.changes.text().startswith("Saved, but")
+    assert "race 1" in window.foot.changes.text()
     window.tell("Done.")
     window.poll()
-    assert window.changes.text() == "Done."
+    assert window.foot.changes.text() == "Done."
 
 
 def test_text_from_files_is_never_html(window, cups, save_dir, monkeypatch):
@@ -1470,7 +1479,7 @@ def test_text_from_files_is_never_html(window, cups, save_dir, monkeypatch):
     events.tree.setCurrentItem(events.cup_group.child(0))
     events.cups.set(0, "description", "changed")
     window.refresh()
-    assert bad in window.changes.text()  # as it is written
+    assert bad in window.foot.changes.text()  # as it is written
     window.commands.told.emit(f"Imported {bad}", "")
     tips = [events.cup_group.child(0).toolTip(0)]
     tips += [widget.toolTip() for widget in window.findChildren(QWidget)]
@@ -1489,18 +1498,18 @@ def test_text_from_files_is_never_html(window, cups, save_dir, monkeypatch):
 def test_port_in_use_is_explained(window, processes, monkeypatch):
     monkeypatch.setattr(network, "port_in_use", lambda port: port == 30100)
     window.config.net["game port"] = 30100
-    window.start_errors = ["Failed to start server!"]
+    window.runner.start_errors = ["Failed to start server!"]
     window.refresh()
-    assert "uses UDP port 30100" in window.reported.text
-    window.start_errors = ["Something else"]
+    assert "uses UDP port 30100" in window.notices.reported.text
+    window.runner.start_errors = ["Something else"]
     window.refresh()
-    assert "in use" not in window.reported.text
-    window.start_errors = ["Failed to start server!"]
+    assert "in use" not in window.notices.reported.text
+    window.runner.start_errors = ["Failed to start server!"]
     processes.append((5, [SERVER]))  # then it may be the server's own
     window.poll()
-    window.start_errors = ["Failed to start server!"]
+    window.runner.start_errors = ["Failed to start server!"]
     window.refresh()
-    assert "in use" not in window.reported.text
+    assert "in use" not in window.notices.reported.text
 
 
 def test_closing_during_a_download_asks(window, monkeypatch):
@@ -1525,10 +1534,10 @@ def test_revert_asks_and_names_the_files(window, monkeypatch):
     window.server.name.textEdited.emit("Other")
     window.settings.extra.setText("--a")
     window.refresh()
-    window.revert_button.click()
+    window.foot.revert_button.click()
     assert window.dirty and window.server.name.text() == "Other"
     assert "server_config.scnf" in asked[0] and "the app's settings" in asked[0]
-    window.revert_button.click()
+    window.foot.revert_button.click()
     assert not window.dirty and window.server.name.text() == old
 
 
@@ -1541,16 +1550,16 @@ def test_server_that_stops_by_itself(window, processes, code, shown):
             return None if processes else code
 
     processes.append((5, [SERVER]))
-    window.process = Process() if code is not None else None
+    window.runner.process = Process() if code is not None else None
     window.poll()
-    assert window.crashed.isHidden()
+    assert window.notices.crashed.isHidden()
     processes.clear()
     window.poll()
-    assert window.crashed.isHidden() is not shown
-    assert (f", with code {code}." in window.crashed.text) == (code is not None)
+    assert window.notices.crashed.isHidden() is not shown
+    assert (f", with code {code}." in window.notices.crashed.text) == (code is not None)
     processes.append((6, [SERVER]))
     window.poll()
-    assert window.crashed.isHidden()
+    assert window.notices.crashed.isHidden()
 
 
 @pytest.mark.parametrize("how", ["stop", "force", "shutdown", "exit", " QUIT "])
@@ -1558,14 +1567,14 @@ def test_no_crash_notice_after_a_stop(window, console, processes, monkeypatch, h
     monkeypatch.setattr(QMessageBox, "warning", lambda *_: QMessageBox.StandardButton.Yes)
     monkeypatch.setattr(control, "kill", lambda _: None)
     if how == "stop":
-        window.stop_button.click()
+        window.bar.stop_button.click()
     elif how == "force":
-        window.kill_button.click()
+        window.bar.kill_button.click()
     else:
-        window.send_command(how)
+        window.runner.send_command(how)
     processes.clear()
     window.poll()
-    assert not window.running and window.crashed.isHidden()
+    assert not window.runner.running and window.notices.crashed.isHidden()
 
 
 def test_light_or_dark_like_the_system(window, styled, monkeypatch):
@@ -1605,7 +1614,7 @@ def test_nothing_is_sent_before_the_server_has_started(window, processes, save_d
 
     def closed():
         return (window.server.password.isReadOnly() and not window.log.button.isEnabled()
-                and window.players_button.isHidden() and "Starting" in window.state.text())
+                and window.bar.players_button.isHidden() and "Starting" in window.bar.state.text())
 
     processes.append((5, [SERVER]))
     window.poll()
@@ -1613,21 +1622,22 @@ def test_nothing_is_sent_before_the_server_has_started(window, processes, save_d
     with log.open("a", encoding="utf-8") as file:
         file.write(START)
     window.poll()
-    assert closed() and not window.stop_button.isHidden() and not window.kill_button.isHidden()
+    assert closed() and not window.bar.stop_button.isHidden()
+    assert not window.bar.kill_button.isHidden()
     with log.open("a", encoding="utf-8") as file:
         file.write(done)
     window.poll()
     assert not window.server.password.isReadOnly() and window.log.button.isEnabled()
-    assert not window.players_button.isHidden() and "Running" in window.state.text()
+    assert not window.bar.players_button.isHidden() and "Running" in window.bar.state.text()
 
     processes.clear()
     window.poll()
     processes.append((6, [SERVER]))
     window.poll()
     assert closed()
-    window.running_since -= 100  # a log that never says it must not lock the app
+    window.runner.running_since -= 100  # a log that never says it must not lock the app
     window.refresh()
-    assert not window.server.password.isReadOnly() and "Running" in window.state.text()
+    assert not window.server.password.isReadOnly() and "Running" in window.bar.state.text()
 
 
 def test_updates_are_looked_for_each_day(window, monkeypatch):
@@ -1655,7 +1665,7 @@ def test_an_update_by_steam_is_noticed(window, library):
 def test_an_old_public_address_is_looked_up_again(window, copied, monkeypatch):
     answers = ["192.0.2.7", "192.0.2.8"]
     monkeypatch.setattr(network, "public_address", lambda: answers.pop(0))
-    bar = window.addresses
+    bar = window.bar.addresses
     for expected in (1, 1):
         bar.copy_public.click()
         wait_until(lambda: len(copied) >= expected)

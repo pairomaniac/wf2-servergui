@@ -69,7 +69,7 @@ def test_points_by_position(window, cups, save_dir, monkeypatch):
     answers.append(lambda dialog: dialog.show_points([3, 2, 1]))
     choose(editor.point_presets, "Edit points…")
     assert editor.points.text() == "3, 2, 1"
-    window.save_button.click()
+    window.foot.save_button.click()
     saved = saved_cups(save_dir)[0]["race settings"][0]["point distribution"]
     assert saved == "3;2;1" + ";0" * 21
     answers.append(lambda dialog: dialog.presets.actions()[0].trigger())  # Default
@@ -86,10 +86,10 @@ def test_points_by_position(window, cups, save_dir, monkeypatch):
     assert cups.cups.get(0, "points") == "3;2;1" + ";0" * 21
     cups.cups.set(0, "points", "3,2,1")
     window.refresh()
-    assert "points must be" in window.changes.text()
+    assert "points must be" in window.foot.changes.text()
     answers.append(lambda dialog: None)
     choose(editor.point_presets, "Edit points…")
-    assert editor.points.text() == "None" and "points must be" not in window.changes.text()
+    assert editor.points.text() == "None" and "points must be" not in window.foot.changes.text()
 
 
 def test_edit_the_races_of_a_cup(window, cups, save_dir, monkeypatch):
@@ -116,7 +116,7 @@ def test_edit_the_races_of_a_cup(window, cups, save_dir, monkeypatch):
     cups.loops_page.editor.remove_button.click()
     cups.tree.setCurrentItem(group(window, 1)[1])
     assert cups.page.table.rowCount() == 1  # not saved yet
-    window.save_button.click()
+    window.foot.save_button.click()
     assert saved_cups(save_dir)[1]["event loop"] == "fast.becl"
     assert len(json.loads((save_dir / "fast.becl").read_text("utf-8"))["events"]) == 1
     assert len(json.loads((shipped / "speed.becl").read_text("utf-8"))["events"]) == 2
@@ -155,7 +155,7 @@ def test_edit_cup(window, cups, save_dir, monkeypatch):
     monkeypatch.setattr(CarsDialog, "exec", add_hornet)
     choose(editor.car_presets, "Choose cars…")
     assert group(window, 1)[0].text(0) == "Uno"
-    window.save_button.click()
+    window.foot.save_button.click()
     expected[0]["cup name"] = "Uno"
     expected[0]["race settings"][0].update(
         {"last race multiplier": 2, "flags": "no points for bots", "start order": "last race"}
@@ -191,10 +191,10 @@ def test_reorder_add_remove_cups(window, cups, save_dir):
     assert names() == [] and cups.cups_page.side.isHidden()
     cups.new_cup_button.click()
     assert cups.cups.cars(0) == ("all", set())
-    assert window.changes.text().startswith("Cannot save. New cup has no races yet.")
+    assert window.foot.changes.text().startswith("Cannot save. New cup has no races yet.")
     loop = cups.cups_page.editor.loop
     loop.setCurrentIndex(loop.findData("default_loop.becl"))
-    window.save_button.click()
+    window.foot.save_button.click()
     (cup,) = saved_cups(save_dir)
     assert cup["cup name"] == "New cup" and "bbmeta" not in cup
 
@@ -301,7 +301,7 @@ def test_import_cups(window, cups, save_dir, chosen, monkeypatch):
     cups.tree.setCurrentItem(group_item(window, 1))
     answer_with(monkeypatch, "Replace mine")
     button.click()
-    window.save_button.click()
+    window.foot.save_button.click()
     saved = json.loads(cup_file.read_text("utf-8"))["cups"]
     assert [cup["cup name"] for cup in saved] == ["Theirs", "Lost"] and not window.dirty
 
@@ -397,7 +397,7 @@ def test_cups_that_the_server_may_refuse_are_marked(window, styled, cups, save_d
 
 def main_buttons(window):
     """The orange ones in the foot."""
-    foot = window.apply_button, window.save_button
+    foot = window.foot.apply_button, window.foot.save_button
     return [button.text() for button in foot if button.objectName() == "primary"]
 
 
@@ -406,28 +406,30 @@ def test_a_refused_cup_is_named_and_opened(window, cups, console, save_dir, erro
     many_races(save_dir, "other.becl", 663)
     window.tabs.setCurrentWidget(cups)
     cups.cups_page.editor.lines["name"].textEdited.emit("Uno")
-    window.save_button.click()
-    assert window.changes.property("tone") == "warn" and "Saved, but" in window.changes.text()
+    window.foot.save_button.click()
+    assert window.foot.changes.property("tone") == "warn"
+    assert "Saved, but" in window.foot.changes.text()
     answers["cup reload"] = (
         "Failed to load cup config.\nServer Error: Cup config list 'x': Cup 2, "
         "event loop 'C:\\a\\other.becl' has too many events!"
     )
     window.tabs.setCurrentIndex(3)
-    window.apply_button.click()
+    window.foot.apply_button.click()
     wait_until(lambda: errors)
     assert "because of Two" in errors[0]
     assert main_buttons(window) == ["Apply now"]
     assert "663 races" in errors[0] and "Up to 44" in errors[0]
     assert window.tabs.currentWidget() is cups and cups.cups_page.shown_cup == 1
-    assert window.changes.property("tone") == "bad" and "because of Two" in window.changes.text()
+    assert window.foot.changes.property("tone") == "bad"
+    assert "because of Two" in window.foot.changes.text()
     cups.cups_page.editor.lines["name"].textEdited.emit("Dos")
-    assert window.apply_button.text() == "Save and apply"
-    assert window.changes.property("tone") == "warn"
+    assert window.foot.apply_button.text() == "Save and apply"
+    assert window.foot.changes.property("tone") == "warn"
     answers["cup reload"] = "Cup config reloaded."
-    window.apply_button.click()
-    wait_until(lambda: window.apply_button.isHidden())
-    assert "Applied. The server has the new cups." in window.changes.text()
-    assert window.changes.property("tone") == "good" and len(errors) == 1
+    window.foot.apply_button.click()
+    wait_until(lambda: window.foot.apply_button.isHidden())
+    assert "Applied. The server has the new cups." in window.foot.changes.text()
+    assert window.foot.changes.property("tone") == "good" and len(errors) == 1
 
 
 @pytest.mark.parametrize("path", ["//host/share/x.becl", r"\\host\share\x.becl", "../x.becl", "/x"])

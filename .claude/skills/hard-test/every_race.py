@@ -78,8 +78,8 @@ with Lab(30410 + part) as lab:
     events.generate()
     page = events.loops_page
     page.use_button.click()
-    window.save_button.click()
-    assert not window.dirty, window.changes.text()
+    window.foot.save_button.click()
+    assert not window.dirty, window.foot.changes.text()
     lab.start()
     loop = json.loads((lab.save / "every_race.becl").read_text("utf-8-sig"))["events"]
     mine, checked, wrong = range(part, len(loop), of), 0, 0

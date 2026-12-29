@@ -18,6 +18,8 @@ from PySide6.QtWidgets import (
 
 from wf2_servergui.core.logfile import LogReader
 
+from .allow import allow
+
 
 class LogTab(QWidget):
     """Shows what the log gets. Without a log file it shows only answers to commands."""
@@ -76,8 +78,8 @@ class LogTab(QWidget):
 
     def set_can_send(self, can_send: bool) -> None:
         self.line.setEnabled(can_send)
-        self.button.setEnabled(can_send)
-        self.chat_button.setEnabled(can_send)
+        for button in (self.button, self.chat_button):
+            allow(button, (not can_send, "The server has to run"))
 
     def set_file(self, path: Path | None) -> None:
         if path is None:

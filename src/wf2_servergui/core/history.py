@@ -1,4 +1,4 @@
-"""The steps back through changes that are not saved yet."""
+"""The steps back and forward through changes that are not saved yet."""
 
 import json
 from collections.abc import Iterable
@@ -30,10 +30,11 @@ class Tracked(Protocol):
 
 @dataclass
 class Undone:
-    """What a step back changed in one file."""
+    """What a step back or forward changed in one file."""
 
     path: Path
     gone: bool = False  # the file was new and never saved
+    back: Tracked | None = None  # such a file, which is there again
     item: int = -1  # the first race or cup that is different now
 
 
@@ -52,10 +53,11 @@ class History:
 
     def __init__(self) -> None:
         self.steps: list[dict[Path, str | None]] = []  # the data before, or None for a new file
+        self.undone: list[dict[Path, tuple[str, Tracked]]] = []  # the data after, to do it again
         self._seen: dict[Path, _Seen] = {}
 
     def reset(self, files: Iterable[Tracked]) -> None:
-        self.steps, self._seen = [], {}
+        self.steps, self.undone, self._seen = [], [], {}
         self.record(files)
         self.steps = []
 
@@ -83,6 +85,8 @@ class History:
         for path in self._seen.keys() - now.keys():
             self._forget(path)
         self._seen = now
+        if step:
+            self.undone = []
         if step and same_field and self.steps and self.steps[-1].keys() == step.keys():
             if all(
                 old is not None and now[path].file.same(json.loads(old), now[path].file.data)
@@ -96,8 +100,10 @@ class History:
     def undo(self) -> list[Undone]:
         """Put the files back to how they were before the last step."""
         done = []
+        after: dict[Path, tuple[str, Tracked]] = {}
         for path, text in self.steps.pop().items():
             seen = self._seen[path]
+            after[path] = seen.text, seen.file
             if text is None:
                 del self._seen[path]
                 done.append(Undone(path, gone=True))
@@ -106,12 +112,36 @@ class History:
             done.append(Undone(path, item=_first_change(seen.file, data)))
             seen.file.restore(data)
             seen.text = text
+        self.undone.append(after)
+        return done
+
+    def redo(self) -> list[Undone]:
+        """Make the change again that was taken back last."""
+        done = []
+        before: dict[Path, str | None] = {}
+        for path, (text, file) in self.undone.pop().items():
+            data, seen = json.loads(text), self._seen.get(path)
+            if seen is None:
+                file.restore(data)
+                self._seen[path] = _Seen(file, file.loaded, text)
+                before[path] = None
+                done.append(Undone(path, back=file))
+                continue
+            before[path] = seen.text
+            done.append(Undone(path, item=_first_change(seen.file, data)))
+            seen.file.restore(data)
+            seen.text = text
+        self.steps.append(before)
+        del self.steps[:-LIMIT]
         return done
 
     def _forget(self, path: Path) -> None:
         for step in self.steps:
             step.pop(path, None)
+        for after in self.undone:
+            after.pop(path, None)
         self.steps = [step for step in self.steps if step]
+        self.undone = [after for after in self.undone if after]
 
 
 def _first_change(file: Tracked, data: dict) -> int:

@@ -28,7 +28,7 @@ with Lab(30394) as lab:
 
     SplitDialog.exec = choose
     events.split_loop("default_loop")
-    window.save_button.click()
+    window.foot.save_button.click()
     QInputDialog.getText = lambda *_, **__: ("renamed", True)
     events.rename_loop(events.cups.get(0, "loop").removesuffix(".becl"))
     cups = json.loads((lab.save / "server_cup_config.ccnl").read_text("utf-8"))["cups"]

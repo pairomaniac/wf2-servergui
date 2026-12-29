@@ -1,12 +1,10 @@
 """Share the races of an event loop out among new cups."""
 
-import copy
 import random
 
 from .cars import ALL
 from .cups import CupFile
 from .events import EventLoop
-from .files import drop_count
 
 VENUE, ORDER, RANDOM = "venue", "order", "random"
 PICKS = {
@@ -87,8 +85,7 @@ def make_cup(cups: CupFile, name: str, source: EventLoop, races: list[int], loop
 
     A list of cars that all races share goes to the cup: the server ignores that of a race in a cup.
     """
-    loop.items.extend(copy.deepcopy(source.items[race]) for race in races)
-    drop_count(loop.items)
+    loop.add_from(source, races)
     index = cups.append_default()
     cups.set(index, "name", name)
     cups.set(index, "loop", loop.path.name)

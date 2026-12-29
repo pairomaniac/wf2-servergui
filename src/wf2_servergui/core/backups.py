@@ -59,7 +59,7 @@ def contents(backup: Backup) -> str:
     try:
         raw = backup.path.read_bytes()
         same = backup.target.is_file() and backup.target.read_bytes() == raw
-        text = _describe(raw)
+        text = describe(raw)
     except (OSError, ValueError):
         return "Cannot be read"
     return f"{text}, same as now" if same else text
@@ -71,7 +71,7 @@ def restore(backup: Backup, is_running: Callable[[], bool]) -> None:
         raise SaveRefused("The server is running. Stop it first.")
     raw = backup.path.read_bytes()  # first: a new backup can push this one out
     try:
-        _describe(raw)
+        describe(raw)
     except ValueError as error:
         raise SaveRefused(f"{backup.path.name} cannot be read: {error}") from error
     if backup.target.exists():
@@ -79,7 +79,7 @@ def restore(backup: Backup, is_running: Callable[[], bool]) -> None:
     write_atomic(backup.target, raw)
 
 
-def _describe(raw: bytes) -> str:
+def describe(raw: bytes) -> str:
     """Raises ValueError if it is not one of the server's files."""
     if raw.startswith(BINARY):
         return "The server's own format"

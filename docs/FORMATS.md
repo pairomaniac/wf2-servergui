@@ -462,6 +462,8 @@ Files changed while the server runs, on local servers without players (U, 2026-1
   the file at the next `eventloop load`, also if it had loaded that event loop before.
 - The event loops of the cups are read at the start and by `cup reload`. Without it a cup starts with the old races.
 - After `cup reload` a cup also starts with the edited races of its event loop.
+- An event loop that is not in use can be renamed or deleted. `eventloop next` went on, and nothing was logged. A cup whose
+  file was gone still started and went on to its second race. `cup reload` then took the new name (U, 2026-12-30).
 - Edited event loops and cups were byte for byte the same after `shutdown`, also without a reload. An edited event loop
   was the same after the server was killed. The next start used them.
 

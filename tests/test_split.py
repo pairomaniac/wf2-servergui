@@ -81,7 +81,7 @@ def test_split_and_save(window, editing, dialog, save_dir):
     assert editing.page is editing.cups_page and editing.page.table.rowCount() == 2
     assert editing.cups_page.editor.loop.currentText() == "Turnip_Cup"
     assert not (save_dir / "Turnip_Cup.becl").exists()
-    window.save_button.click()
+    window.foot.save_button.click()
     assert [cup["event loop"] for cup in saved_cups(save_dir)] == ["Turnip_Cup.becl", "Cup_2.becl"]
     new = json.loads((save_dir / "Turnip_Cup.becl").read_text("utf-8"))["events"]
     before[0].pop("bbmeta")  # it has the number of races
@@ -95,7 +95,7 @@ def test_revert_drops_the_new_cups(window, editing, dialog, monkeypatch):
     dialog.append(lambda split: None)
     editing.cups_page.split_button.click()
     assert len(group(window, 1)) == 1 and "Cup_1" in editing.loop_items
-    window.revert_button.click()
+    window.foot.revert_button.click()
     assert not group(window, 1) and "Cup_1" not in editing.loop_items
 
 
@@ -184,8 +184,8 @@ def test_new_cups_wait_for_apply(window, editing, dialog, processes):
     window.poll()
     dialog.append(lambda split: None)
     editing.split_loop("default_loop")
-    window.save_button.click()
-    assert "cups" in editing.unapplied and not window.apply_button.isHidden()
+    window.foot.save_button.click()
+    assert "cups" in editing.unapplied and not window.foot.apply_button.isHidden()
 
 
 @pytest.fixture

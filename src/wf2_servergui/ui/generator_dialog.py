@@ -36,6 +36,7 @@ from wf2_servergui.core.generator import DERBY, LAPS, ORDERS, SETTINGS, Plan, us
 from wf2_servergui.core.tracks import DERBIES
 
 from . import theme
+from .allow import allow
 from .event_editor import EventEditor
 from .keys import on_key
 from .plain import plain
@@ -474,7 +475,7 @@ class GeneratorDialog(QDialog):
             problem = f"An event loop has at most {MAX_EVENTS} races."
         ready = plan.total > 0 and not impossible and not problem
         self.problem.setText(problem or "Nothing is saved until you press Save in the main window.")
-        self.generate_button.setEnabled(ready)
+        allow(self.generate_button, (not ready, plain(problem) or "Choose how many races"))
         self.generate_button.setText(
             f"Generate {plan.total} race{'' if plan.total == 1 else 's'}"
         )

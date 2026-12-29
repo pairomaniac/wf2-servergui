@@ -9,6 +9,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
+from wf2_servergui.core.cups import MAX_CUPS
 from wf2_servergui.core.events import Event, read_events
 
 from . import theme
@@ -24,6 +25,9 @@ if TYPE_CHECKING:
 
 
 CHOOSER_WIDTH = 120  # of its text
+FULL = f"The server takes {MAX_CUPS} cups at most"
+NO_TRACKS = "The tracks were not found"
+NO_LOOPS = "There are no event loops"
 
 
 class RacePage(QWidget):

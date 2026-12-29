@@ -9,9 +9,10 @@ from wf2_servergui.core import platform
 from wf2_servergui.core.control import HELPER
 from wf2_servergui.core.update import VERSION
 from wf2_servergui.ui.error_window import ErrorReporter
-from wf2_servergui.ui.main_window import LOGO, MainWindow
+from wf2_servergui.ui.main_window import MainWindow
 from wf2_servergui.ui.settings_tab import ICON
 from wf2_servergui.ui.theme import follow_system
+from wf2_servergui.ui.top_bar import LOGO
 
 
 def main() -> int:

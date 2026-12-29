@@ -1,4 +1,4 @@
-"""Save, Undo and Revert after every two kinds of change, and after long random orders of them.
+"""Save, Undo, Redo and Revert after every two kinds of change, and after long random orders.
 
 Changes are made on one tab, then other tabs and entries are looked at, then the next is made.
 """
@@ -34,8 +34,8 @@ def change(window, ready, kind):
 
 def undo_rest(window):
     """A change that is made and taken back by hand is nothing to revert, but still two steps."""
-    while window.undo_button.isEnabled():
-        window.undo_button.click()
+    while window.foot.undo_button.isEnabled():
+        window.foot.undo_button.click()
 
 
 @pytest.mark.parametrize("first", NAMES[PART::OF])
@@ -49,21 +49,30 @@ def test_pairs(window, ready, save_dir, first):  # noqa: F811
             wander(window, chance)
             more = change(window, ready, second)
             made += more
+            last = state(window)
             wander(window, chance)
             if end == "undo":
                 if more:
-                    window.undo_button.click()
+                    window.foot.undo_button.click()
                 assert state(window) == middle, (first, second)
                 check(window, made - more)
-                window.undo_button.click()
+                window.foot.undo_button.click()
+                if more:  # and forward again
+                    window.foot.redo_button.click()
+                    assert state(window) == middle, (first, second)
+                    window.foot.redo_button.click()
+                    assert state(window) == last, (first, second)
+                    check(window, made)
+                    window.foot.undo_button.click()
+                    window.foot.undo_button.click()
             elif end == "revert":
-                ready.press(window.revert_button)
+                ready.press(window.foot.revert_button)
                 undo_rest(window)
-            elif window.save_button.isEnabled():
-                ready.press(window.save_button)
+            elif window.foot.save_button.isEnabled():
+                ready.press(window.foot.save_button)
                 on_disk(window, save_dir)
             else:
-                ready.press(window.revert_button)
+                ready.press(window.foot.revert_button)
                 undo_rest(window)
             assert not state(window), (first, second, end)
             check(window, 0)
@@ -76,16 +85,18 @@ def test_pairs(window, ready, save_dir, first):  # noqa: F811
         ready.give_names()
         window.settings.extra.setText("")
         if window.settings_changed():
-            ready.press(window.save_button)
+            ready.press(window.foot.save_button)
 
 
 @pytest.mark.parametrize("seed", range(SEED + PART * 1000, SEED + PART * 1000 + 6))
 def test_random_orders(window, ready, save_dir, seed):  # noqa: F811
     """A list of the states before each step says where Undo must lead."""
     chance, done = random.Random(seed), []
-    past = []
+    past, ahead = [], []
     for _ in range(90):
-        kind = chance.choice(["change"] * 5 + ["undo"] * 4 + ["wander", "save", "revert"])
+        kind = chance.choice(
+            ["change"] * 5 + ["undo"] * 4 + ["redo"] * 2 + ["wander", "save", "revert"]
+        )
         if kind in ("save", "revert") and chance.random() < 0.6:
             continue
         done.append(kind)
@@ -105,17 +116,23 @@ def test_random_orders(window, ready, save_dir, seed):  # noqa: F811
             before = state(window)
             if change(window, ready, done[-1]):
                 past.append(before)
+                ahead = []
+        elif kind == "redo" and ahead:
+            past.append(state(window))
+            window.foot.redo_button.click()
+            assert state(window) == ahead.pop(), where
         elif kind == "undo" and past:
-            window.undo_button.click()
+            ahead.append(state(window))
+            window.foot.undo_button.click()
             assert state(window) == past.pop(), where
         elif kind == "wander":
             wander(window, chance)
-        elif kind == "save" and window.save_button.isEnabled():
-            ready.press(window.save_button)
+        elif kind == "save" and window.foot.save_button.isEnabled():
+            ready.press(window.foot.save_button)
             on_disk(window, save_dir)
-            past = []
-        elif kind == "revert" and window.revert_button.isEnabled():
-            ready.press(window.revert_button)
+            past, ahead = [], []
+        elif kind == "revert" and window.foot.revert_button.isEnabled():
+            ready.press(window.foot.revert_button)
             assert not state(window), where
-            past = []
+            past, ahead = [], []
         check(window, len(past))

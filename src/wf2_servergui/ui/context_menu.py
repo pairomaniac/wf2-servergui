@@ -6,6 +6,8 @@ from PySide6.QtCore import QPoint, Qt
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QMenu, QPushButton, QTableWidget, QTreeWidget
 
+from .allow import follow
+
 Source = QPushButton | QAction
 
 
@@ -35,5 +37,6 @@ class ContextMenu(QMenu):
             if source.isHidden() if button else not source.isVisible():
                 continue
             action = self.addAction(source.text(), source.click if button else source.trigger)
-            action.setEnabled(source.isEnabled())
-            action.setToolTip(source.toolTip())
+            follow(action, source)
+            if button and source.menu():
+                action.setMenu(source.menu())

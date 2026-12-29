@@ -61,7 +61,7 @@ def test_generate_a_new_event_loop(window, editing, save_dir, monkeypatch):
     editing.create(None)  # the unsaved one has the name already
     assert "mix exists already." in errors[0] and not (save_dir / "mix.becl").exists()
     page.use_button.click()
-    window.save_button.click()
+    window.foot.save_button.click()
     saved = json.loads((save_dir / "mix.becl").read_text())["events"]
     assert len(saved) == 5 and not window.dirty
     assert stored(save_dir)["game server config"][0]["event loop name"] == "mix"
@@ -140,12 +140,12 @@ def test_changes_while_the_generator_is_open(window, editing, save_dir, processe
     window.reload()
 
     def start():
-        window.starting_since = time.monotonic()
+        window.runner.starting_since = time.monotonic()
         window.refresh()
 
     generate(start)
     assert "is starting" in errors.pop() and not window.dirty
-    window.starting_since = None
+    window.runner.starting_since = None
     window.refresh()
 
     def delete():

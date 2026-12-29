@@ -28,7 +28,7 @@ def test_untested_build_may_have_other_roles(window, library, save_dir):
     assert "will not start" not in window.notice.text() and "role boss" in window.news.text()
     window.roles.ban_id.setText(str(ID))
     window.roles.ban_add.click()
-    window.save_button.click()
+    window.foot.save_button.click()
     assert json.loads(path.read_text("utf-8"))["roles"][0]["role"] == "boss"
 
 
@@ -48,7 +48,7 @@ def test_roles_and_bans(window, save_dir):
     roles.minutes.setValue(60)
     roles.ban_type.setCurrentText("Censored")
     roles.ban_add.click()
-    window.save_button.click()
+    window.foot.save_button.click()
     data = privileges(save_dir)
     assert data["bbmeta"] == "sprv v0 n1"
     assert data["roles"] == [{"bbmeta": "ssrl v0 n1", "platform id": ID, "role": "admin"}]
@@ -71,7 +71,7 @@ def test_roles_and_bans(window, save_dir):
     roles.role_add.click()
     roles.bans.selectRow(0)
     roles.ban_remove.click()
-    window.save_button.click()
+    window.foot.save_button.click()
     data = privileges(save_dir)
     assert data["roles"] == [{"bbmeta": "ssrl v0 n1", "platform id": ID, "role": "moderator"}]
     assert data["bans"] == [{"bbmeta": "sban v0 n1", **second}]
@@ -88,11 +88,11 @@ def test_unknown_role_blocks_saving(window, save_dir):
     assert "will not start. Role leader" in window.notice.text()
     roles.ban_id.setText(str(ID))
     roles.ban_add.click()
-    assert "role leader" in window.changes.text() and not window.save_button.isEnabled()
+    assert "role leader" in window.foot.changes.text() and not window.foot.save_button.isEnabled()
     roles.role_id.setText(str(ID))
     roles.role.setCurrentText("VIP")
     roles.role_add.click()
-    assert window.save_button.isEnabled()
+    assert window.foot.save_button.isEnabled()
 
 
 def test_tag_version_is_kept(window, save_dir):
@@ -101,7 +101,7 @@ def test_tag_version_is_kept(window, save_dir):
     window.reload()
     window.roles.role_id.setText(str(ID + 1))
     window.roles.role_add.click()
-    window.save_button.click()
+    window.foot.save_button.click()
     assert [entry.get("bbmeta") for entry in privileges(save_dir)["roles"]] == ["ssrl v3 n2", None]
 
 
@@ -148,7 +148,7 @@ def test_changing_a_role_adds_missing_tags(window, save_dir):
     window.reload()
     window.roles.role_id.setText(str(ID))
     window.roles.role_add.click()
-    window.save_button.click()
+    window.foot.save_button.click()
     data = privileges(save_dir)
     assert data["roles"][0]["bbmeta"] == "ssrl v0 n1"
     assert data["bans"][0]["bbmeta"] == "sban v0 n1"
@@ -174,10 +174,10 @@ def test_players(window, processes, errors, monkeypatch):
     monkeypatch.setattr(players, "ban", ban)
     monkeypatch.setattr(players, "kick", kick)
     monkeypatch.setattr(QMessageBox, "exec", answer)
-    assert window.players_button.isHidden()
+    assert window.bar.players_button.isHidden()
     processes.append((5, [SERVER]))
     window.poll()
-    window.players_button.click()
+    window.bar.players_button.click()
     dialog = window.commands.players_dialog
     assert "Reading" in dialog.note.text() and not dialog.refresh_button.isEnabled()
     wait_until(lambda: dialog.ready)
@@ -218,7 +218,7 @@ def test_unban_while_running(window, processes, save_dir, errors, monkeypatch):
         roles.permanent.setChecked(permanent)
         roles.ban_add.click()
     roles.file.bans[1]["unban time point"] = 1000  # over
-    window.save_button.click()
+    window.foot.save_button.click()
     before = (save_dir / "server_privilege.sprv").read_bytes()
     monkeypatch.setattr(control, "send", lambda _, text: typed.append(text) or "")
     processes.append((5, [SERVER]))
@@ -241,7 +241,7 @@ def test_roles_and_bans_while_running(window, processes, save_dir, errors, monke
     roles, typed = window.roles, []
     roles.role_id.setText(str(ID))
     roles.role_add.click()
-    window.save_button.click()
+    window.foot.save_button.click()
     before = (save_dir / "server_privilege.sprv").read_bytes()
 
     def send(folder, text):
@@ -367,7 +367,7 @@ def test_the_open_list_of_players_follows_the_log(window, console, save_dir, err
     window.reload()
     answers["users"] = head + rows[0] + rows[1]
     window.poll()
-    window.players_button.click()
+    window.bar.players_button.click()
     dialog = window.commands.players_dialog
     wait_until(lambda: dialog.ready)
     dialog.table.selectRow(1)

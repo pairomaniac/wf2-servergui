@@ -20,10 +20,12 @@ from .section import Section, roomy
 
 DELETE = ("Delete", "Backspace")
 ENTER = ("Return", "Enter")
+REDO = ("Ctrl+Y", "Ctrl+Shift+Z")
 KEYS = {
     "Everywhere": (
         ("Ctrl+S", "Save"),
         ("Ctrl+Z", "Undo the last change that is not saved"),
+        ("Ctrl+Y, Ctrl+Shift+Z", "Redo what was undone"),
         ("Ctrl+1 to Ctrl+5", "Open a tab"),
         ("F1", "Show these keys"),
     ),
@@ -33,7 +35,7 @@ KEYS = {
         ("Ctrl+A", "Select all races or tracks"),
         ("Enter", "Go to the races, then to the settings. On a track: add it"),
         ("Esc", "Go back from the settings"),
-        ("Alt+Up, Alt+Down", "Move the race or cup"),
+        ("Alt+Up, Alt+Down", "Move the races or the cup"),
         ("Delete, Backspace", "Delete the races, the cup or the event loop"),
         ("F2", "Rename the event loop or the cup"),
     ),
@@ -54,7 +56,7 @@ def on_key(view: QWidget, keys: tuple[str, ...], act: Callable[[], None]) -> Non
 
 
 class UndoKey(QObject):
-    """Ctrl+Z in a field goes to the window's own Undo, which knows all kinds of changes."""
+    """The keys for Undo and Redo in a field go to the window's own, for all kinds of changes."""
 
     def __init__(self, root: QWidget) -> None:
         super().__init__(root)
@@ -63,8 +65,9 @@ class UndoKey(QObject):
                 field.installEventFilter(self)
 
     def eventFilter(self, field: QObject, event: QEvent) -> bool:  # noqa: N802
-        if event.type() == QEvent.Type.ShortcutOverride and event.matches(
-            QKeySequence.StandardKey.Undo
+        if event.type() == QEvent.Type.ShortcutOverride and (
+            event.matches(QKeySequence.StandardKey.Undo)
+            or QKeySequence(event.keyCombination()) in map(QKeySequence, REDO)
         ):
             event.ignore()  # the field does not take it, so the shortcut gets it
             return True

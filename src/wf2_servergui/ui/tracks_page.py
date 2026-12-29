@@ -20,10 +20,11 @@ from wf2_servergui.core.events import Event
 from wf2_servergui.core.track_map import read_map
 from wf2_servergui.core.tracks import Track
 
+from .allow import WAIT, allow
 from .keys import ENTER, on_key
 from .plain import plain
 from .race_fields import MODES, mode_name, short_types
-from .race_page import RacePage, text_label
+from .race_page import NO_LOOPS, RacePage, text_label
 from .race_table import HEADERS, MODE, RACE, TRACK
 from .section import PADDING
 from .title import Title
@@ -57,6 +58,9 @@ class TracksPage(RacePage):
         self.weather.setAccessibleName("Weather")
         self.weather.setToolTip("Weather for Play now. It lasts until the next track.")
         self.play_button = QPushButton("Play now")
+        self.play_button.setToolTip(
+            "Changes only the track. The race type stays if the track allows it."
+        )
         self.play_button.clicked.connect(self.play_track)
         self.add_button = QPushButton()
         self.add_button.setToolTip("Choose the event loop to add to")
@@ -158,28 +162,13 @@ class TracksPage(RacePage):
             self.add_button.showMenu()
 
     def fill_add_menu(self) -> None:
-        """All event loops, the one in use first."""
-        self.add_menu.clear()
-        items, active = self.tab.loop_items, self.tab.active_loop()
-        for name in sorted(items, key=lambda name: name != active):
-            text = items[name].text(0).replace("&", "&&")
-            self.add_menu.addAction(text, lambda name=name: self.add_races(name))
+        self.tab.fill_loops(self.add_menu, self.add_races)
 
     def add_races(self, target: str) -> None:
         """Add the selected tracks to an event loop, or all that are shown."""
-        try:
-            loop = self.tab.open(target)
-        except (OSError, ValueError) as error:
-            self.tab.message.emit(f"{target} cannot be read: {error}")
-            return
         mode = self.type_filter.currentData()
         tracks = self.selected_tracks() or self.shown_tracks
-        numbers = [loop.add(track, mode) + 1 for track in tracks]
-        races = f"race {numbers[0]}"
-        if len(numbers) > 1:
-            races = f"races {numbers[0]}-{numbers[-1]}"
-        self.tab.message.emit(f"Added to {target} as {races}. Not saved yet.")
-        self.tab.edited()
+        self.tab.add_to(target, lambda loop: [loop.add(track, mode) for track in tracks][0])
 
     def play_track(self) -> None:
         weather = self.weather.currentData()
@@ -192,13 +181,11 @@ class TracksPage(RacePage):
     def update_buttons(self) -> None:
         tab, one = self.tab, self.shown_track is not None
         self.play_button.setVisible(tab.can_send)
-        self.play_button.setEnabled(one and not tab.changing)
-        self.play_button.setToolTip(
-            "Changes only the track. The race type stays if the track allows it."
-        )
+        choose = not one, "Select one track"
+        allow(self.play_button, choose, (tab.changing, WAIT))
         self.show_side(one or not self.compact)
         self.map_button.setVisible(self.compact)
-        self.map_button.setEnabled(one)
+        allow(self.map_button, choose)
         self.weather.setVisible(tab.can_send)
         self.weather.setEnabled(one)
         self.count.setVisible(not self.compact)
@@ -209,4 +196,4 @@ class TracksPage(RacePage):
         self.add_button.setText("Add all to")
         self.add_button.setMinimumWidth(self.add_button.sizeHint().width())
         self.add_button.setText(f"Add {what}to")
-        self.add_button.setEnabled(not tab.locked and bool(tab.loop_items))
+        allow(self.add_button, (tab.locked, WAIT), (not tab.loop_items, NO_LOOPS))

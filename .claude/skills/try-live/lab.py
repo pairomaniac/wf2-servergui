@@ -100,18 +100,18 @@ class Lab:
 
     def start(self):
         before = len(self.levels)
-        self.window.start_button.click()
-        if not self.until(lambda: self.window.running and len(self.levels) > before, 45):
+        self.window.bar.start_button.click()
+        if not self.until(lambda: self.window.runner.running and len(self.levels) > before, 45):
             raise RuntimeError(
-                f"The server did not start. Button on: {self.window.start_button.isEnabled()}, "
-                f"{self.window.changes.text()}, notice: {self.window.notice.text()!r}. "
+                f"The server did not start. Button on: {self.window.bar.start_button.isEnabled()}, "
+                f"{self.window.foot.changes.text()}, notice: {self.window.notice.text()!r}. "
                 f"Log:\n{self.log[-1500:]}"
             )
         self.wait(1.5)
 
     def stop(self):
-        self.window.stop_button.click()
-        if not self.until(lambda: not self.window.running, 15):
+        self.window.bar.stop_button.click()
+        if not self.until(lambda: not self.window.runner.running, 15):
             raise RuntimeError("The server did not stop.")
 
     def say(self, command):
@@ -126,7 +126,7 @@ class Lab:
     def picture(self, tab, path):
         self.window.tabs.setCurrentWidget(tab)
         assert self.window.tabs.currentWidget() is tab, "not a page of the window"
-        self.window.message = ""
+        self.window.foot.message = ""
         self.wait(0.3)
         self.save_picture(path)
 

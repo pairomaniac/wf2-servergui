@@ -35,6 +35,7 @@ from wf2_servergui.core.steam import (
 from wf2_servergui.core.steamcmd import is_newer
 from wf2_servergui.core.update import LATEST, NAME, PROJECT, VERSION
 
+from .allow import STOP, allow
 from .plain import headed
 from .section import ROWS, Section, labelled, panel, set_tone
 
@@ -87,6 +88,7 @@ class SettingsTab(QWidget):
     check_server = Signal()
     reset_server = Signal()
     export = Signal()
+    import_export = Signal()
     backups = Signal()
 
     def __init__(self) -> None:
@@ -174,7 +176,7 @@ class SettingsTab(QWidget):
         fields.addWidget(labelled("The whole command", self.runs))
         self.changed.connect(self.show_found)
 
-        files = Section("Export, backups and reset")
+        files = Section("Export, import, backups and reset")
         rows = QVBoxLayout(files)
         rows.setSpacing(ROWS)
         row = QHBoxLayout()
@@ -187,6 +189,10 @@ class SettingsTab(QWidget):
         self.export_button = QPushButton("Export…")
         self.export_button.clicked.connect(self.export)
         row.addWidget(self.export_button)
+        self.import_button = QPushButton("Import…")
+        self.import_button.setToolTip("Go back to what is in such a zip file")
+        self.import_button.clicked.connect(self.import_export)
+        row.addWidget(self.import_button)
 
         row = QHBoxLayout()
         rows.addLayout(row)
@@ -316,9 +322,8 @@ class SettingsTab(QWidget):
         for key, _, find, _ in FOLDERS:
             found = find(replace(settings, **{key: ""}))
             self.edits[key].setPlaceholderText(f"Automatic: {found or 'not found'}")
-            self.open_buttons[key].setEnabled(
-                (folder := find(settings)) is not None and folder.is_dir()
-            )
+            there = (folder := find(settings)) is not None and folder.is_dir()
+            allow(self.open_buttons[key], (not there, "The folder was not found"))
         proton = replace(settings, proton_dir="").find_proton()
         name = self.protons.get(proton, proton.name) if proton else "not found"
         self.proton.setItemText(0, f"Automatic: {name}")
@@ -435,4 +440,4 @@ class SettingsTab(QWidget):
             edit.setReadOnly(locked)
         self.proton.setEnabled(not locked)
         for button in self.buttons:
-            button.setEnabled(not locked)
+            allow(button, (locked, STOP))

@@ -47,7 +47,7 @@ with Lab(30397, config, files) as lab:
     lab.start()
     print("READY on port", port, "with", len(races), "races")
     done = 0
-    while lab.window.running:
+    while lab.window.runner.running:
         lab.wait(1)
         shutil.copy(lab.save / "server.log", folder)
         lines = commands.read_text().splitlines()

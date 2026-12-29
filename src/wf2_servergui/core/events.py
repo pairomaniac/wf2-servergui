@@ -1,5 +1,6 @@
 """Event loops (.becl)."""
 
+import copy
 import json
 import random
 import re
@@ -104,6 +105,13 @@ class EventLoop(CarRules):
         if mode:
             self.set(index, "mode", mode)
         return index
+
+    def add_from(self, source: "EventLoop", races: list[int]) -> int:
+        """Add copies of these races at the end. Returns the index of the first."""
+        first = len(self.items)
+        self.items.extend(copy.deepcopy(source.items[race]) for race in races)
+        drop_count(self.items)
+        return first
 
     def shuffle(self) -> None:
         random.shuffle(self.items)

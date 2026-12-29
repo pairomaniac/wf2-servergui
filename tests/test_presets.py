@@ -82,3 +82,14 @@ def test_a_race_preset_from_before_the_waypoint_order_still_fits():
     rules = dict(presets.RULES)
     old = {name: value for name, value in rules.items() if name != "order"} | {"laps": 9}
     assert presets.same("race", old, rules | {"laps": 9, "order": "Collecting Random"})
+
+
+def test_rename():
+    presets.save("points", "Old", [3, 1])
+    presets.save("points", "Other", [5])
+    presets.rename("points", "Old", "New")
+    assert presets.read("points") == {"New": [3, 1], "Other": [5]}
+    for name in ("Other", "Default", "", "x" * 65):
+        with pytest.raises(ValueError):
+            presets.rename("points", "New", name)
+    assert presets.read("points") == {"New": [3, 1], "Other": [5]}

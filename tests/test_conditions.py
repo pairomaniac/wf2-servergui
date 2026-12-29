@@ -72,9 +72,9 @@ def test_files_of_the_newest_release_still_open(tmp_path, old_source):
     window = MainWindow()
     window.timer.stop()
     assert settings.load_settings().extra_arguments == "--a 'b c'"
-    assert window.mode.currentIndex() == 1 and window.save_dir == tmp_path / "save"
+    assert window.bar.mode.currentIndex() == 1 and window.save_dir == tmp_path / "save"
     assert window.server.name.text() == "From the old release"
-    assert window.lost.isHidden() and not window.dirty
+    assert window.notices.lost.isHidden() and not window.dirty
     (found,) = backups.find(window.save_dir)[FIXTURE.name]
     backups.restore(found, lambda: False)
     assert stored(window.save_dir) == json.loads(FIXTURE.read_text("utf-8"))
@@ -132,7 +132,7 @@ def test_saving_on_a_disk_that_refuses(window, errors, save_dir, tmp_path, refus
     window.server.name.textEdited.emit("New")
     before = everything(tmp_path)
     with refused():
-        window.save_button.click()
+        window.foot.save_button.click()
     assert errors and window.dirty and window.server.name.text() == "New"
     assert {path: raw for path, raw in everything(tmp_path).items() if path in before} == before
     assert not rest(tmp_path, before)
@@ -174,8 +174,8 @@ def test_two_windows_do_not_overwrite_each_other(window, errors, save_dir, monke
     for each, name in ((window, "First"), (other, "Second")):
         each.server.name.setText(name)
         each.server.name.textEdited.emit(name)
-    window.save_button.click()
-    other.save_button.click()
+    window.foot.save_button.click()
+    other.foot.save_button.click()
     assert not errors and found and "changed on disk" in found[0]
     data = stored(save_dir)["net server config"][0]
     assert data["name"] == "First" and other.server.name.text() == "Second"
@@ -188,8 +188,8 @@ def test_two_windows_and_the_settings_of_the_app(window, tmp_path):
     other.timer.stop()
     window.settings.extra.setText("--first")
     window.settings.extra.textEdited.emit("--first")
-    window.save_button.click()
-    other.mode.setCurrentIndex(1)  # saved at once
+    window.foot.save_button.click()
+    other.bar.mode.setCurrentIndex(1)  # saved at once
     now = settings.load_settings()
     assert (now.extra_arguments, now.mode) == ("--first", "online")
 

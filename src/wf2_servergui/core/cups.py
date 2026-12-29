@@ -150,8 +150,9 @@ def rename_loop(
     """
     check_new_name(save_dir, new, old)
     source, target = loop_path(save_dir, old), loop_path(save_dir, new)
-    if is_running():
-        raise SaveRefused("Stop the server first.")
+    in_use = config.game.get("event loop name") == old
+    if in_use and is_running():  # it writes the settings itself
+        raise SaveRefused("The server uses this event loop. Stop it first.")
     same = target.exists()  # only the case of the letters differs, on Windows
     if not same:
         shutil.copy2(source, target)
@@ -164,7 +165,7 @@ def rename_loop(
         if not same:
             target.unlink()
         raise
-    if config.game.get("event loop name") == old:
+    if in_use:
         config.game["event loop name"] = new
         config.save(is_running)
     if same:

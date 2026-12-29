@@ -37,25 +37,25 @@ from wf2_servergui.ui.main_window import MainWindow
 
 def test_settings(window, tmp_path):
     window.settings.edits["save_dir"].setText(str(tmp_path / "missing"))
-    assert not window.save_button.isEnabled()
+    assert not window.foot.save_button.isEnabled()
     (tmp_path / "empty").mkdir()
     window.settings.edits["save_dir"].setText(str(tmp_path / "empty"))
-    window.save_button.click()
+    window.foot.save_button.click()
     assert load_settings().save_dir == str(tmp_path / "empty")
     assert "is missing" in window.notice.text()
     assert not window.tabs.isTabEnabled(0)
     window.settings.edits["save_dir"].clear()
-    window.save_button.click()
+    window.foot.save_button.click()
     assert window.server.name.text() == "Test Server"
 
 
 def test_extra_parameters(window):
     window.settings.extra.setText("--disable-eventloop")
     assert window.settings.runs.text() == "Wreckfest2.exe --local-server --disable-eventloop"
-    assert window.save_button.isEnabled()
+    assert window.foot.save_button.isEnabled()
     window.settings.extra.setText("--server")
-    assert "set by the app" in window.changes.text()
-    assert not window.save_button.isEnabled()
+    assert "set by the app" in window.foot.changes.text()
+    assert not window.foot.save_button.isEnabled()
 
 
 def test_server_build_in_settings(window, library):
@@ -81,9 +81,9 @@ def test_chosen_folders_are_checked_before_saving(library, processes, monkeypatc
     manifest.write_text(f'"buildid"\t\t"{steam.TESTED_BUILD}"\n', "utf-8")
     server = library / "steamapps/common/Wreckfest 2 Dedicated Server"
     assert "Not known" in window.settings.build.text()
-    assert not window.install_button.isHidden()
+    assert not window.notices.install_button.isHidden()
     window.settings.edits["server_dir"].setText(str(server))
-    assert window.install_button.isHidden()
+    assert window.notices.install_button.isHidden()
     assert "tested with this version" in window.settings.build.text()
     assert "save folder was not found" in window.notice.text()
     folder = tmp_path / "saves"
@@ -91,7 +91,7 @@ def test_chosen_folders_are_checked_before_saving(library, processes, monkeypatc
     shutil.copy(FIXTURE, folder)
     window.settings.edits["save_dir"].setText(str(folder))
     assert "Save to open them" in window.notice.text()
-    window.save_button.click()
+    window.foot.save_button.click()
     assert window.server.name.text() == "Test Server"
     assert "Save to open them" not in window.notice.text()
     window.deleteLater()
@@ -101,12 +101,13 @@ def test_chosen_folder_without_the_server(window, library, tmp_path):
     edit = window.settings.edits["server_dir"]
     edit.setText(str(tmp_path))
     assert "Clear that field" in window.notice.text()
-    assert window.install_button.isHidden()  # Steam has it
-    assert "no Wreckfest2.exe" in window.changes.text() and not window.save_button.isEnabled()
+    assert window.notices.install_button.isHidden()  # Steam has it
+    assert "no Wreckfest2.exe" in window.foot.changes.text()
+    assert not window.foot.save_button.isEnabled()
     (library / "steamapps/appmanifest_3519390.acf").unlink()
     window.refresh()
     assert "choose another folder" in window.notice.text()
-    assert not window.install_button.isHidden()
+    assert not window.notices.install_button.isHidden()
 
 
 def test_install_without_steam(library, processes, monkeypatch, tmp_path):
@@ -138,22 +139,23 @@ def test_install_without_steam(library, processes, monkeypatch, tmp_path):
     app.processEvents()
     assert window.settings.update_button.isHidden()
     assert "one of the buttons" in window.notice.text()
-    window.no_steam_button.click()
-    assert "Downloading" in window.notice.text() and window.no_steam_button.isHidden()
-    assert not window.start_button.isEnabled()
+    window.notices.no_steam_button.click()
+    assert "Downloading" in window.notice.text() and window.notices.no_steam_button.isHidden()
+    assert not window.bar.start_button.isEnabled()
     wait_until(lambda: errors)
     assert window.updates.progress == "42"
-    assert errors == ["Not installed: no network"] and not window.no_steam_button.isHidden()
-    window.no_steam_button.click()
+    assert errors == ["Not installed: no network"] and not window.notices.no_steam_button.isHidden()
+    window.notices.no_steam_button.click()
     wait_until(lambda: not window.updates.installing)
     assert window.server_dir == tmp_path / "games" / steamcmd.FOLDER
     assert load_settings().server_dir == str(window.server_dir)
-    assert window.no_steam_button.isHidden() and window.start_button.isEnabled()
+    assert window.notices.no_steam_button.isHidden() and window.bar.start_button.isEnabled()
     assert not window.settings.update_button.isHidden()
     assert "Press Start server" in window.notice.text()
     assert "SteamCMD" not in window.settings.build.text()
     window.settings.update_button.click()
-    assert "Updating the server" in window.state.text() and window.downloading.isHidden()
+    assert "Updating the server" in window.bar.state.text()
+    assert window.notices.downloading.isHidden()
     assert "Downloading" in window.settings.update_text.text()
     wait_until(lambda: len(errors) == 2)
     assert errors[1] == "Not updated: busy"
@@ -240,7 +242,7 @@ def test_reset(window, save_dir, processes, errors, monkeypatch):
     roles = save_dir / "server_privilege.sprv"
     roles.write_text('{"roles": [], "bans": []}', "utf-8")
     window.reload()
-    window.mode.setCurrentIndex(1)
+    window.bar.mode.setCurrentIndex(1)
     before = {path.name: path.read_bytes() for path in save_dir.iterdir()}
     replies = [QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Yes]
     monkeypatch.setattr(QMessageBox, "warning", lambda *_: replies.pop(0))
@@ -262,7 +264,7 @@ def test_reset(window, save_dir, processes, errors, monkeypatch):
         (backup,) = backups(save_dir, name)
         assert backup.read_bytes() == before[name]
     assert load_settings().mode == "local" and not window.dirty
-    assert "is missing" in window.notice.text() and window.start_button.isEnabled()
+    assert "is missing" in window.notice.text() and window.bar.start_button.isEnabled()
     assert not button.isEnabled()
 
 
@@ -349,7 +351,7 @@ def test_choose_proton(window, library):
     ]
     assert not window.dirty
     proton.setCurrentIndex(1)
-    window.save_button.click()
+    window.foot.save_button.click()
     assert load_settings().proton_dir == str(folder) and not window.dirty
     assert proton.currentText() == "GE-Proton 10"
     (folder / "proton").unlink()
@@ -396,7 +398,7 @@ def test_backups_window(window, save_dir, processes, errors, monkeypatch):
     assert path.read_bytes() == before and not errors
     assert seen[0] == ("default_loop.becl", "1 race")
     assert len(window.events.loops["default_loop"].items) == 1 and not window.dirty
-    assert "Restored default_loop.becl" in window.changes.text()
+    assert "Restored default_loop.becl" in window.foot.changes.text()
 
 
 def test_colours_of_the_updates(window, valve, errors, monkeypatch):
@@ -433,7 +435,7 @@ def test_cancel_a_download(window, errors, monkeypatch):
     assert not button.isEnabled()
     wait_until(lambda: not window.updates.installing)
     assert button.isHidden() and not errors
-    assert "Not updated. Cancelled." in window.changes.text()
+    assert "Not updated. Cancelled." in window.foot.changes.text()
 
 
 def test_damaged_settings_are_kept(window):
@@ -444,7 +446,7 @@ def test_damaged_settings_are_kept(window):
     kept = path.with_name("settings.damaged-1.json")
     assert kept.read_text("utf-8") == "{broken" and not path.exists()
     assert str(kept) in window.notice.text()
-    window.mode.setCurrentIndex(1)
+    window.bar.mode.setCurrentIndex(1)
     assert load_settings().mode == "online"
     path.write_text("[]", "utf-8")
     window.reload()
@@ -454,7 +456,7 @@ def test_damaged_settings_are_kept(window):
 
 def test_mode_leaves_what_another_window_saved(window):
     settings.save_settings(settings.Settings(extra_arguments="--other"))
-    window.mode.setCurrentIndex(1)
+    window.bar.mode.setCurrentIndex(1)
     now = load_settings()
     assert (now.extra_arguments, now.mode) == ("--other", "online")
 

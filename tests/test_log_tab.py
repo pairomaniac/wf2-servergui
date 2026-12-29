@@ -69,7 +69,7 @@ def test_errors_from_the_log(logging, processes, save_dir):
     window.poll()
     assert "Problem 1" in window.notice.text()
     window.server.port.setValue(30200)
-    window.save_button.click()
+    window.foot.save_button.click()
     assert "Problem" not in window.notice.text()
 
 
@@ -82,7 +82,7 @@ def test_failed_start_shows_the_errors(logging, save_dir, monkeypatch):
     errors = []
     monkeypatch.setattr(logging, "show_error", lambda title, text: errors.append(text))
     monkeypatch.setattr(control, "start", lambda settings: Process())
-    logging.start_server()
+    logging.runner.start_server()
     logging.poll()
     assert errors and "code 3" in errors[0]
 
@@ -102,18 +102,18 @@ def test_start_adds_a_log_file(window, save_dir, errors, monkeypatch):
     monkeypatch.setattr(control, "start", lambda settings: FakeProcess())
     expected = stored(save_dir)
     expected["net server config"][0]["log file name"] = "server.log"
-    window.start_button.click()
+    window.bar.start_button.click()
     assert stored(save_dir) == expected
     assert len(list(save_dir.glob("backups/*.bak"))) == 1
-    assert "Starting" in window.state.text() and not window.dirty and not errors
+    assert "Starting" in window.bar.state.text() and not window.dirty and not errors
 
 
 def test_start_keeps_the_log_file(window, save_dir, monkeypatch):
     monkeypatch.setattr(control, "start", lambda settings: FakeProcess())
     window.server.log_file.setText("mine.log")
     window.server.log_file.textEdited.emit("mine.log")
-    window.save_button.click()
-    window.start_button.click()
+    window.foot.save_button.click()
+    window.bar.start_button.click()
     assert stored(save_dir)["net server config"][0]["log file name"] == "mine.log"
 
 
@@ -122,7 +122,7 @@ def test_start_without_a_log_file_if_it_cannot_be_saved(window, save_dir, errors
     monkeypatch.setattr(control, "start", lambda settings: started.append(1) or FakeProcess())
     text = (save_dir / FIXTURE.name).read_text("utf-8").replace("Test Server", "Changed")
     (save_dir / FIXTURE.name).write_text(text, "utf-8")
-    window.start_button.click()
+    window.bar.start_button.click()
     assert started and not errors
     assert stored(save_dir)["net server config"][0]["log file name"] == ""
 
@@ -132,12 +132,12 @@ def test_start_puts_a_large_log_aside(window, save_dir, processes, monkeypatch):
     monkeypatch.setattr(logfile, "MAX_SIZE", 10)
     (save_dir / "server.log").write_bytes(b"x" * 11)
     processes.append((5, [SERVER]))
-    window.add_log_file()  # refused while it runs
-    window.put_log_aside()
+    window.runner.add_log_file()  # refused while it runs
+    window.runner.put_log_aside()
     assert (save_dir / "server.log").exists()
     processes.clear()
     window.poll()
-    window.start_button.click()
+    window.bar.start_button.click()
     assert not (save_dir / "server.log").exists()
     assert len(list(save_dir.glob("server-*.log"))) == 1
 
@@ -165,6 +165,6 @@ def test_exit_asks_first(window, console, monkeypatch, command):
 def test_where_the_answer_is(window, console, answer, place):
     answers, _ = console
     answers["status"] = answer
-    window.send_command("status")
-    wait_until(lambda: "Sent." in window.message)
-    assert window.message == f"Sent. The server's answer is in {place}."
+    window.runner.send_command("status")
+    wait_until(lambda: "Sent." in window.foot.message)
+    assert window.foot.message == f"Sent. The server's answer is in {place}."

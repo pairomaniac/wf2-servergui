@@ -26,7 +26,7 @@ def test_edit_save(window, save_dir):
     window.server.flags["cup auto rotate"].setChecked(False)
     net.update({"description": "New", "game port": 30200})
     game.update({"countdown time": 45500, "flags": "cup auto rotate"})
-    window.save_button.click()
+    window.foot.save_button.click()
     assert stored(save_dir) == expected
     assert not window.dirty
 
@@ -92,11 +92,11 @@ def test_untested_build_warns(window, library, save_dir):
     window.server.countdown.setValue(900)
     assert window.server.countdown.value() == 900
     assert "this is 5" in window.news.text() and "countdown time" in window.news.text()
-    window.save_button.click()
+    window.foot.save_button.click()
     assert stored(save_dir)["game server config"][0]["countdown time"] == 900000
     window.server.name.setText("")
     window.server.write("net", "log file name", "a/b")
-    assert not window.save_button.isEnabled()  # wrong for any build
+    assert not window.foot.save_button.isEnabled()  # wrong for any build
 
 
 def test_server_settings_while_running(window, console, save_dir, errors, monkeypatch):
@@ -106,12 +106,12 @@ def test_server_settings_while_running(window, console, save_dir, errors, monkey
     window.server.name.setText("Live")
     window.server.name.textEdited.emit("Live")
     window.server.countdown.setValue(45.5)
-    assert "whole seconds" in window.changes.text() and not window.save_button.isEnabled()
+    assert "whole seconds" in window.foot.changes.text() and not window.foot.save_button.isEnabled()
     window.server.countdown.setValue(45)
     monkeypatch.setattr(live_config, "WRITE_SECONDS", 0.1)
-    window.save_button.click()
+    window.foot.save_button.click()
     assert window.commands.applying and window.server.name.isReadOnly() and window.events.locked
-    assert not window.save_button.isEnabled() and not window.revert_button.isEnabled()
+    assert not window.foot.save_button.isEnabled() and not window.foot.revert_button.isEnabled()
     wait_until(lambda: not window.commands.applying)
     assert typed == ["name Live", "countdown 45"] and path.read_bytes() == before
     assert "did not take" in errors[0] and window.server.name.text() == "Live" and window.dirty
@@ -135,8 +135,8 @@ def test_server_settings_while_running(window, console, save_dir, errors, monkey
 def test_bad_number_blocks_saving(window, editing):
     editing.loops_page.loop().set(1, "laps", 501)
     window.refresh()
-    assert "default_loop, race 2: laps must be 1-250" in window.changes.text()
-    assert not window.save_button.isEnabled()
+    assert "default_loop, race 2: laps must be 1-250" in window.foot.changes.text()
+    assert not window.foot.save_button.isEnabled()
 
 
 def test_new_password_is_masked_in_the_log(window):
@@ -162,11 +162,11 @@ def test_values_that_the_window_cannot_show(window, save_dir):
 def test_public_address(window, save_dir):
     window.server.address.setText("name.example.com")
     window.server.address.textEdited.emit("name.example.com")
-    assert "host:port" in window.changes.text()
-    assert not window.save_button.isEnabled()
+    assert "host:port" in window.foot.changes.text()
+    assert not window.foot.save_button.isEnabled()
     window.server.address.setText("name.example.com:12345")
     window.server.address.textEdited.emit("name.example.com:12345")
-    window.save_button.click()
+    window.foot.save_button.click()
     assert stored(save_dir)["net server config"][0]["public address"] == "name.example.com:12345"
 
 
@@ -224,7 +224,7 @@ def test_type_a_ban_length_on_the_server_tab(window, save_dir):
     box.lineEdit().clear()
     QTest.keyClicks(box.lineEdit(), "3 days")
     assert window.server.values(section)[key] == 4320
-    window.save_button.click()
+    window.foot.save_button.click()
     assert stored(save_dir)["game server config"][0][section][0][key] == 4320
 
 

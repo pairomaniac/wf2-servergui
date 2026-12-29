@@ -16,7 +16,6 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core import live
-from wf2_servergui.core.cups import MAX_CUPS
 from wf2_servergui.core.events import (
     DEFAULT_LOOP,
     EventLoop,
@@ -26,11 +25,12 @@ from wf2_servergui.core.events import (
 )
 from wf2_servergui.core.files import SaveRefused, stays_inside
 
+from .allow import SAVE, STOP, WAIT, allow, follow
 from .context_menu import ContextMenu, Source
 from .event_editor import EventEditor
 from .keys import DELETE, ENTER, on_key
 from .plain import headed, plain
-from .race_page import RacePage, more_button
+from .race_page import FULL, NO_TRACKS, RacePage, more_button
 from .reorder import TIP, Reorder
 from .row_button import selected
 
@@ -67,6 +67,7 @@ class LoopsPage(RacePage):
         self.rename_action = menu.addAction("Rename…")
         self.rename_action.triggered.connect(lambda: tab.rename_loop(self.shown_loop))
         self.copy_action = menu.addAction("Duplicate…")
+        self.copy_action.setToolTip("Make a new event loop from this one")
         self.copy_action.triggered.connect(
             lambda: tab.create(loop_path(tab.save_dir, self.shown_loop))
         )
@@ -74,6 +75,7 @@ class LoopsPage(RacePage):
         self.split_action.setToolTip("Share the races out among new cups")
         self.split_action.triggered.connect(lambda: tab.split_loop(self.shown_loop))
         self.cup_action = QAction("Make a cup…", self)
+        self.cup_action.setToolTip("Copies the races into a new cup")
         self.cup_action.triggered.connect(self.make_cup)
         self.delete_action = menu.addAction("Delete…")
         self.delete_action.triggered.connect(self.delete_loop)
@@ -109,8 +111,8 @@ class LoopsPage(RacePage):
                 )
                 for row in range(self.table.rowCount())
             ],
-            lambda: self.selected_race() if len(self.selected_races()) == 1 else -1,
-            self.move_race,
+            lambda: self.selected_races() if self.loop() else [],
+            self.move_races,
         )
 
         self.jump_button = QPushButton("Jump to this race")
@@ -122,6 +124,7 @@ class LoopsPage(RacePage):
         self.editor.duplicate_button.clicked.connect(self.duplicate)
         self.editor.remove_button.clicked.connect(self.remove)
         self.editor.cup_button.clicked.connect(self.cup_action.trigger)
+        self.editor.add_menu.aboutToShow.connect(self.fill_add_menu)
         self.add_side(self.editor, "All races", self.jump_button)
         self.table.cellClicked.connect(
             lambda *_: self.open_side() if len(self.selected_races()) == 1 else None
@@ -135,8 +138,8 @@ class LoopsPage(RacePage):
             self.table,
             # The keyboard opens it without a selected race too.
             lambda: [
-                self.settings_action, self.editor.duplicate_button, self.cup_action,
-                self.jump_button, self.editor.remove_button,
+                self.settings_action, self.editor.duplicate_button, self.editor.add_button,
+                self.cup_action, self.jump_button, self.editor.remove_button,
             ] if self.selected_races() else [],
         )
 
@@ -215,9 +218,16 @@ class LoopsPage(RacePage):
     def selected_races(self) -> list[int]:
         return sorted(index.row() for index in self.table.selectionModel().selectedRows())
 
-    def move_race(self, source: int, target: int) -> None:
-        self.loop().move(source, target)
-        self.restructured(target)
+    def move_races(self, rows: list[int], gap: int) -> None:
+        """In front of the race `gap`. They are together then."""
+        self.restructured(self.loop().gather(rows, gap), len(rows))
+
+    def fill_add_menu(self) -> None:
+        self.tab.fill_loops(self.editor.add_menu, self.add_to, self.shown_loop)
+
+    def add_to(self, target: str) -> None:
+        """Copies of the selected races go to the end of another event loop."""
+        self.tab.add_to(target, lambda loop: loop.add_from(self.loop(), self.selected_races()))
 
     def shuffle(self) -> None:
         self.loop().shuffle()
@@ -323,23 +333,20 @@ class LoopsPage(RacePage):
         self.use_button.setVisible(name is not None and not active)
         self.update_use_button(count)
         self.generate_button.setVisible(loop is not None or name is None)
-        self.generate_button.setEnabled(not tab.locked and bool(tab.tracks))
-        self.new_button.setVisible(name is None)
-        self.new_button.setEnabled(tab.new_loop_action.isEnabled())
-        self.import_button.setVisible(name is None)
-        self.import_button.setEnabled(not tab.locked)
+        wait = tab.locked, WAIT
+        allow(self.generate_button, wait, (not tab.tracks, NO_TRACKS))
+        for button in (self.new_button, self.import_button):
+            button.setVisible(name is None)
+            allow(button, wait)
         self.shuffle_button.setVisible(loop is not None)
-        self.shuffle_button.setEnabled(can_edit and count > 1)
+        allow(self.shuffle_button, wait, (count < 2, "It has less than two races"))
         self.add_button.setVisible(loop is not None)
-        self.add_button.setEnabled(not tab.locked)
+        allow(self.add_button, wait)
         self.copy_action.setVisible(loop is not None)
-        unsaved_loop = loop is not None and loop.changed
-        self.copy_action.setEnabled(can_edit and not unsaved_loop)
-        self.copy_action.setToolTip(
-            "Save or revert first" if unsaved_loop else "Make a new event loop from this one"
-        )
-        self.update_rename_action(can_edit)
-        self.update_cup_actions(count, can_edit)
+        allow(self.copy_action, wait, (loop is not None and loop.changed, SAVE))
+        allow(self.editor.add_button, (len(tab.loop_items) < 2, "There is no other event loop"))
+        self.update_rename_action()
+        self.update_cup_actions(count)
         self.update_delete_action()
         self.more_button.setVisible(
             self.copy_action.isVisible() or self.delete_action.isVisible()
@@ -352,8 +359,7 @@ class LoopsPage(RacePage):
         waits = tab.waits("loop", bool(unsaved))
         self.jump_button.setVisible(tab.can_send and active)
         one = len(self.selected_races()) == 1
-        self.jump_button.setEnabled(not waits and not tab.changing and one)
-        self.jump_button.setToolTip(waits)
+        allow(self.jump_button, (waits, waits), (tab.changing, WAIT), (not one, "Select one race"))
 
         bad = len(self.bad_ai_sets())
         self.ai_note.setText(
@@ -361,44 +367,39 @@ class LoopsPage(RacePage):
         )
         self.ai_note.setVisible(bad > 0)
         self.ai_button.setVisible(bad > 0)
-        self.ai_button.setEnabled(can_edit)
+        allow(self.ai_button, wait)
 
         self.count.setVisible(not self.table.isHidden() and not self.compact)
         self.settings_action.setVisible(self.compact)  # a click opens them only for one race
-        self.settings_action.setEnabled(can_edit)
+        allow(self.settings_action, wait)
         self.show_side(row >= 0)
         self.editor.setEnabled(can_edit)
 
     def update_use_button(self, races: int) -> None:
         """A stopped server only gets the choice. A running one switches at once."""
-        tab, tip = self.tab, "Make this the event loop that the server runs"
-        ready = not tab.locked
+        tab = self.tab
         if tab.running:
-            tip = "Switch the server to this event loop now. It starts from race 1."
-            ready = tab.can_send and not tab.changing
-            if any(file.changed for file in tab.files()):
-                ready, tip = False, "Save or revert your changes first"
-            elif not races:
-                ready, tip = False, "It has no races"
-        self.use_button.setEnabled(ready)
-        self.use_button.setToolTip(tip)
+            allow(
+                self.use_button,
+                (any(file.changed for file in tab.files()), SAVE),
+                (not races, "It has no races"),
+                (tab.locked or not tab.can_send or tab.changing, WAIT),
+                tip="Switch the server to this event loop now. It starts from race 1.",
+            )
+        else:
+            allow(self.use_button, (tab.locked, WAIT))
 
-    def update_cup_actions(self, count: int, can_edit: bool) -> None:
-        cups, chosen = self.tab.cups, len(self.selected_races())
+    def update_cup_actions(self, count: int) -> None:
+        tab, cups, chosen = self.tab, self.tab.cups, len(self.selected_races())
         for action in (self.split_action, self.cup_action):
             action.setVisible(count > 0 and cups is not None)
-            action.setEnabled(can_edit)
         self.editor.cup_button.setVisible(chosen > 1 and cups is not None)
         full = cups is not None and cups.full
-        self.cup_action.setEnabled(can_edit and chosen > 0 and not full)
-        self.cup_action.setToolTip(
-            f"The server takes {MAX_CUPS} cups at most" if full
-            else "Copies the races into a new cup"
-        )
-        self.editor.cup_button.setEnabled(self.cup_action.isEnabled())
-        self.editor.cup_button.setToolTip(self.cup_action.toolTip())
+        allow(self.split_action, (tab.locked, WAIT))
+        allow(self.cup_action, (tab.locked, WAIT), (full, FULL), (not chosen, "Select races first"))
+        follow(self.editor.cup_button, self.cup_action)
 
-    def update_rename_action(self, can_edit: bool) -> None:
+    def update_rename_action(self) -> None:
         """The cups and the settings that use it are saved with it, so nothing else may wait."""
         tab, name, loop = self.tab, self.shown_loop, self.loop()
         self.rename_action.setVisible(loop is not None)
@@ -408,9 +409,12 @@ class LoopsPage(RacePage):
                 and bool(tab.cups_with(name) or tab.saved_cups_use(name)))
             or (tab.config.changed and name in (tab.active_loop(), tab.loop_at_load))
         )
-        self.rename_action.setEnabled(can_edit and not tab.running and not unsaved)
-        self.rename_action.setToolTip(
-            "Stop the server first" if tab.running else "Save or revert first" if unsaved else ""
+        used = name in (tab.active_loop(), tab.loop_at_load)
+        allow(
+            self.rename_action,
+            (tab.locked, WAIT),
+            (tab.running and used, STOP),  # it has the name in its settings
+            (unsaved, SAVE),
         )
 
     def update_delete_action(self) -> None:
@@ -418,13 +422,16 @@ class LoopsPage(RacePage):
         exists = name is not None and loop_path(tab.save_dir, name).exists()
         default = name == DEFAULT_LOOP
         # Both the saved and the unsaved choice count, so that Revert cannot lead to a missing loop.
-        in_use = not default and name in (tab.active_loop(), tab.loop_at_load)
+        in_use = name in (tab.active_loop(), tab.loop_at_load)
         in_cup = tab.used_by(name) if exists else ""
         self.delete_action.setVisible(exists)
         self.delete_action.setText("Reset…" if default else "Delete…")
         # The cup would go too. default_loop comes back only when the server uses it.
-        kept = in_use or (default and in_cup)
-        self.delete_action.setEnabled(not (tab.locked or tab.running or kept))
-        self.delete_action.setToolTip(
-            "It is in use" if in_use else "Stop the server first" if tab.running else plain(in_cup)
+        allow(
+            self.delete_action,
+            (tab.locked, WAIT),
+            (in_use and not default, "It is in use"),
+            (in_use and tab.running, STOP),
+            (default and in_cup, plain(in_cup)),
+            tip=plain(in_cup),
         )

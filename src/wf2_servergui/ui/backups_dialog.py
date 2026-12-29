@@ -18,6 +18,7 @@ from wf2_servergui.core.backups import Backup, contents, find
 from wf2_servergui.core.files import KEEP
 
 from . import theme
+from .allow import allow
 from .plain import plain
 from .section import roomy
 
@@ -86,7 +87,7 @@ class BackupsDialog(QDialog):
         return item.data(0, BACKUP) if item else None
 
     def show_state(self) -> None:
-        self.restore_button.setEnabled(self.backup() is not None)
+        allow(self.restore_button, (self.backup() is None, "Select an older version"))
 
 
 def when(backup: Backup) -> str:

@@ -18,10 +18,11 @@ from wf2_servergui.core.cups import (
 from wf2_servergui.core.events import Event
 from wf2_servergui.core.files import stays_inside
 
+from .allow import STOP, WAIT, allow
 from .context_menu import Source
 from .cup_editor import CupEditor
 from .plain import headed
-from .race_page import RacePage, more_button
+from .race_page import FULL, NO_LOOPS, RacePage, more_button
 
 if TYPE_CHECKING:
     from .events_tab import EventsTab
@@ -64,6 +65,7 @@ class CupsPage(RacePage):
         self.remove_action = menu.addAction("Delete")
         self.remove_action.triggered.connect(self.remove)
         self.reset_action = menu.addAction("Reset…")
+        self.reset_action.setToolTip("Go back to the cups that come with the server")
         self.reset_action.triggered.connect(self.reset_cups)
         self.more_button.setMenu(menu)
         self.edit_races_button = QPushButton("Edit races")
@@ -228,40 +230,33 @@ class CupsPage(RacePage):
         """A page without a cup is the list of all cups, which has other buttons."""
         tab, cups = self.tab, self.tab.cups
         cup = self.shown_cup if cups else -1  # without a config the cups are gone
-        ready = tab.can_send and not tab.changing
+        wait, ready = (tab.locked, WAIT), (not tab.can_send or tab.changing, WAIT)
         for action in (self.rename_action, self.duplicate_action, self.remove_action):
             action.setVisible(cup >= 0)
-            action.setEnabled(not tab.locked)
-        full = cups is not None and cups.full
-        self.duplicate_action.setEnabled(not (tab.locked or full))
-        self.duplicate_action.setToolTip(
-            f"The server takes {MAX_CUPS} cups at most" if full else ""
-        )
+            allow(action, wait)
+        full = cups is not None and cups.full, FULL
+        allow(self.duplicate_action, wait, full)
         for step, action in self.move_actions.items():
             action.setVisible(cup >= 0)
             there = cups is not None and 0 <= cup + step < len(cups.items)
-            action.setEnabled(there and not tab.locked)
+            end = "It is the first cup" if step < 0 else "It is the last cup"
+            allow(action, wait, (not there, end))
         self.reset_action.setVisible(cup < 0 and (tab.save_dir / FILE_NAME).exists())
-        self.reset_action.setEnabled(not (tab.locked or tab.running))
-        self.reset_action.setToolTip(
-            "Stop the server first" if tab.running
-            else "Go back to the cups that come with the server"
-        )
+        allow(self.reset_action, (tab.running, STOP), wait)
         self.more_button.setVisible(cup >= 0 or self.reset_action.isVisible())
         waits = tab.waits("cups", cup >= 0 and cups.changed)
         self.start_button.setVisible(cup >= 0 and tab.can_send)
-        self.start_button.setEnabled(ready and not waits)
-        self.start_button.setToolTip(waits)
+        allow(self.start_button, (waits, waits), ready)
         self.new_button.setVisible(cup < 0)
-        self.new_button.setEnabled(tab.new_cup_button.isEnabled())
+        allow(self.new_button, wait, (cups is None, tab.cups_error), full)
         self.split_button.setVisible(cup < 0 and cups is not None)
-        self.split_button.setEnabled(not tab.locked and bool(tab.loop_items))
+        allow(self.split_button, wait, (not tab.loop_items, NO_LOOPS))
         self.import_button.setVisible(cup < 0)
-        self.import_button.setEnabled(not tab.locked)
+        allow(self.import_button, wait)
         self.end_button.setVisible(tab.can_send)
-        self.end_button.setEnabled(ready)
+        allow(self.end_button, ready)
         self.edit_races_button.setVisible(cup >= 0 and stays_inside(cups.get(cup, "loop")))
-        self.edit_races_button.setEnabled(not tab.locked)
+        allow(self.edit_races_button, wait)
         self.show_side(cup >= 0)
         self.settings_button.setVisible(cup >= 0 and self.compact)
         self.count.setVisible(not self.table.isHidden() and not self.compact)

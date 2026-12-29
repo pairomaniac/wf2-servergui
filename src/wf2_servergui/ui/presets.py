@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from wf2_servergui.core import presets
 
 from . import theme
+from .allow import allow
 from .plain import headed, plain
 from .section import ShortButton
 
@@ -56,12 +57,13 @@ class PresetMenu(QMenu):
         self.where = "here"  # for the message
         self.last = ""  # chosen or saved here. Another one can have the same values
         self.setToolTipsVisible(True)
-        self.remove_menu = QMenu("Delete", self)
+        self.rename_menu, self.remove_menu = QMenu("Rename", self), QMenu("Delete", self)
         self.aboutToShow.connect(self.fill)
         self.fill()
 
     def fill(self) -> None:
         self.clear()
+        self.rename_menu.clear()
         self.remove_menu.clear()
         saved = presets.read(self.kind)
         now = self.show_name()
@@ -71,13 +73,17 @@ class PresetMenu(QMenu):
             action.setChecked(name == now)
             action.setToolTip(plain(self.describe(value)))
         for name in saved:
-            self.remove_menu.addAction(name.replace("&", "&&"), partial(self.delete, name))
+            text = name.replace("&", "&&")
+            self.rename_menu.addAction(f"{text}…", partial(self.rename, name))
+            self.remove_menu.addAction(f"{text}…", partial(self.delete, name))
         self.addSeparator()
         if self.by_hand:
             self.addAction(*self.by_hand)
         # Several races that differ have no values in common to save.
-        self.addAction("Save as preset…", self.save).setEnabled(bool(self.get()))
+        action = self.addAction("Save as preset…", self.save)
+        allow(action, (not self.get(), "The races differ"))
         if saved:
+            self.addMenu(self.rename_menu)
             self.addMenu(self.remove_menu)
 
     def show_name(self) -> str:
@@ -118,6 +124,15 @@ class PresetMenu(QMenu):
             self.last = name
             self.show_name()
             self.told.emit(f"Preset {name} is saved{self.values(value)}.")
+
+    def rename(self, old: str) -> None:
+        new, ok = QInputDialog.getText(
+            self.parentWidget(), "Rename preset", "New name", text=old
+        )
+        new = new.strip()
+        if ok and new != old and self.change(partial(presets.rename, self.kind, old, new)):
+            self.last = new if self.last == old else self.last
+            self.show_name()
 
     def delete(self, name: str) -> None:
         if self.sure(f"Delete the preset {name}?"):

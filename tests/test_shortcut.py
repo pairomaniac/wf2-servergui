@@ -12,6 +12,8 @@ pytestmark = pytest.mark.skipif(sys.platform == "win32", reason="the menu of a L
 @pytest.fixture
 def shortcut(tmp_path, monkeypatch):
     """Its path, for a copy that pipx installed."""
+    if set('"`$\\%') & set(str(tmp_path)):
+        pytest.skip("no shortcut from a folder with such letters")
     monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path / "data"))
     monkeypatch.setattr(sys, "prefix", str(tmp_path / "venv"))
     monkeypatch.setattr(sys, "argv", [str(tmp_path / "my bin/wf2-servergui")])

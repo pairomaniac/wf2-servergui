@@ -20,6 +20,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSpinBox,
 )
+from unsaved import unexplained
 
 from wf2_servergui.core.history import LIMIT
 from wf2_servergui.ui.car_rules import CarsDialog
@@ -92,10 +93,15 @@ class User:
     def use_menu(self, menu):
         actions = [
             action for action in menu.actions()
-            if action.isEnabled() and action.isVisible() and not action.menu()
+            if action.isEnabled() and action.isVisible()
         ]
         if actions:
             action = self.random.choice(actions)
+            if action.menu():
+                self.done.append(f"menu {action.text().strip()}")
+                action.menu().aboutToShow.emit()
+                self.use_menu(action.menu())
+                return
             self.done.append(f"menu {action.text().strip()}")
             action.trigger()
 
@@ -120,9 +126,13 @@ class User:
         window = self.window
         window.refresh()
         whole = len(window.history.steps) < LIMIT
-        while times and window.undo_button.isEnabled():
-            window.undo_button.click()
+        while times and window.foot.undo_button.isEnabled():
+            window.foot.undo_button.click()
             times -= 1
+        if window.history.undone and self.random.random() < 0.4:
+            self.done.append("redo and undo")
+            window.foot.redo_button.click()
+            window.foot.undo_button.click()
         if whole and not window.history.steps:
             left = [file.path.name for file in window.changed_files()]
             assert not left, f"{left} after {self.done[-10:]}"
@@ -141,6 +151,9 @@ class User:
         elif choice < 0.40 and table.rowCount():
             self.done.append("row")
             table.selectRow(self.random.randrange(table.rowCount()))
+            if self.tab.page is self.tab.loops_page and self.random.random() < 0.4:
+                rows = self.random.sample(range(table.rowCount()), min(3, table.rowCount()))
+                self.tab.page.select_races(sorted(rows), rows[0])
             if self.tab.page.side and self.random.random() < 0.4:
                 self.tab.page.open_side()
         elif choice < 0.47:
@@ -171,7 +184,7 @@ class User:
             self.give_game_data()
         elif choice < 0.61:
             self.done.append("save")
-            self.window.save_button.click()
+            self.window.foot.save_button.click()
             self.give_game_data()
         elif choice < 0.63:
             self.done.append("tab")
@@ -251,5 +264,6 @@ def test_spam(window, editing, save_dir, processes, monkeypatch, seed):  # noqa:
         for combo in window.findChildren(QComboBox):
             empty = combo.isVisible() and combo.isEnabled() and not combo.count()
             assert not empty, f"an empty list, {where}"
+        assert not unexplained(window), f"{unexplained(window)} are grey without a reason, {where}"
         for file in editing.files():
             json.loads(file.encoded().decode("utf-8-sig"))

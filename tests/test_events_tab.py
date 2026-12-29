@@ -52,7 +52,7 @@ def test_event_loops(window, save_dir):
     assert "cannot be read" in window.events.page.text.text()
     window.events.loops_page.use_button.click()
     assert other.text(0) == "other (in use)"
-    window.save_button.click()
+    window.foot.save_button.click()
     assert stored(save_dir)["game server config"][0]["event loop name"] == "other"
 
 
@@ -76,7 +76,7 @@ def test_edit_race(window, editing, save_dir):
     assert window.events.page.table.item(1, 1).data(RULES) == "No upgrades, No tuning"
     assert editing.page.table.currentRow() == 1
     assert editing.loop_items["default_loop"].text(0) == "default_loop (in use) *"
-    window.save_button.click()
+    window.foot.save_button.click()
     expected[1]["rules"][0].update({"laps": 9, "flags": "disable tuning | disable upgrades"})
     expected[1]["level"][0]["ai set path"] = "good.aist"
     assert saved_loop(save_dir) == expected
@@ -148,7 +148,7 @@ def test_reorder_duplicate_remove(window, editing, save_dir):
         editing.page.table.selectRow(editing.page.table.rowCount() - 1)
         editing.loops_page.editor.remove_button.click()
     assert order(editing) == ["track02_1"]
-    window.save_button.click()
+    window.foot.save_button.click()
     assert [list(event) for event in saved_loop(save_dir)] == [["level", "rules", "bot count"]]
 
 
@@ -168,7 +168,7 @@ def test_drag_a_race(window, editing, processes):
     assert order(editing) == ["track02_1", "track01_1", "track03_1"]
     assert editing.loops_page.reorder.line.isHidden()
     window.reload()
-    window.starting_since = time.monotonic()
+    window.runner.starting_since = time.monotonic()
     window.refresh()
     drag(table, middle(0), middle(2) + below)
     press(table, Qt.Key.Key_Down)
@@ -311,7 +311,7 @@ def test_remove_all_then_add(window, editing, save_dir):
     show_tracks(window, "", 2)
     assert editing.tracks_page.add_button.text() == "Add to"
     add_to(editing, "default_loop")
-    window.save_button.click()
+    window.foot.save_button.click()
     (event,) = saved_loop(save_dir)
     assert event["level"][0]["level id"] == "track03_1"
     assert event["level"][0]["game mode id"] == "deathmatch"
@@ -329,21 +329,21 @@ def test_unknown_ai_sets_can_be_updated(editing):
 
 
 def test_names_can_be_updated_from_the_notice(window, editing, processes, save_dir):
-    assert window.names_button.isHidden()
+    assert window.notices.names_button.isHidden()
     editing.tree.setCurrentItem(editing.loop_items["other"])
-    window.start_errors = ["Invalid AI set path 'old.aist' for race 1: track01_1"]
+    window.runner.start_errors = ["Invalid AI set path 'old.aist' for race 1: track01_1"]
     processes.append((5, [SERVER]))
-    window.check_server()
+    window.runner.check_server()
     window.refresh()
-    assert not window.names_button.isHidden() and window.names_button.isEnabled()
+    assert not window.notices.names_button.isHidden() and window.notices.names_button.isEnabled()
     processes.clear()
-    window.check_server()
+    window.runner.check_server()
     window.refresh()
-    window.names_button.click()
+    window.notices.names_button.click()
     assert window.tabs.currentWidget() is editing
     assert editing.loops_page.shown_loop == "default_loop"
-    assert window.names_button.isHidden() and window.save_button.isEnabled()
-    window.save_button.click()
+    assert window.notices.names_button.isHidden() and window.foot.save_button.isEnabled()
+    window.foot.save_button.click()
     assert saved_loop(save_dir)[0]["level"][0]["ai set path"] == ALL_CARS
     assert "reported" not in window.notice.text()
 
@@ -371,7 +371,7 @@ def test_missing_files(window, cups, save_dir):
     assert cups.cup_group.childCount() == 0
     (save_dir / FIXTURE.name).unlink()
     window.poll()
-    assert "is missing" in window.notice.text() and window.start_button.isEnabled()
+    assert "is missing" in window.notice.text() and window.bar.start_button.isEnabled()
     assert not window.tabs.isTabEnabled(0)
 
 
@@ -380,11 +380,11 @@ def test_revert_and_lock(window, editing, processes):
     assert window.dirty
     window.reload()
     assert len(editing.loops_page.loop().items) == 3 and not window.dirty
-    window.starting_since = time.monotonic()
+    window.runner.starting_since = time.monotonic()
     window.refresh()
     assert not editing.loops_page.editor.isEnabled() and not editing.new_loop_button.isEnabled()
     assert not editing.loops_page.editor.remove_button.isEnabled()
-    window.starting_since = None
+    window.runner.starting_since = None
     processes.append((5, [SERVER]))
     window.poll()
     assert editing.loops_page.editor.isEnabled()
@@ -401,8 +401,8 @@ def test_use_another_event_loop_while_running(window, editing, console, save_dir
     editing.tree.setCurrentItem(editing.loop_items["second"])
     page.editor.numbers["laps"].setValue(9)
     assert not page.use_button.isEnabled()
-    window.save_button.click()
-    assert window.apply_button.isHidden()  # the server does not run this one
+    window.foot.save_button.click()
+    assert window.foot.apply_button.isHidden()  # the server does not run this one
     answers |= {"event": '"eventId": "track01_1"', "rules": '"laps": 9'}
     page.use_button.click()
     wait_until(lambda: len(typed) == 4)
@@ -426,13 +426,13 @@ def test_place_is_kept_after_saving(window, save_dir, monkeypatch):
     events.tree.setCurrentItem(events.loop_items["mine"])
     events.page.table.selectRow(3)
     events.loops_page.editor.numbers["laps"].setValue(50)
-    window.save_button.click()
+    window.foot.save_button.click()
     assert events.loops_page.shown_loop == "mine" and events.page.table.currentRow() == 3
     assert events.loops_page.editor.numbers["laps"].value() == 50
 
     show_tracks(window, "", 0)
     add_to(events, "mine")
-    window.save_button.click()
+    window.foot.save_button.click()
     assert not window.dirty
     assert events.tracks_page.shown_track == track
     assert events.tracks_page.add_button.text() == "Add to"
@@ -584,7 +584,7 @@ def test_allowed_cars_of_a_race(window, editing, save_dir, monkeypatch):
     assert loop.cars(0) == loop.cars(1) == loop.cars(2) == ("except", {"car01", "car25"})
     editing.page.table.selectRow(1)
     choose("Only the ticked cars", "Blade")
-    window.save_button.click()
+    window.foot.save_button.click()
     assert saved_loop(save_dir)[1]["car restriction"] == [
         {"allowed car type": "car25", "flags": ""}
     ]
@@ -762,11 +762,11 @@ def test_enter_opens_the_settings_only_if_they_can_be_edited(window, editing):
     QApplication.processEvents()
     page = editing.loops_page
     page.table.selectRow(0)
-    window.starting_since = time.monotonic()  # nothing can be edited meanwhile
+    window.runner.starting_since = time.monotonic()  # nothing can be edited meanwhile
     window.refresh()
     page.enter_side()
     assert page.table.isVisible() and not page.editor.isVisible()
-    window.starting_since = None
+    window.runner.starting_since = None
     window.refresh()
     page.enter_side()
     assert page.editor.isVisible() and not page.table.isVisible()
@@ -782,10 +782,10 @@ def test_buttons_of_an_event_loop(window, editing):
     can_wait = (page.generate_button, page.add_button, page.shuffle_button,
                 editing.generate_action, editing.import_action)
     assert all(each.isEnabled() for each in can_wait)
-    window.starting_since = time.monotonic()
+    window.runner.starting_since = time.monotonic()
     window.refresh()
     assert not any(each.isEnabled() for each in can_wait)
-    window.starting_since = None
+    window.runner.starting_since = None
     editing.tracks = []  # there is nothing to make races from
     window.refresh()
     assert not page.generate_button.isEnabled()
@@ -858,7 +858,7 @@ def test_nothing_is_imported_while_the_server_starts(window, editing, chosen, sa
     files, folder, messages = chosen
     (folder / "fast.becl").write_text('{"events": []}', "utf-8")
     files.append(folder / "fast.becl")
-    window.starting_since = time.monotonic()
+    window.runner.starting_since = time.monotonic()
     window.refresh()
     editing.import_files()
     assert "the server is starting" in messages[0] and not (save_dir / "fast.becl").exists()

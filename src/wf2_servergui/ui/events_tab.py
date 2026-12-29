@@ -48,6 +48,7 @@ from wf2_servergui.core.split import make_cup
 from wf2_servergui.core.tracks import Track, weathers
 
 from . import theme
+from .allow import WAIT, allow, follow
 from .context_menu import ContextMenu
 from .cups_page import CupsPage
 from .generator_dialog import GeneratorDialog
@@ -55,7 +56,7 @@ from .keys import DELETE, ENTER, on_key
 from .loops_page import LoopsPage
 from .plain import headed, plain
 from .presets import stored
-from .race_page import RacePage
+from .race_page import FULL, NO_TRACKS, RacePage
 from .reorder import TIP, Reorder
 from .row_button import selected
 from .split_dialog import SplitDialog
@@ -122,12 +123,16 @@ class EventsTab(QWidget):
 
         self.compact = False
         self.entries_menu = QMenu(self)  # what the list on the left has, for a small window
+        self.entries_menu.setToolTipsVisible(True)
         self.entries_menu.aboutToShow.connect(self.fill_entries_menu)
         self.loops_page = LoopsPage(self)
         self.cups_page = CupsPage(self)
         self.tracks_page = TracksPage(self)
         self.reorder = Reorder(
-            self.tree, self.cup_rects, lambda: self.cups_page.shown_cup, self.cups_page.move_cup
+            self.tree,
+            self.cup_rects,
+            lambda: [cup] if (cup := self.cups_page.shown_cup) >= 0 else [],
+            lambda cups, gap: self.cups_page.move_cup(cups[0], gap - (gap > cups[0])),
         )
         self.pages = (self.loops_page, self.cups_page, self.tracks_page)
         self.page: RacePage = self.loops_page  # the visible one
@@ -219,12 +224,14 @@ class EventsTab(QWidget):
                 action.setIcon(item.icon(0))
                 action.triggered.connect(lambda _=False, item=item: self.tree.setCurrentItem(item))
         menu.addSeparator()
-        for action in (self.new_loop_action, self.generate_action):
-            # Not the same action: PySide drops those of a menu that is cleared.
-            menu.addAction(action.text(), action.trigger).setEnabled(action.isEnabled())
-        action = menu.addAction("New cup", self.new_cup_button.click)
-        action.setEnabled(self.new_cup_button.isEnabled())
-        menu.addAction("Import…", self.import_files).setEnabled(not self.locked)
+        for text, source, act in (
+            # Not the same actions: PySide drops those of a menu that is cleared.
+            ("New event loop…", self.new_loop_action, self.new_loop_action.trigger),
+            ("Generate…", self.generate_action, self.generate_action.trigger),
+            ("New cup", self.new_cup_button, self.new_cup_button.click),
+            ("Import…", self.import_action, self.import_action.trigger),
+        ):
+            follow(menu.addAction(text, act), source)
 
     def set_game_data(
         self,
@@ -268,6 +275,7 @@ class EventsTab(QWidget):
         self.loop_group = self.group("Event loops", page, page.show_loops)
         self.new_loop_button = self.plus(self.loop_group, "New event loop")
         menu = QMenu(self.new_loop_button)
+        menu.setToolTipsVisible(True)
         self.new_loop_action = menu.addAction("New event loop…", lambda: self.create(None))
         self.generate_action = menu.addAction("Generate…", lambda: self.generate())
         self.import_action = menu.addAction("Import…", self.import_files)
@@ -441,6 +449,25 @@ class EventsTab(QWidget):
         self.update_buttons()
         self.changed.emit()
 
+    def fill_loops(self, menu: QMenu, act: Callable[[str], None], without: str = "") -> None:
+        """All event loops, the one in use first."""
+        menu.clear()
+        items, active = self.loop_items, self.active_loop()
+        for name in sorted(items.keys() - {without}, key=lambda name: (name != active, name)):
+            menu.addAction(items[name].text(0).replace("&", "&&"), lambda name=name: act(name))
+
+    def add_to(self, target: str, add: Callable[[EventLoop], int]) -> None:
+        """`add` puts races at the end and returns the index of the first."""
+        try:
+            loop = self.open(target)
+        except (OSError, ValueError) as error:
+            self.message.emit(f"{target} cannot be read: {error}")
+            return
+        first, last = add(loop) + 1, len(loop.items)
+        races = f"race {first}" if first == last else f"races {first}-{last}"
+        self.edited()
+        self.message.emit(f"Added to {target} as {races}. Not saved yet.")
+
     def forget_loop(self, name: str) -> None:
         """Its file is gone. The one in use stays in the list."""
         self.loops.pop(name, None)
@@ -497,11 +524,18 @@ class EventsTab(QWidget):
             self.loop_group.removeChild(self.loop_items.pop(old))
         self.show_new_loop(name)
         self.fill_cups()
+        if used and self.running:
+            self.saved(self.cups)
         self.edited()
         self.message.emit(f"Renamed to {name}{', also in its cups' if used else ''}.")
 
     def undone(self, done: list[Undone]) -> None:
-        """Show what a step back has changed. The files have their old contents already."""
+        """Show what a step back or forward has changed. The files are as they should be already."""
+        for each in done:
+            if each.back:
+                name = each.path.stem
+                self.loops[name] = each.back
+                self.loop_items[name] = self.loop_entry(name)
         gone = [each.path.stem for each in done if each.gone]
         for name in gone:  # first all: forgetting one tells the window
             self.loops.pop(name, None)
@@ -768,6 +802,8 @@ class EventsTab(QWidget):
             self.cups.remove(cup)
         try:
             self.cups.save(lambda: self.running)
+            if self.running:
+                self.saved(self.cups)
         except (SaveRefused, OSError, ValueError):
             self.open_cups()
             raise
@@ -841,11 +877,12 @@ class EventsTab(QWidget):
 
     def update_list(self) -> None:
         can_edit = self.cups is not None and not self.locked
-        self.new_loop_button.setEnabled(not self.locked)
-        self.new_loop_action.setEnabled(not self.locked)
-        self.generate_action.setEnabled(not self.locked and bool(self.tracks))
-        self.import_action.setEnabled(not self.locked)
-        self.new_cup_button.setEnabled(can_edit and not self.cups.full)
+        wait = self.locked, WAIT
+        for each in (self.new_loop_button, self.new_loop_action, self.import_action):
+            allow(each, wait)
+        allow(self.generate_action, wait, (not self.tracks, NO_TRACKS))
+        full = self.cups is not None and self.cups.full
+        allow(self.new_cup_button, wait, (self.cups is None, self.cups_error), (full, FULL))
         self.reorder.set_enabled(can_edit)
         for index in range(self.cup_group.childCount()):
             self.cup_group.child(index).setText(1, HANDLE if can_edit else "")

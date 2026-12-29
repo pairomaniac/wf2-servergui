@@ -29,7 +29,7 @@ def test_play_now_and_jump(window, processes, save_dir, monkeypatch):
     events.tracks_page.play_button.click()
     wait_until(lambda: commands[2:] == ["level track10_1"])
     wait_until(lambda: not window.commands.changing)
-    assert "own window" in window.changes.text()
+    assert "own window" in window.foot.changes.text()
     events.tree.setCurrentItem(group(window, 0)[1])  # a loop that is not in use
     assert events.loops_page.jump_button.isHidden()
     assert not shown(events.tracks_page.play_button, events)
@@ -76,7 +76,7 @@ def test_add_all_layouts_of_a_race_type(window, editing, save_dir):
     assert [event.track for event in rows] == [*before, "track01_1", "track02_1"]
     assert [event.mode for event in rows[-2:]] == ["gauntlet", "gauntlet"]
     assert editing.page is editing.tracks_page and types.currentData() == "gauntlet"  # to add more
-    window.save_button.click()
+    window.foot.save_button.click()
     assert len(saved_loop(save_dir)) == len(rows) and not window.dirty
 
 
@@ -185,6 +185,21 @@ def test_the_number_of_layouts_and_the_add_button(window, editing):
     assert page.add_button.isEnabled()
     show_tracks(window, "waypointrace")
     assert page.count.text() == "1 layout"
-    window.starting_since = 0.0
+    window.runner.starting_since = 0.0
     window.refresh()
     assert not page.add_button.isEnabled()
+
+
+def test_a_double_click_needs_a_track_and_an_event_loop(window, editing, save_dir, monkeypatch):
+    opened = []
+    page = editing.tracks_page
+    monkeypatch.setattr(page.add_button, "showMenu", lambda: opened.append(1))
+    show_tracks(window)
+    page.open_add_menu()
+    assert not opened
+    page.table.selectRow(0)
+    page.open_add_menu()
+    assert opened == [1]
+    page.add_button.setEnabled(False)
+    page.open_add_menu()
+    assert opened == [1]

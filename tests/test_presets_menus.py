@@ -32,7 +32,7 @@ def test_presets_of_a_race(window, editing, monkeypatch, errors):
     loop.set_cars(0, ONLY, {"bus"})
     loop.set(0, "flags", "disable tuning | new thing")
     choose(editor.presets, "Save as preset…")
-    assert "Preset Hard & fast is saved: 7 laps" in window.changes.text()
+    assert "Preset Hard & fast is saved: 7 laps" in window.foot.changes.text()
     choose(editor.presets, "Default")
     assert loop.get(0, "bots") == 8 and loop.get(0, "laps") == 3 and loop.cars(0) == (ALL, set())
     assert "new thing" in loop.get(0, "flags") and "tuning" not in loop.get(0, "flags")
@@ -43,8 +43,8 @@ def test_presets_of_a_race(window, editing, monkeypatch, errors):
     assert editor.numbers["bots"].value() == 3 and "disable tuning" in loop.get(1, "flags")
     assert (loop.get(0, "track"), loop.get(1, "track")) == (track, other)
     assert loop.get(1, "laps") == 7
-    assert "Hard & fast is used here: 7 laps" in window.changes.text()
-    assert "3 bots" in window.changes.toolTip() and "only bus" in window.changes.toolTip()
+    assert "Hard & fast is used here: 7 laps" in window.foot.changes.text()
+    assert "3 bots" in window.foot.changes.toolTip() and "only bus" in window.foot.changes.toolTip()
     editor.presets.aboutToShow.emit()
     editor.presets.remove_menu.actions()[0].trigger()
     assert names(editor.presets) == ["Default", "Save as preset…"] and not errors
@@ -167,14 +167,14 @@ def test_presets_go_out_and_come_in(window, editing, tmp_path, monkeypatch, chos
         QMessageBox, "question", lambda *_: QMessageBox.StandardButton.No
     )
     monkeypatch.setattr(QFileDialog, "getSaveFileName", lambda *_: (str(target), ""))
-    window.export_config()
+    window.folder.export_config()
     with zipfile.ZipFile(target) as archive:
         archive.extractall(tmp_path / "out")
     presets.delete("points", "Mine")
     chosen[0].append(tmp_path / "out/wf2-servergui/presets.json")
     editing.import_files()
     assert presets.read("points") == {"Mine": [3]}
-    assert "the preset Mine" in window.changes.text()
+    assert "the preset Mine" in window.foot.changes.text()
 
 
 def test_a_preset_is_replaced_only_after_a_yes(window, cups, monkeypatch):
@@ -213,7 +213,7 @@ def test_a_preset_for_the_selected_races(window, editing):
     assert [loop.get(row, "track") for row in range(3)] == tracks
     assert page.selected_races() == [0, 1, 2] and editor.heading.text() == "3 races"
     assert editor.preset_button.text() == "Long"
-    assert "Long is used in 3 races" in window.changes.text()
+    assert "Long is used in 3 races" in window.foot.changes.text()
     index = table.model().index(1, 0)
     flag = QItemSelectionModel.SelectionFlag
     table.selectionModel().select(index, flag.Deselect | flag.Rows)
@@ -225,7 +225,7 @@ def test_a_preset_for_the_selected_races(window, editing):
     choose(editor.presets, "Default")
     assert [loop.get(row, "laps") for row in range(3)] == [9, 3, 9]
     assert editor.preset_button.text() == "Default"
-    assert "Default is used here" in window.changes.text()
+    assert "Default is used here" in window.foot.changes.text()
     table.selectRow(0)
     assert editor.preset_button.text() == "Long"
     presets.delete("race", "Long")
@@ -245,7 +245,7 @@ def test_allowed_cars_for_the_selected_races(window, editing):
     choose(editor.car_presets, "No buses")
     assert [loop.cars(row) for row in range(3)] == [(EXCEPT, {"bus"})] * 3
     assert page.selected_races() == [0, 1, 2] and editor.cars_button.text() == "No buses"
-    assert "No buses is used in 3 races: All but Bus" in window.changes.text()
+    assert "No buses is used in 3 races: All but Bus" in window.foot.changes.text()
     page.table.selectRow(1)
     assert editor.venue_field.isEnabled()
     choose(editor.car_presets, "Default")
@@ -272,9 +272,27 @@ def test_presets_of_a_cup_are_used_at_once(window, cups):
     editor = cups.cups_page.editor
     choose(editor.point_presets, "Winner")
     assert cups.cups.points(0)[:3] == [50, 0, 0] and editor.points.text() == "50"
-    assert "Winner is used here: 50" in window.changes.text()
+    assert "Winner is used here: 50" in window.foot.changes.text()
     choose(editor.car_presets, "No buses")
     assert cups.cups.cars(0) == (EXCEPT, {"bus"}) and editor.cars_button.text() == "No buses"
     assert list(editor.car_buttons) == ["bus"] and window.dirty
     choose(editor.car_presets, "Default")
     assert cups.cups.cars(0) == (ALL, set()) and editor.rule.isHidden()
+
+
+def test_rename_a_preset(window, editing, monkeypatch):
+    names, refused = ["Fast"], []
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_, **__: (names[0], True))
+    monkeypatch.setattr(QMessageBox, "critical", lambda *args: refused.append(args[2]))
+    editor = editing.loops_page.editor
+    editor.numbers["laps"].setValue(9)
+    editor.presets.save()
+    names[0] = "Quick & short"
+    editor.presets.fill()
+    (action,) = editor.presets.rename_menu.actions()
+    action.trigger()
+    assert list(presets.read("race")) == ["Quick & short"] and not refused
+    assert editor.preset_button.text() == "Quick && short"
+    names[0] = "default"
+    editor.presets.rename("Quick & short")
+    assert "always there" in refused[0] and list(presets.read("race")) == ["Quick & short"]

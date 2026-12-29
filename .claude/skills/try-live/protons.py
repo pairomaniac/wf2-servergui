@@ -12,7 +12,7 @@ for number, (folder, name) in enumerate(protons().items()):
     with Lab(30401 + number) as lab:
         combo = lab.window.settings.proton
         combo.setCurrentIndex(combo.findText(name))
-        lab.window.save_button.click()
+        lab.window.foot.save_button.click()
         lab.proton = Path(folder)  # its wineserver ends what is left
         try:
             lab.start()

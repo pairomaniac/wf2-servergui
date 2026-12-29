@@ -35,6 +35,7 @@ from wf2_servergui.core.privileges import (
 )
 from wf2_servergui.core.server_config import BAN_DURATION
 
+from .allow import WAIT, allow
 from .duration import DAY, DurationBox
 from .keys import DELETE, on_key
 from .plain import plain
@@ -277,19 +278,21 @@ class RolesTab(QWidget):
         """`locked` means that the file cannot be saved. Commands can still work then."""
         self.locked = locked
         can_edit = self.file is not None and (self.can_send or not locked)
-        for widget in (self.role_id, self.role, self.role_add):
+        for widget in (self.role_id, self.role, self.ban_id, self.ban_type, self.permanent):
             widget.setEnabled(can_edit)
-        for widget in (self.ban_id, self.ban_type, self.permanent, self.ban_add):
-            widget.setEnabled(can_edit)
+        wait = not can_edit, WAIT
+        for button in (self.role_add, self.ban_add):
+            allow(button, wait)
         self.minutes.setEnabled(can_edit and not self.permanent.isChecked())
         self.role_remove.follow()
         self.ban_remove.follow()
-        self.role_remove.setEnabled(can_edit and selected(self.roles) >= 0)
+        allow(self.role_remove, wait, (selected(self.roles) < 0, "Select a player"))
         row = selected(self.bans)
-        can_remove = can_edit and row >= 0
-        if can_remove and self.can_send:
-            can_remove = minutes_left(self.file.bans[row].get("unban time point")) is not None
-        self.ban_remove.setEnabled(can_remove)
+        ended = can_edit and self.can_send and row >= 0 and (
+            minutes_left(self.file.bans[row].get("unban time point")) is None
+        )
+        none = row < 0, "Select a player"
+        allow(self.ban_remove, wait, none, (ended, "This ban has ended"))
 
 
 def id_line() -> QLineEdit:

@@ -160,7 +160,15 @@ class Changes:
 
     def do_race_move(self):
         self.races(0)
-        self.loops.move_race(0, 2)
+        self.loops.move_races([0], 3)
+
+    def do_races_move(self):
+        self.races(0, 1)
+        self.loops.move_races([0, 1], 3)
+
+    def do_races_add_to(self):
+        self.races(0, 1)
+        self.loops.add_to("spare")
 
     def do_race_add(self):
         self.window.tabs.setCurrentWidget(self.events)
@@ -240,8 +248,8 @@ def prepare(window, save_dir):
         window.roles.file.set_role(76561200000000001 + number, "vip")
     events.edited()
     game = events.tracks, dict(events.ai_sets), {"car01": "Slayer"}, dict(events.damage)
-    window.save_button.click()
-    assert not window.dirty, window.changes.text()
+    window.foot.save_button.click()
+    assert not window.dirty, window.foot.changes.text()
     events.set_game_data(save_dir, *game)
     window.refresh()
     return game
@@ -262,9 +270,11 @@ def check(window, steps=None):
         problems += file.problems()
     problems += window.settings.problems()
     assert window.dirty == dirty
-    assert window.revert_button.isEnabled() == dirty
-    assert window.undo_button.isEnabled() == bool(window.history.steps)
-    assert window.save_button.isEnabled() == (dirty and not problems), problems
+    assert window.foot.revert_button.isEnabled() == dirty
+    assert window.foot.undo_button.isEnabled() == bool(window.history.steps)
+    assert window.foot.save_button.isEnabled() == (dirty and not problems), problems
+    assert window.foot.redo_button.isEnabled() == bool(window.history.undone)
+    assert not unexplained(window)
     if steps is not None:
         assert len(window.history.steps) == steps, (len(window.history.steps), steps)
     for combo in window.findChildren(QComboBox):
@@ -274,6 +284,24 @@ def check(window, steps=None):
     after = fields(window)
     old = [str(each)[:300] for each in before if each not in after]
     assert after == before, f"shown {old}, right {[str(e)[:300] for e in after if e not in before]}"
+
+
+def unexplained(window):
+    """Grey buttons and menu entries that do not say why."""
+    found = []
+    menus = [
+        button.menu() for button in window.findChildren(QPushButton)
+        if button.menu() and button.isEnabled() and button.isVisible()
+    ]
+    for each in (*window.findChildren(QPushButton), *(a for m in menus for a in m.actions())):
+        button = isinstance(each, QPushButton)
+        if each.isEnabled() or not each.isVisible() or not each.text():
+            continue
+        if button and each.isEnabledTo(each.parentWidget()):  # all around it is grey
+            continue
+        if not each.toolTip() or each.toolTip() == each.text().rstrip("…"):
+            found.append(each.text())
+    return found
 
 
 def fields(window):

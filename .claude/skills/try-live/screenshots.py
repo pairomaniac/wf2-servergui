@@ -126,7 +126,7 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     roles.ban_add.click()
     if not events.loops_page.ai_button.isHidden():
         events.loops_page.ai_button.click()
-    window.save_button.click()
+    window.foot.save_button.click()
     events.tree.setCurrentItem(events.loop_items["default_loop"])
     events.page.table.selectRow(1)
     window.resize(1200, 760)  # room for the name of the loop and the layouts
@@ -176,12 +176,12 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     window.resize(1200, WINDOW.height())
     log = window.log.reader
     log.address, log.reachable, log.players = "203.0.113.5:30100", True, {"1", "2", "3", "4", "5"}
-    window.state_text = "Running (online)"
+    window.runner.state_text = "Running (online)"
     window.refresh()
     lab.wait(0.3)
     window.refresh()
-    window.addresses.local_text.setText("192.168.1.20:30100")
-    bar = window.stop_button.parentWidget()
+    window.bar.addresses.local_text.setText("192.168.1.20:30100")
+    bar = window.bar
     save(lab, Part(window, [], QRect(bar.mapTo(window, QPoint(0, 0)), bar.size())),
          out / "running.png")
     log.address, log.reachable, log.players = "", None, set()
@@ -192,7 +192,7 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     tracks = events.tracks_page
     ids = [track.id for track in tracks.shown_tracks]
     tracks.table.selectRow(ids.index("track12_1"))  # Dalsbanen: its map has two routes
-    window.message = ""
+    window.foot.message = ""
     half_picture(lab, tracks.side, out / "play-now.png", 448)
     window.commands.read_race()
     assert lab.until(lambda: window.commands.race_dialog.old, 15), "the server did not answer"
@@ -239,7 +239,7 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     page, editor = events.loops_page, events.loops_page.editor
     page.table.selectRow(4)
     editor.use_preset(hard)
-    window.save_button.click()
+    window.foot.save_button.click()
     half_picture(lab, page.side, out / "presets.png", 390, editor.preset_button)
     page.select_races([2, 3, 4, 5, 6], 2)
     half_picture(lab, page.side, out / "several-races.png", 390)

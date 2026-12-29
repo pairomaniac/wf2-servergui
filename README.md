@@ -165,11 +165,12 @@ Select a race to change its track, race type, laps, time limit, cars, bots,
 damage and rules. Select several with Ctrl or Shift, or all with Ctrl+A, and a
 change goes to all of them. **Mixed** stands where they differ.
 
-At the bottom, **Undo** takes back your last change and **Revert all** drops
-everything since the last save. Both work on every tab.
+Drag races to move them. **Shuffle** puts them all in a random order. **Add to**
+above their settings copies them to another event loop.
 
-Drag a race to move it. **Shuffle** puts them all in a random order. Press F1
-for the keyboard shortcuts.
+At the bottom, **Undo** takes back your last change and **Redo** makes it again.
+**Revert all** drops everything since the last save. All three work on every
+tab. Press F1 for the keyboard shortcuts.
 
 ### Presets
 
@@ -186,6 +187,7 @@ Presets keep settings that you want to use again. There are three kinds:
 
 Click the button and pick one. It is used at once, for all races that are
 selected. **Choose cars** and **Edit points** in the same menu set them by hand.
+**Rename** and **Delete** are there too.
 
 ### Generate
 
@@ -204,7 +206,8 @@ Select **Event loops** or **Cups** on the left to see **Import**. It opens:
 - `presets.json` from an export of this app
 
 **Duplicate** in the **⋯** menu makes a second one from the loop you are looking at.
-**Rename** changes its name, also in the cups that use it.
+**Rename** changes its name, also in the cups that use it. Both this and
+**Delete** work while the server runs, except for the event loop in use.
 **Reset** in the **⋯** menu of `default_loop` and of **Cups** brings back what
 comes with the server.
 
@@ -332,9 +335,9 @@ server's files. The newest 20 of each file are kept.
 **Backups** under **Settings** puts one back while the server is stopped. A
 deleted event loop can come back that way too.
 
-### Launch, export and reset
+### Launch, export, import and reset
 
-<img src="assets/readme/launch-export-reset.png" alt="The sections of the settings with the launch parameters and with the buttons Export, Backups and Reset server" width="100%" />
+<img src="assets/readme/launch-export-reset.png" alt="The sections of the settings with the launch parameters and with the buttons Export, Import, Backups and Reset server" width="100%" />
 
 **Extra parameters** under **Settings** are added when the app starts the
 server. The whole command is shown below them.
@@ -343,11 +346,15 @@ server. The whole command is shown below them.
 bans and your presets into one zip file. It asks whether to include the server
 password. The Steam IDs of roles and bans are always included.
 
-The zip holds a `Wreckfest 2` folder laid out like the server's own. To use it
-again, stop the server and unpack it where that folder is:
-`%LOCALAPPDATA%` on Windows, or `AppData/Local` in the server's Proton prefix.
-Your presets are in `wf2-servergui/presets.json` in the zip. **Import** on the
-**Events** tab adds them to the ones you have.
+**Import** beside it brings all of that back, also on another computer. Stop the
+server first.
+
+- Files with the same name are replaced. Copies of the old ones go to the
+  backups.
+- Your other event loops stay, and the presets are added to yours.
+- If the zip has no server password, yours stays.
+
+On a new computer start the server once before, so that its folder is there.
 
 **Reset server** under **Settings** starts over with the server's own settings,
 `default_loop` and cups. The old files go to the backups. Your other event

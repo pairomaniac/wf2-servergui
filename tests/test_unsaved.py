@@ -39,14 +39,14 @@ def test_each_change(window, ready, save_dir, name):
         wander(window, random.Random(name))
         check(window, 1)
         if end == "undo":
-            window.undo_button.click()
+            window.foot.undo_button.click()
         elif end == "revert":
-            ready.press(window.revert_button)
-        elif window.save_button.isEnabled():
-            ready.press(window.save_button)
+            ready.press(window.foot.revert_button)
+        elif window.foot.save_button.isEnabled():
+            ready.press(window.foot.save_button)
             on_disk(window, save_dir)
         else:
-            assert name == "cup_new" and "no races" in window.changes.text()
+            assert name == "cup_new" and "no races" in window.foot.changes.text()
             break
         assert not state(window)
         check(window, 0)
@@ -77,7 +77,7 @@ def test_a_change_and_back_is_none(window, ready, place):
         flags = "disable class d | disable tuning | disable class b"
         ready.events.open("default_loop").set(row, "flags", flags)
     ready.events.edited()
-    window.save_button.click()
+    window.foot.save_button.click()
     if place == "races":
         ready.races(1, 2)  # from Mixed there is no way back but Undo
         root = ready.loops.editor
@@ -112,10 +112,10 @@ def test_flipping_a_preset_and_back_is_no_change(window, ready):
     for name in ("New", "Mine"):
         editor.presets.use(name, presets.read("race")[name])
         assert window.dirty == (name == "New")
-    assert not window.revert_button.isEnabled() and not window.save_button.isEnabled()
-    window.undo_button.click()  # one step back is still the other preset
+    assert not window.foot.revert_button.isEnabled() and not window.foot.save_button.isEnabled()
+    window.foot.undo_button.click()  # one step back is still the other preset
     assert window.dirty and editor.numbers["laps"].value() == 9
-    window.undo_button.click()
+    window.foot.undo_button.click()
     assert not window.dirty and not window.history.steps
 
 

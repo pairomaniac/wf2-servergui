@@ -115,12 +115,16 @@ CI fails if the committed launcher is not validly signed, or is older than its s
 ## How it fits together
 
 `MainWindow` (`ui/main_window.py`) holds everything together. The tabs change the opened files in memory and tell the
-window. The window saves, and talks to the server.
+window. The window saves them.
+
+- **Parts of the window:** `top_bar.py`, `notices.py` and `foot.py` are what is around the tabs. `server_runner.py` starts
+  and stops the server and knows its state. `save_folder.py` has export, import, backups and reset.
 
 - **Files:** `JsonFile` in `core/files.py` loads, checks and saves. `ServerConfig`, `CupFile`, `EventLoop` and
   `PrivilegeFile` build on it. They change the loaded data in place, so unknown keys stay.
 - **Every second** `MainWindow.poll` looks for the server, reads its log and checks the files for changes. `refresh` then
   sets all buttons and texts from the current state. Change the state and call it, instead of changing a button.
+  `allow` in `ui/allow.py` makes a button usable or grey, with the reason.
 - **Running server:** `core/control.py` runs `console.exe`, which types into the server's console and reads the answer.
   `core/live.py` changes the race, `core/live_config.py` the settings and `core/players.py` the players.
 - **Slow work** goes through `Background.run` (`ui/background.py`), so that the window does not freeze.

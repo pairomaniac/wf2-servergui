@@ -20,13 +20,13 @@ class Reorder(QObject):
         self,
         view: QAbstractItemView,
         rects: Callable[[], list[QRect]],  # of the rows that can move, in the viewport
-        current: Callable[[], int],  # the selected one, or -1
-        move: Callable[[int, int], None],  # from, to
+        selected: Callable[[], list[int]],
+        move: Callable[[list[int], int], None],  # these, in front of that row
     ) -> None:
         super().__init__(view)
-        self.view, self.rects, self.current, self.move = view, rects, current, move
+        self.view, self.rects, self.selected, self.move = view, rects, selected, move
         self.enabled = False
-        self.source = -1  # the pressed row
+        self.source: list[int] = []  # the pressed row, and the others if it is one of several
         self.gap = -1  # it lands before this row, once it is dragged
         self.count = 0
         self.start = self.mouse = QPoint()
@@ -50,9 +50,16 @@ class Reorder(QObject):
             self.stop()
 
     def step(self, step: int) -> None:
-        source, count = self.current(), len(self.rects())
-        if self.enabled and source >= 0 and 0 <= source + step < count:
-            self.move(source, source + step)
+        rows = self.selected()
+        if self.enabled and rows:
+            gap = rows[0] - 1 if step < 0 else rows[-1] + 2
+            self.put(rows, min(max(gap, 0), len(self.rects())))
+
+    def put(self, rows: list[int], gap: int) -> None:
+        """Not if they are there already."""
+        together = rows == list(range(rows[0], rows[0] + len(rows)))
+        if not (together and rows[0] <= gap <= rows[-1] + 1):
+            self.move(rows, gap)
 
     def eventFilter(self, watched: QObject, event: QEvent) -> bool:  # noqa: N802
         kind = event.type()
@@ -66,16 +73,18 @@ class Reorder(QObject):
             plain = event.modifiers() == Qt.KeyboardModifier.NoModifier  # else it selects several
             if self.enabled and plain and event.button() == Qt.MouseButton.LeftButton:
                 self.press(event.position().toPoint())
-        elif kind == QEvent.Type.MouseMove and self.source >= 0:
+        elif kind == QEvent.Type.MouseMove and self.source:
             self.drag(event.position().toPoint())
             return True  # or the selection follows the mouse
-        elif kind == QEvent.Type.MouseButtonRelease and self.source >= 0:
+        elif kind == QEvent.Type.MouseButtonRelease and self.source:
             self.drop()
         return False
 
     def press(self, position: QPoint) -> None:
-        rects = self.rects()
-        self.source = next((n for n, rect in enumerate(rects) if rect.contains(position)), -1)
+        """The view has not changed the selection yet."""
+        rects, selected = self.rects(), self.selected()
+        pressed = [row for row, rect in enumerate(rects) if rect.contains(position)][:1]
+        self.source = selected if pressed and pressed[0] in selected else pressed
         self.count, self.start = len(rects), position
 
     def drag(self, position: QPoint) -> None:
@@ -114,17 +123,16 @@ class Reorder(QObject):
         source, gap = self.source, self.gap
         same = len(self.rects()) == self.count
         self.stop()
-        target = gap - 1 if gap > source else gap
-        if gap >= 0 and same and self.enabled and target != source:
+        if gap >= 0 and same and self.enabled:
             # Not inside the event: the move makes the list again.
-            QTimer.singleShot(0, self, lambda: self.finish(source, target))
+            QTimer.singleShot(0, self, lambda: self.finish(source, gap))
 
-    def finish(self, source: int, target: int) -> None:
+    def finish(self, rows: list[int], gap: int) -> None:
         if self.enabled and len(self.rects()) == self.count:
-            self.move(source, target)
+            self.put(rows, gap)
 
     def stop(self) -> None:
-        self.source = self.gap = -1
+        self.source, self.gap = [], -1
         self.timer.stop()
         self.line.hide()
         self.view.viewport().unsetCursor()

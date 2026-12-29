@@ -53,6 +53,15 @@ def save(kind: str, name: str, value: Any) -> None:
     _write(data)
 
 
+def rename(kind: str, old: str, new: str) -> None:
+    """Raises OSError, or ValueError if the name does not do or is taken."""
+    if new in read(kind):
+        raise ValueError(f"{new} exists already.")
+    value = read(kind)[old]
+    save(kind, new, value)
+    delete(kind, old)
+
+
 def delete(kind: str, name: str) -> None:
     """Raises OSError or ValueError."""
     data = _load()
@@ -70,12 +79,19 @@ def is_file(source: Path) -> bool:
 
 
 def bring(source: Path) -> list[str]:
-    """Add the presets of another file. Returns the names of the new ones.
+    """Add the presets of another file. Raises OSError or ValueError."""
+    return add(source.read_bytes())
+
+
+def add(raw: bytes) -> list[str]:
+    """Add the presets in the contents of another file. Returns the names of the new ones.
 
     One with a name that is taken gets a number, unless it is the same. Raises OSError or
     ValueError.
     """
-    found, data, new = json.loads(source.read_text("utf-8-sig")), _load(), []
+    found, data, new = json.loads(raw.decode("utf-8-sig")), _load(), []
+    if not isinstance(found, dict):
+        raise ValueError("it has no presets")
     for kind in DEFAULTS:
         theirs = found.get(kind)
         if not isinstance(theirs, dict):

@@ -1,10 +1,8 @@
-"""Export the config, unpack the zip as the README says and start a server from it."""
+"""Export the config, import it into the files of a new server and start that."""
 
-import shutil
 import sys
-import zipfile
 
-from lab import Lab
+from lab import REPO, Lab
 from PySide6.QtWidgets import QFileDialog, QMessageBox
 
 from wf2_servergui.core.settings import Settings, save_settings
@@ -29,20 +27,23 @@ with Lab(30393) as lab:
     events.tree.setCurrentItem(events.loop_items["default_loop"])
     events.page.table.selectRow(0)
     events.loops_page.editor.numbers["laps"].setValue(17)
-    window.save_button.click()
+    window.foot.save_button.click()
 
     exported = lab.root / "export.zip"
     QFileDialog.getSaveFileName = lambda *_: (str(exported), "")
     QMessageBox.question = lambda *_: QMessageBox.StandardButton.Yes
     window.settings.export_button.click()
     window.close()
-    shutil.move(lab.save, lab.root / "old")
-    with zipfile.ZipFile(exported) as file:
-        print("in the zip:", *file.namelist())
-        file.extractall(lab.root / "new")
-    (lab.save,) = (lab.root / "new").iterdir()
+    first, lab.save = lab.save, lab.root / "new"
+    lab.save.mkdir()
+    usual = REPO / "tests/fixtures/server_config.scnf"
+    (lab.save / usual.name).write_bytes(usual.read_bytes())
     save_settings(Settings(save_dir=str(lab.save), proton_dir=str(lab.proton)))
     lab.open()
+    QFileDialog.getOpenFileName = lambda *_: (str(exported), "")
+    lab.window.settings.import_button.click()
+    print(lab.window.foot.changes.text())
+    assert {p.name for p in first.glob("*.becl")} == {p.name for p in lab.save.glob("*.becl")}
     lab.start()
     config = lab.say("print_config")
     results = {

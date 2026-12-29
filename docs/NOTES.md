@@ -86,7 +86,7 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   do. Message boxes for errors have the same two parts (`headed`). Problems have a red edge. Four can
   be closed: names that could not be read, damaged settings, a server that stopped by itself, and one that is not
   reachable.
-- *Save*, *Undo* and *Revert all* cover the same: every change that waits for Save, on all tabs. Looking at another tab
+- *Save*, *Undo*, *Redo* and *Revert all* cover the same: every change that waits for Save, on all tabs. Looking at another tab
   or entry changes nothing. `tests/unsaved.py` has every kind of change.
 - *Save* writes all of them. *Revert all* drops all of them. It asks first and names the files.
 - Files are compared by what they mean to the server (`JsonFile.same`). The order of flags or cars, a missing value that
@@ -94,9 +94,11 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   hand leaves nothing to save.
 - *Undo* takes back one change, up to 100 of them (`core/history.py`), and goes to where it was.
   - What is typed into one field is one step, until the field is left.
-  - Ctrl+Z in a field of the Server, Events and Settings tabs does the same, instead of the field's own.
-  - It covers what is not saved. Saving a file or reading it again ends its steps. There is no redo.
-  - An event loop that was generated or split off, and never saved, goes away again.
+  - *Redo* makes it again, until something else is changed.
+  - Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z in a field of the Server, Events and Settings tabs do the same, instead of the
+    field's own.
+  - They cover what is not saved. Saving a file or reading it again ends its steps.
+  - An event loop that was generated or split off, and never saved, goes away again. *Redo* brings it back.
 - The notice about reachability names this computer's local address (`core/network.py`). Nothing is sent to find it.
 - Nothing that the user works on moves when something comes or goes. `test_nothing_moves` checks this at two window sizes.
   - Problems and the first steps are under the top bar. All other notices are above the bottom bar, because they can come
@@ -127,7 +129,10 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   themes (`test_contrast`). Grey text of what cannot be used and hints in empty fields have less.
 - The keys are listed in `ui/keys.py`, which the window behind F1 shows. Keys that change something work only in the
   list that has the focus, so that Backspace in a field removes nothing.
-- One word for one action: *Duplicate* and *Delete* for races, cups and event loops, and *Rename…* for the last two. The
+- What is grey says why in its tooltip. `allow` in `ui/allow.py` sets both together, so use it instead of `setEnabled`
+  for buttons and menu entries. `tests/test_grey.py` looks for ones without a reason.
+- One word for one action: *Duplicate* and *Delete* for races, cups and event loops, and *Rename…* for the last two. *Add
+  to* puts tracks or races at the end of an event loop. The
   menu says what it is about, so the entry does not. "…" means that a question or a window follows. *Remove* is for a
   role or a ban, which someone has, and for the shortcut. *Copy* is for the clipboard.
 - Several races can be selected, and everything in their settings is for all of them. Only the track is for one race.
@@ -179,11 +184,17 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
 - *Reset server* moves `server_config.scnf`, `default_loop.becl` and `server_cup_config.ccnl` into `backups`
   (`core/reset.py`). Other event loops, roles and bans stay. The mode goes to *Local*, because the password is gone too.
 - *Export* packs the files as they are on disk, so it waits until changes are saved. The backups and the log are left
-  out. It asks before it includes the password. The app does not import the zip: it is unpacked by hand, and *Import…* on
-  the *Events* tab takes single files from it. The zip has the layout of the save folder, in a folder named
+  out. It asks before it includes the password. The zip has the layout of the save folder, in a folder named
   `Wreckfest 2`. It includes `telemetry/config.json` and the mod list, which the app does not edit.
-  The presets are in `wf2-servergui/presets.json`, outside that folder, because the server does not read them. *Import…*
-  adds them. A preset whose name is taken by another one gets a number, and nothing is replaced.
+  The presets are in `wf2-servergui/presets.json`, outside that folder, because the server does not read them.
+- *Import…* beside it takes such a zip back (`core/export.py`). The server must be stopped and all changes saved. *Import…*
+  on the *Events* tab takes single files from an unpacked one.
+  - It takes only the files that *Export* packs, and only from their own places in the zip.
+  - All files are read first. An event loop that cannot be read is left out and named. With another damaged file nothing
+    is imported.
+  - The files that are replaced become backups. If one cannot be written, all are put back as they were.
+  - Without a password in the zip the old one stays, or the server would be open to everyone.
+  - The presets are added. One whose name is taken by another gets a number, and nothing is replaced.
 
 ## Server settings while it runs
 
@@ -304,8 +315,10 @@ On Windows, use the full path of each process.
 - Unknown flags stay in their race when a flag is changed. They are named under *Allowed*.
 - *Rename…* of a cup is the same as typing its name in the settings.
 - *Rename…* of an event loop renames the file at once, and saves the new name in the cups and the settings that use it
-  (`rename_loop` in `core/cups.py`). The old file goes last, so an error on the way leaves no cup without its races. It
-  waits until the server is stopped and these files have no other changes.
+  (`rename_loop` in `core/cups.py`). The old file goes last, so an error on the way leaves no cup without its races.
+  These files must have no other changes.
+- While the server runs, any event loop but the one in use can be renamed or deleted. The server has the races of its cups
+  in memory (FORMATS.md), so a cup goes on without its file. *Apply now* then tells the server about the cups.
 - The race types on offer are the ones that the track's file allows (FORMATS.md, *Event*). The file of a racing or derby
   layout does not name them, so the app holds those lists itself. A type without a name in the app shows its id and
   "(unknown)".
@@ -445,11 +458,11 @@ Events and cups have three parts:
 - Left: event loops, cups and *Tracks*, with **+** beside the first two headings.
 - Middle: the list of races. Rules are a second line under a race, only where the race has any. A special race type has
   its own colour, on the text and as a strip at the row's edge.
-- Right: the settings of the selected race or cup. A race has *Duplicate* and *Delete* at the top. A cup has
+- Right: the settings of the selected race or cup. A race has *Add to*, *Duplicate* and *Delete* at the top. A cup has
   its points as bars, and its cars as names that can be removed.
 
 Races and cups have a handle and are dragged into order, or moved with Alt+Up and Alt+Down. A line shows where the race
-lands.
+lands. Several selected races move together, and are beside each other then.
 
 Server: *Identity*, *Network and log* and *Lobby*, the flags beside them, *Moderation* below. Roles & Bans: the two lists
 side by side, with the fields to add someone above each. *Remove* lies on the selected row. In a narrow window the

@@ -26,6 +26,8 @@ from wf2_servergui.core.cups import MAX_CUPS, SAFE_RACES
 from wf2_servergui.core.events import EventLoop
 from wf2_servergui.core.split import LEFT_OVER, PICKS, RANDOM, SHORTER, loses_cars, split
 
+from .allow import allow
+from .plain import plain
 from .race_fields import fill
 from .section import PADDING, ROWS, Dropdown, SidePanel, labelled, resize_to, roomy
 from .title import Title
@@ -226,4 +228,4 @@ class SplitDialog(QDialog):
         self.heading.setText(f"{total} race{'' if total == 1 else 's'} in {count} "
                              f"cup{'' if count == 1 else 's'}")
         self.make_button.setText(f"Make {count} cup{'' if count == 1 else 's'}")
-        self.make_button.setEnabled(not problem)
+        allow(self.make_button, (problem, plain(problem)))

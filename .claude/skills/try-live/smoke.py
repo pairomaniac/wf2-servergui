@@ -12,7 +12,7 @@ with Lab(30391, files={"default_loop.becl": {"events": RACES}}) as lab:
     events = lab.window.events
     lab.window.server.name.setText("Renamed")
     lab.window.server.name.textEdited.emit("Renamed")
-    lab.window.save_button.click()
+    lab.window.foot.save_button.click()
     lab.start()
     print("started:", lab.levels)
     print("name kept:", "Renamed" in lab.say("name"))
@@ -25,6 +25,6 @@ with Lab(30391, files={"default_loop.becl": {"events": RACES}}) as lab:
     print("play now:", lab.until(lambda: len(lab.levels) > before, 10), lab.levels[-1])
     lab.window.close()
     lab.open()
-    print("reopened, running:", lab.window.running)
+    print("reopened, running:", lab.window.runner.running)
     lab.stop()
     print("stopped")

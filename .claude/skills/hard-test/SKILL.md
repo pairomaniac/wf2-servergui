@@ -19,12 +19,13 @@ It works in the sandbox and takes about a minute: 120 sessions in six processes,
 - `test_spam.py` clicks, types, drags, resizes, saves, and starts and stops a pretended server at random. After each step
   it fails on any error in a button's code, if the list and the settings are about different races, or if a file could
   not be saved as JSON. It uses the fixtures of `tests/conftest.py`, so all files are in a temporary folder.
-- It also presses *Undo*. When nothing is left to undo, every file must be as it is on the disk.
+- It also presses *Undo* and *Redo*. When nothing is left to undo, every file must be as it is on the disk.
 - It also imports good and broken files at random, and splits event loops into cups. Each race must be in one cup.
-- `test_pairs.py` is about Save, Undo and Revert. It makes every two kinds of change after each other, looks at other tabs
+- `test_pairs.py` is about Save, Undo, Redo and Revert. It makes every two kinds of change after each other, looks at other tabs
   and entries in between, and ends with each of the three. Then it does the same in long random orders. After each step
-  the files, the buttons and the fields must agree, and each Undo must lead to exactly the state before.
+  the files, the buttons and the fields must agree, and each Undo and Redo must lead to exactly the state before or after.
   A new kind of change belongs in `tests/unsaved.py`, as a `do_` method. `tests/test_unsaved.py` then has it too.
+- Both also look for buttons and menu entries that are grey without a reason in their tooltip.
 - `test_damaged.py` opens event loops and cups with one value replaced by something odd, for 20 seconds. A failure names
   the seed, the file and the value.
 - `test_text.py` opens every page at three window sizes and four font sizes and names text that does not fit.

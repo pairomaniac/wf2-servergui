@@ -39,7 +39,7 @@ def change_settings(lab):
     page.countdown.setValue(45)
     page.flags["leader enabled"].toggle()
     wanted, levels = {**window.config.net, **window.config.game}, len(lab.levels)
-    window.save_button.click()
+    window.foot.save_button.click()
     lab.until(lambda: not window.commands.applying, 20)
     now = config(lab)
     for key in ("name", "password", "countdown time", "flags"):
@@ -53,12 +53,12 @@ def change_loop(lab):
     events.tree.setCurrentItem(events.loop_items["default_loop"])
     events.page.table.selectRow(0)
     events.loops_page.editor.numbers["laps"].setValue(9)
-    window.save_button.click()
+    window.foot.save_button.click()
     check("the server has the old race until Apply now", "Laps: 9" not in lab.say("eventloop list"))
-    window.apply_button.click()
+    window.foot.apply_button.click()
     lab.until(lambda: not window.commands.changing, 20)
     check("and then the new one", "Laps: 9" in lab.say("eventloop list"))
-    check("Apply now is gone", window.apply_button.isHidden())
+    check("Apply now is gone", window.foot.apply_button.isHidden())
 
 
 def import_cup(lab, folder):
@@ -70,8 +70,8 @@ def import_cup(lab, folder):
     QMessageBox.exec = lambda box: next(b for b in box.buttons() if "Add" in b.text()).click()
     events.import_files()
     number = len(events.cups.items)
-    window.save_button.click()
-    window.apply_button.click()
+    window.foot.save_button.click()
+    window.foot.apply_button.click()
     lab.until(lambda: not window.commands.changing, 20)
     lab.say(f"cup start {number}")
     lab.wait(5)

@@ -39,7 +39,7 @@ It changes nothing in the repository. Each line begins with `ok` or `LOOK`. The 
 `tests/test_conditions.py` runs with all tests, also in CI: files made by the newest release, a full disk, a locked file,
 two windows, and only a keyboard. Look at what a new feature needs there.
 
-At the same time or after it, with real servers: `smoke.py`, `running.py`, `restore.py` and `protons.py` of `try-live`,
+At the same time or after it, with real servers: `smoke.py`, `running.py`, `restore.py`, `manage.py` and `protons.py` of `try-live`,
 `every_race.py` of `hard-test`, `tools/check_server.py`, and `release.sh check TAG` for the newest release.
 
 ## 3. Find out what the scripts cannot
@@ -54,7 +54,7 @@ races, *Save*, *Start server*. Compare each step and name with what the window h
 
 **Security.** This is a small desktop app that opens no port of its own. Only four things can do harm. Look at what has
 changed in them since the last release, and stop there:
-- *Files and names from others*: event loops, cups, presets, chat and player names. Tests cover paths that lead out of
+- *Files and names from others*: event loops, cups, presets, zips of an export, chat and player names. Tests cover paths that lead out of
   the folder, HTML in names, chat that looks like a line of the server, and damaged files. Does new code use
   `stays_inside`, `plain` and the console's own checks?
 - *The password and Steam IDs*: tests cover error texts, the log and exports. Is there a new place that shows, logs or

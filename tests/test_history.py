@@ -103,3 +103,53 @@ def test_the_parts_of_other_files_follow(save_dir):
     before = len(roles.roles)
     roles.set_role(76561200000000002, "vip")
     assert len(roles.data["roles"]) == before + 1
+
+
+def test_redo(loop, tmp_path):
+    history = History()
+    history.reset([loop])
+    new = EventLoop(tmp_path / "new.becl", {"events": []})
+    new.append_default()
+    loop.set(1, "bots", 7)
+    history.record([loop, new])
+    loop.remove(0)
+    history.record([loop, new])
+    history.undo()
+    history.undo()
+    history.record([loop])  # the new one is gone
+    assert len(history.undone) == 2 and not history.steps
+    done = {each.path.name: each for each in history.redo()}
+    assert done["new.becl"].back is new and done["races.becl"].item == 1
+    history.record([loop, new])
+    assert bots(loop) == [0, 7, 2] and len(history.undone) == 1
+    history.redo()
+    assert bots(loop) == [7, 2] and len(history.steps) == 2 and not history.undone
+    history.undo()
+    loop.set(2, "bots", 5)
+    history.record([loop, new])
+    assert not history.undone  # another change was made instead
+
+
+def test_nothing_to_redo_after_a_save(loop):
+    history = History()
+    history.reset([loop])
+    for value in (4, 5):
+        loop.set(0, "bots", value)
+        history.record([loop])
+    history.undo()
+    loop.save(lambda: False)
+    history.record([loop])
+    assert not history.steps and not history.undone
+
+
+def test_a_new_file_of_that_name_ends_the_redo(loop, tmp_path):
+    history = History()
+    history.reset([])
+    path = tmp_path / "new.becl"
+    new = EventLoop(path, {"events": []})
+    new.append_default()
+    history.record([new])
+    history.undo()
+    path.write_text('{"events": []}', "utf-8")
+    history.record([EventLoop(path)])
+    assert not history.undone

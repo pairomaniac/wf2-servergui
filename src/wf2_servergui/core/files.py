@@ -296,6 +296,15 @@ class ListFile(JsonFile):
         self.items.insert(target, self.items.pop(index))
         drop_count(self.items)
 
+    def gather(self, indexes: list[int], gap: int) -> int:
+        """Put these items together, in front of the item `gap`. Returns where the first is now."""
+        chosen = [self.items[index] for index in indexes]
+        first = gap - sum(index < gap for index in indexes)
+        rest = [item for index, item in enumerate(self.items) if index not in indexes]
+        self.items[:] = rest[:first] + chosen + rest[first:]
+        drop_count(self.items)
+        return first
+
     def limits(self, field: str) -> tuple[int, int]:
         low, high = self.LIMITS[field]
         return low, high if self.strict else UNTESTED_LIMIT

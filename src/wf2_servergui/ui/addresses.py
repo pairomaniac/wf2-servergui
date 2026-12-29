@@ -9,6 +9,7 @@ from PySide6.QtWidgets import QGridLayout, QLabel, QPushButton, QWidget
 from wf2_servergui.core import network
 
 from . import theme
+from .allow import allow
 from .background import Background
 from .plain import plain
 
@@ -99,7 +100,7 @@ class Addresses(QWidget):
         text = letters.elidedText(text, Qt.TextElideMode.ElideRight, room)
         self.public_text.setText("looking…" if self.looking else text)
         self.show_button.setText("Hide" if self.shown else "Show")
-        self.copy_local.setEnabled(bool(self.local))
+        allow(self.copy_local, (not self.local, "The address is not known"))
         for widget in (self.local_text, self.public_text, self.show_button):
             widget.setVisible(self.wide)
 
