@@ -167,6 +167,7 @@ Each of these has happened here.
   window and the launcher use it. A new icon means a new launcher, which must be signed again.
 - `assets/readme/`: screenshots with made-up names and IDs. `try-live/screenshots.py` takes them, in two kinds: over the
   full width, or two of the same size beside each other.
-- `docs/reference/`: not in the repository. Bugbear's guide comes from the game's folder.
+- `docs/reference/`: not in the repository. Bugbear's guide comes from the game's folder. `VALVE_STEAMID.pdf` is
+  https://developer.valvesoftware.com/wiki/SteamID, which explains the numbers in `core/privileges.py`.
 - `CLAUDE.md`, `.claude/`: instructions, settings and skills for Claude Code.
 - `tests/`: pytest. `tests/fixtures/` holds server files with dummy values.

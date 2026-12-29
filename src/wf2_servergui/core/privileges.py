@@ -107,4 +107,4 @@ def parse_steam_id(text: str) -> int:
     text = text.strip()
     if text.isascii() and text.isdecimal() and len(text) == 17 and int(text) > FIRST_STEAM_ID:
         return int(text)
-    raise ValueError("A Steam ID has 17 digits and begins with 7656119.")
+    raise ValueError("A Steam ID has 17 digits and begins with 765611 or 765612.")

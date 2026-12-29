@@ -23,8 +23,8 @@ SECRETS = {
     "private key": r"BEGIN [A-Z ]*PRIVATE KEY",
     "token": r"gh[pousr]_\w{30}|github_pat_\w{30}|sk-[\w-]{30}|AKIA[A-Z0-9]{16}",
     "otpauth": r"otpauth://\w+/\S*secret=",
-    # Not the dummies, which begin with 76561190 or 765612, and not the number of the first account.
-    "Steam ID": r"\b(?!76561197960265728)7656119[7-9]\d{9}\b",
+    # New accounts begin with 765612. Not the dummies, nor the number of the first account.
+    "Steam ID": r"\b(?!76561197960265728|76561200000000\d{3})(?:7656119[7-9]|7656120[0-2])\d{9}\b",
     "home folder": r"/home/(?!user\b|me\b|runner\b|an\b|anna\b|someone\b)[a-z]\w+/"
                    r"|C:\\+Users\\+(?!me\b|user\b)\w+",
 }
