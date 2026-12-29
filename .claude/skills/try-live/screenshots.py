@@ -141,8 +141,8 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     window.resize(WIDE, 1000)
     window.tabs.setCurrentWidget(window.settings_page)
     about = window.settings.about
-    about.setText(about.text().replace(VERSION, "0.2.0"))  # an installed copy can say another one
-    window.show_update("0.3.0", "")
+    about.setText(about.text().replace(VERSION, "0.3.0"))  # an installed copy can say another one
+    window.show_update("0.4.0", "")
     window.show_newest_build("27500000", "")
     section_picture(lab, window.settings.release_text, out / "app-update.png")
     section_picture(lab, window.settings.update_text, out / "server-update.png")
