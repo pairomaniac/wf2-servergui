@@ -1,7 +1,7 @@
 import json
 
 import pytest
-from helpers import FIXTURE, set_build, stored, wait_until
+from helpers import FIXTURE, key, set_build, stored, wait_until
 from PySide6.QtCore import QLocale, QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
@@ -257,3 +257,11 @@ def test_decimal_seconds(window, text, language):
     box.setLocale(QLocale(language))
     enter(box, text)
     assert box.value() == 45.5
+
+
+def test_tab_leaves_the_description(window):
+    window.tabs.setCurrentWidget(window.server_page)
+    box = window.server.description
+    before = box.toPlainText()
+    key(box, Qt.Key.Key_Tab)
+    assert not box.hasFocus() and box.toPlainText() == before

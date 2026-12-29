@@ -46,7 +46,11 @@ def back_up(path: Path, move: bool = False) -> Path:
     if move:
         path.rename(backup)
     else:
-        shutil.copy2(path, backup)
+        try:
+            shutil.copy2(path, backup)
+        except OSError:  # a full disk: half a backup is none
+            backup.unlink(missing_ok=True)
+            raise
     try:
         others = [
             other

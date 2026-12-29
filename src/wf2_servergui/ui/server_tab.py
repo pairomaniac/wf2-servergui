@@ -133,6 +133,7 @@ class ServerTab(QWidget):
         identity = Section("Identity")
         self.name = self.line("net", "name")
         self.description = QPlainTextEdit()
+        self.description.setTabChangesFocus(True)
         self.description.setObjectName("field")
         theme.fit(
             self.description,

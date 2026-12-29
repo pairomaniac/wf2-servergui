@@ -447,3 +447,10 @@ def test_damaged_settings_are_kept(window):
     window.reload()
     assert path.with_name("settings.damaged-2.json").exists()
     assert kept.read_text("utf-8") == "{broken"
+
+
+def test_mode_leaves_what_another_window_saved(window):
+    settings.save_settings(settings.Settings(extra_arguments="--other"))
+    window.mode.setCurrentIndex(1)
+    now = load_settings()
+    assert (now.extra_arguments, now.mode) == ("--other", "online")

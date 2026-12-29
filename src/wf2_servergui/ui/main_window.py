@@ -860,11 +860,14 @@ class MainWindow(QMainWindow):
         return versions, [text for part in parts if isinstance(text := part.get("password"), str)]
 
     def save_mode(self, index: int) -> None:
-        """The mode is saved at once: it is not part of the form."""
+        """The mode is saved at once: it is not part of the form.
+
+        Only the mode: another window may have saved the rest.
+        """
         self.settings.settings = replace(self.settings.settings, mode=MODES[index])
         self.settings.show_command()
         try:
-            save_settings(self.settings.settings)
+            save_settings(replace(load_settings(), mode=MODES[index]))
         except OSError as error:
             self.show_error("Not saved", str(error))
 

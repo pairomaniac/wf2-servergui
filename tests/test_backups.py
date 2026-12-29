@@ -149,3 +149,17 @@ def test_a_damaged_backup_is_not_put_back(tmp_path):
     with pytest.raises(SaveRefused):
         backups.restore(backups.find(tmp_path)["a.becl"][0], lambda: False)
     assert path.read_text("utf-8") == LOOP and len(list(tmp_path.iterdir())) == 2
+
+
+def test_no_half_backup_on_a_full_disk(tmp_path, monkeypatch):
+    path = tmp_path / "a.scnf"
+    path.write_text("{}", "utf-8")
+
+    def copy(source, target):
+        target.write_text("{", "utf-8")
+        raise OSError(28, "No space left on device")
+
+    monkeypatch.setattr(files.shutil, "copy2", copy)
+    with pytest.raises(OSError, match="No space"):
+        files.back_up(path)
+    assert not list((tmp_path / "backups").iterdir()) and path.read_text("utf-8") == "{}"
