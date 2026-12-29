@@ -105,7 +105,7 @@ class MainWindow(QMainWindow):
 
     def __init__(self) -> None:
         super().__init__()
-        self.setWindowTitle(f"{update.NAME} {update.VERSION}")
+        self.setWindowTitle(update.NAME)
         resize_to(self, 1200, 860)
         self.setMinimumHeight(460)  # the pages can be lower than is of use, because they scroll
         self.config: ServerConfig | None = None

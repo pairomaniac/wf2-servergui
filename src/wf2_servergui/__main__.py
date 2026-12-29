@@ -23,6 +23,7 @@ def main() -> int:
     platform.set_app_id()
     app = QApplication(sys.argv)
     app.setWindowIcon(QIcon(str(ICON)))
+    app.setDesktopFileName("wf2-servergui")  # the window id on Wayland, matches the .desktop file
     follow_system(app)
     window = MainWindow()
     window.show()

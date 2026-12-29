@@ -51,7 +51,6 @@ from wf2_servergui.core import (
     platform,
     steam,
     steamcmd,
-    update,
 )
 from wf2_servergui.core.cars import ALL
 from wf2_servergui.core.settings import load_settings
@@ -1029,7 +1028,7 @@ def test_nothing_moves(window, cups, console, processes, errors, monkeypatch, si
 
 
 def test_window_has_the_name_of_the_app(window):
-    assert window.windowTitle() == f"Wreckfest 2 ServerGUI {update.VERSION}"
+    assert window.windowTitle() == "Wreckfest 2 ServerGUI"
 
 
 def test_hidden_buttons_do_not_widen_the_window(window):
