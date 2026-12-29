@@ -94,7 +94,8 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   - It has two addresses of the running server, each with a button to copy it (`ui/addresses.py`).
     - The local one is this computer's own.
     - The public one is the public address in the settings, or else the one that an online server logs. A local server logs
-      none. Then the app asks `checkip.amazonaws.com`, but only when the user presses *Show* or copies it.
+      none. Then the app asks `checkip.amazonaws.com`, but only when the user presses *Show* or copies it, and again after 10
+      minutes.
     - The public one is covered until *Show* is pressed. What the app says after copying does not have it either. The *Log*
       tab does show it, because the server writes it there.
     - A window below 1100 px has only the buttons to copy them. One below 900 px has no logo, so that the state has room.
@@ -187,8 +188,8 @@ the next start, or can be closed.
 
 - The code is known only if this app started the server and has not been closed since. With code 0 there is no notice:
   someone stopped it elsewhere.
-- Tried with Proton: 0 after `shutdown` and `exit`, and 1 after the process was killed. Not tried with a real crash or on
-  Windows.
+- Tried with Proton: 0 after `shutdown` and `exit`, and 1 after the process was killed. The user tried it on
+  Windows on 29 December 2026 by ending the server in the Task Manager. Not tried with a real crash.
 
 ## Unexpected errors
 
@@ -292,7 +293,9 @@ On Windows, use the full path of each process.
   If the server refuses to start a cup, a message says why.
 - *Current race* reads the race with `event`, `rules` and `bots`, and sends a command for each changed value. It
   cannot do so when the server's console is visible, because the answers are only there.
-- *Players* lists who is on the server, from `users`. *Kick* reads the list again first, because the server gives a
+- The lists of roles and bans follow `server_privilege.sprv`, which is looked at each second. A ban that ends while it is
+  shown gets its *(over)* without a change to the file.
+- *Players* lists who is on the server, from `users`. It is read again when the log says that someone came or went. *Kick* reads the list again first, because the server gives a
   player id to someone else later, and afterwards checks that the player is gone. *Ban* goes by Steam ID, and the
   server kicks a suspended player itself.
 - After a change the values are read back and compared with what was asked for, because the server says nothing
@@ -366,7 +369,8 @@ On Windows, use the full path of each process.
   for the line. Without a log file it does not wait at all.
 - *Stop server* and *Restart* ask first when players are on the server, as far as the log tells.
 - *Restart* is a stop and a start in the mode that the server ran in. It needs saved changes. The server's own command
-  `restart` is not used and was not tried. Tried with Proton: four restarts, each in less than 6 seconds. Not tried on Windows.
+  `restart` is not used and was not tried. Tried with Proton: four restarts, each in less than 6 seconds. The user tried it on
+  Windows on 29 December 2026, and it worked.
 - *Force stop…* takes the place of *Restart* after a stop was sent, when sending it failed, and while no commands can be sent.
 - *Stop server* sends `shutdown` again, for up to 15 seconds, until the server answers that it is stopping: a server
   that is still starting drops it. Not if the server's window is visible, since the answer is then only there.

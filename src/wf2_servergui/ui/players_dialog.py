@@ -1,6 +1,6 @@
 """Players…: who is on the server, with kick, ban and roles."""
 
-from PySide6.QtCore import Qt, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, Signal
 from PySide6.QtWidgets import (
     QComboBox,
     QDialog,
@@ -94,7 +94,10 @@ class PlayersDialog(QDialog):
             show(self.table, [[p.name, role(p.role), p.steam_id] for p in players])
             for row, player in enumerate(players):
                 if chosen and player.steam_id == chosen.steam_id:
-                    self.table.selectRow(row)
+                    with QSignalBlocker(self.table):  # else a role that is being chosen is lost
+                        self.table.selectRow(row)
+                    if player.role != chosen.role:
+                        self.pick()
         count = len(self.players)
         self.note.setText(f"{count} player{'' if count == 1 else 's'}, bots not counted")
         self.ready = True

@@ -58,6 +58,7 @@ class RolesTab(QWidget):
         self.file: PrivilegeFile | None = None
         self.locked = False
         self.can_send = False
+        self.filling = False  # the lists: what is in the fields above them stays
         self.error = QLabel()
         self.error.setTextFormat(Qt.TextFormat.PlainText)
         self.error.setWordWrap(True)
@@ -171,6 +172,7 @@ class RolesTab(QWidget):
     def show_file(self) -> None:
         roles = self.file.roles if self.file else []
         bans = self.file.bans if self.file else []
+        chosen = [selected_id(each) for each in (self.roles, self.bans)]
         show(self.roles, [[entry.get("platform id"), name(entry.get("role"))] for entry in roles])
         show(
             self.bans,
@@ -184,19 +186,30 @@ class RolesTab(QWidget):
                 for entry in bans
             ],
         )
+        self.filling = True
+        for each, steam_id in zip((self.roles, self.bans), chosen, strict=True):
+            select_id(each, steam_id)
+        self.filling = False
         self.name_buttons()
         self.set_locked(self.locked)
 
+    def show_ended(self) -> None:
+        """Bans end while the list is shown, without a change to the file."""
+        for row, entry in enumerate(self.file.bans if self.file else []):
+            item, text = self.bans.item(row, 2), until(entry.get("unban time point"))
+            if item and item.text() != text:
+                item.setText(text)
+
     def pick_role(self) -> None:
         row = selected(self.roles)
-        if row >= 0:
+        if row >= 0 and not self.filling:
             self.role_id.setText(self.roles.item(row, 0).text())
             self.role.setCurrentText(self.roles.item(row, 1).text())
         self.set_locked(self.locked)
 
     def pick_ban(self) -> None:
         row = selected(self.bans)
-        if row >= 0:
+        if row >= 0 and not self.filling:
             self.ban_id.setText(self.bans.item(row, 0).text())
             self.ban_type.setCurrentText(self.bans.item(row, 1).text())
             end = self.file.bans[row].get("unban time point")
@@ -325,11 +338,26 @@ def table(headers: list[str]) -> QTableWidget:
 
 def show(widget: QTableWidget, rows: list[list]) -> None:
     widget.clearSelection()
+    widget.setCurrentCell(-1, -1)  # else Qt selects another row when this one goes away
     widget.setRowCount(len(rows))
     for row, values in enumerate(rows):
         for column, value in enumerate(values):
             text = "" if value is None else str(value)  # Steam IDs do not fit Qt's integers
             widget.setItem(row, column, QTableWidgetItem(text))
+
+
+def selected_id(widget: QTableWidget) -> str:
+    """The Steam ID in the first column. Empty without a selected row."""
+    item = widget.item(selected(widget), 0)
+    return item.text() if item else ""
+
+
+def select_id(widget: QTableWidget, steam_id: str) -> None:
+    """After the list was filled again."""
+    for row in range(widget.rowCount() if steam_id else 0):
+        if widget.item(row, 0).text() == steam_id:
+            widget.selectRow(row)
+            return
 
 
 def name(value: object) -> str:

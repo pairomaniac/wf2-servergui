@@ -2,7 +2,7 @@ import json
 import time
 
 import pytest
-from helpers import ID, SERVER, key, set_build, wait_until
+from helpers import ID, SERVER, START, key, set_build, wait_until
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
     QMessageBox,
@@ -12,6 +12,7 @@ from wf2_servergui.core import (
     control,
     players,
 )
+from wf2_servergui.ui import roles_tab
 from wf2_servergui.ui.players_dialog import PlayersDialog
 from wf2_servergui.ui.roles_tab import until
 
@@ -320,3 +321,64 @@ def test_buttons_follow_the_choice(window):
 def test_a_ban_that_has_ended_says_so():
     now = time.time() * 1000
     assert until(now - 60_000).endswith("(over)") and "over" not in until(now + 60_000)
+
+
+def test_a_ban_ends_while_it_is_shown(window, save_dir, monkeypatch):
+    now = [1_800_000_000.0]
+    monkeypatch.setattr(roles_tab.time, "time", lambda: now[0])
+    bans = [{"banned id": ID, "ban type": "suspended", "unban time point": int(now[0] + 60) * 1000}]
+    path = save_dir / "server_privilege.sprv"
+    path.write_text(json.dumps({"roles": [], "bans": bans}), "utf-8")
+    window.poll()
+    assert "(over)" not in window.roles.bans.item(0, 2).text()
+    window.roles.bans.selectRow(0)
+    now[0] += 61
+    window.poll()
+    assert "(over)" in window.roles.bans.item(0, 2).text()
+    assert window.roles.bans.currentRow() == 0 and not window.dirty
+
+
+def test_the_selected_ban_stays_when_the_server_writes_the_list(window, save_dir):
+    path, roles = save_dir / "server_privilege.sprv", window.roles
+
+    def write(*ids):
+        bans = [{"banned id": each, "ban type": "suspended"} for each in ids]
+        path.write_text(json.dumps({"roles": [], "bans": bans}), "utf-8")
+        window.poll()
+
+    write(ID, ID + 1)
+    roles.bans.selectRow(1)
+    roles.ban_id.setText("typing")
+    write(ID + 2, ID, ID + 1)
+    assert roles_tab.selected_id(roles.bans) == str(ID + 1) and roles.ban_id.text() == "typing"
+    write(ID)
+    assert not roles_tab.selected_id(roles.bans)
+
+
+def test_the_open_list_of_players_follows_the_log(window, console, save_dir, errors):
+    answers, typed = console
+    head = "player-id, name              user-id, role                status\n"
+    rows = [f"{n}  Player{n}      {ID + n}  default   \n" for n in range(3)]
+    log = save_dir / "server.log"
+    time = "20:13:14.874: "
+    log.write_text(START + time + "Server Started\n", "utf-8")
+    window.config.net["log file name"] = "server.log"
+    window.config.save(lambda: False)
+    window.reload()
+    answers["users"] = head + rows[0] + rows[1]
+    window.poll()
+    window.players_button.click()
+    dialog = window.commands.players_dialog
+    wait_until(lambda: dialog.ready)
+    dialog.table.selectRow(1)
+    dialog.role.setCurrentIndex(2)  # chosen, but not sent yet
+    answers["users"] = head + "".join(rows)
+    with log.open("a", encoding="utf-8") as file:
+        file.write(f"{time}Player joined: 2, Player2 (id: {ID + 2})\n")
+    window.poll()
+    wait_until(lambda: dialog.table.rowCount() == 3)
+    assert dialog.player().steam_id == ID + 1 and dialog.role.currentIndex() == 2
+    asked = typed.count("users")
+    window.poll()
+    assert typed.count("users") == asked and not errors
+    dialog.reject()

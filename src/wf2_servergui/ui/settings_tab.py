@@ -287,7 +287,7 @@ class SettingsTab(QWidget):
         else:
             text = ""
         if text and not self.can_check and not (busy or error or self.newest):
-            text += " Press Check for updates once, and the app looks each time it opens."
+            text += " Press Check for updates once, and the app looks by itself after that."
         self.update_text.setText(text)
         self.update_text.setVisible(bool(text))
         newest = bool(self.newest and self.found_build)

@@ -492,7 +492,8 @@ A server drops console commands that are typed before its log says `Server Start
 2026). With `--local-server` that line comes at once. With `--server` it came 5 seconds after the start of the log, after
 the server had asked the router about UPnP (the author's log, 29 December 2026).
 
-Not tested: a server that Steam started. The author has run the app with the real server on Windows (December 2026).
+The author has run the app with the real server on Windows, also with one that Steam started (29 December 2026). Steam with
+Proton was not tried.
 
 With `--server` under Proton the log has "PlayFab: Failed to register for app state change notifications
 (hr=0x80070078)" at start (U). The code is Windows' "not implemented". The server went on to log "Server is reachable

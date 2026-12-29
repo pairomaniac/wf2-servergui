@@ -43,6 +43,7 @@ class LiveCommands(QObject):
         self.race_dialog: RaceDialog | None = None
         self.race_track = ""  # what the dialog was about
         self.players_dialog: PlayersDialog | None = None
+        self.players_on: set[str] | None = None  # their ids at the last look at the log
         self.answered.connect(self.show_answer)
 
     def send(self, command: str, done: Done | None = None) -> None:
@@ -205,6 +206,21 @@ class LiveCommands(QObject):
         dialog.ban.connect(lambda *values: ask("Banning…", players.ban, *values, answered))
         dialog.open()
         dialog.refresh.emit()
+
+    def follow_players(self, ids: set[str] | None) -> None:
+        """Read the open list again when someone has come or gone, as far as the log tells."""
+        dialog = self.players_dialog
+        before, self.players_on = self.players_on, None if ids is None else set(ids)
+        if before is None or ids is None or before == ids:
+            return
+        if dialog and dialog.isVisible() and dialog.ready:
+            read = partial(players.read, self.server_dir)
+            self.background.run(read, partial(self.show_new, dialog))
+
+    def show_new(self, dialog: PlayersDialog, found: list | None, _error: str) -> None:
+        """Quietly: nobody asked. While a kick or a ban runs, that shows the list itself."""
+        if found is not None and dialog is self.players_dialog and dialog.ready:
+            dialog.show_players(found)
 
     def ask_players(self, text: str, action: Callable, *values: object) -> None:
         dialog = self.players_dialog

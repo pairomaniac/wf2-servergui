@@ -1,5 +1,7 @@
 """The running server's two addresses in the top bar, each with a button to copy it."""
 
+import time
+
 from PySide6.QtCore import QSize, Qt, Signal
 from PySide6.QtGui import QGuiApplication, QIcon
 from PySide6.QtWidgets import QGridLayout, QLabel, QPushButton, QWidget
@@ -12,6 +14,7 @@ from .plain import plain
 
 COVERED = "•••.•••.•••.•••"
 ROW = 20  # two are as high as the logo
+OLD = 600  # seconds, after which the address is looked up again
 WIDEST = "255.255.255.255:65535"
 
 
@@ -29,6 +32,7 @@ class Addresses(QWidget):
         self.background = background
         self.local = self.public = self.found = ""
         self.port = 0
+        self.found_at = 0.0
         self.shown = self.looking = False
         self.wide = True
         self.local_text, self.public_text = QLabel(), QLabel()
@@ -99,8 +103,15 @@ class Addresses(QWidget):
         for widget in (self.local_text, self.public_text, self.show_button):
             widget.setVisible(self.wide)
 
+    def forget_old(self) -> None:
+        """A provider can give another address while the server runs."""
+        if time.monotonic() - self.found_at > OLD:
+            self.found = ""
+
     def toggle(self) -> None:
         self.shown = not self.shown
+        if self.shown:
+            self.forget_old()
         if self.shown and not self.address():
             self.shown = False
             self.look_up("show")
@@ -111,6 +122,7 @@ class Addresses(QWidget):
         self.told.emit(f"Copied the {which} address", "good")
 
     def copy_the_public(self) -> None:
+        self.forget_old()
         if address := self.address():
             self.copy("public", address)
         else:
@@ -127,7 +139,7 @@ class Addresses(QWidget):
         )
 
     def looked_up(self, then: str, found: str) -> None:
-        self.looking, self.found = False, found
+        self.looking, self.found, self.found_at = False, found, time.monotonic()
         if not found:
             text = f"The public address is not known: {network.ASKED} did not answer."
             self.told.emit(text, "bad")

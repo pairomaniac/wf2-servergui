@@ -464,16 +464,20 @@ class MainWindow(QMainWindow):
             self.addresses.forget()
         # The server also writes its files. Unsaved changes stay until reverted.
         stopped = was_running and not self.running
-        if self.settings.has_update():  # until Steam or the user has updated it
-            updated = self.server_dir is None or server_build(self.server_dir) != self.build
-            stopped = stopped or updated
-        changed = stopped or self.read_disk_state() != self.disk_state or self.folder_appeared()
+        # Steam or the user can update the server, or remove it.
+        updated = self.server_dir is not None and server_build(self.server_dir) != self.build
+        written = self.read_disk_state() != self.disk_state
+        changed = stopped or updated or written or self.folder_appeared()
         if changed and not self.dirty:
             self.reload()
         else:
             if changed:
                 self.reload_roles()
             self.refresh()
+        self.roles.show_ended()
+        reader = self.log.reader
+        self.commands.follow_players(reader.players if reader and self.running else None)
+        self.updates.check_daily(self.server_dir, self.build)
         if self.restart_mode is not None and not self.running:
             self.start_again()
 
