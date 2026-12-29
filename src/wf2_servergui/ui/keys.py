@@ -2,13 +2,16 @@
 
 from collections.abc import Callable
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QEvent, QObject, Qt
 from PySide6.QtGui import QKeySequence, QShortcut
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
     QDialog,
     QDialogButtonBox,
     QGridLayout,
     QLabel,
+    QLineEdit,
+    QPlainTextEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -20,6 +23,7 @@ ENTER = ("Return", "Enter")
 KEYS = {
     "Everywhere": (
         ("Ctrl+S", "Save"),
+        ("Ctrl+Z", "Undo the last change that is not saved"),
         ("Ctrl+1 to Ctrl+5", "Open a tab"),
         ("F1", "Show these keys"),
     ),
@@ -30,7 +34,8 @@ KEYS = {
         ("Enter", "Go to the races, then to the settings. On a track: add it"),
         ("Esc", "Go back from the settings"),
         ("Alt+Up, Alt+Down", "Move the race or cup"),
-        ("Delete, Backspace", "Remove the races, the cup or the event loop"),
+        ("Delete, Backspace", "Delete the races, the cup or the event loop"),
+        ("F2", "Rename the event loop or the cup"),
     ),
     "Other lists": (
         ("Space", "Tick a car, or a track to generate from"),
@@ -46,6 +51,24 @@ def on_key(view: QWidget, keys: tuple[str, ...], act: Callable[[], None]) -> Non
         shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
         shortcut.setAutoRepeat(False)
         shortcut.activated.connect(act)
+
+
+class UndoKey(QObject):
+    """Ctrl+Z in a field goes to the window's own Undo, which knows all kinds of changes."""
+
+    def __init__(self, root: QWidget) -> None:
+        super().__init__(root)
+        for kind in (QLineEdit, QAbstractSpinBox, QPlainTextEdit):
+            for field in root.findChildren(kind):
+                field.installEventFilter(self)
+
+    def eventFilter(self, field: QObject, event: QEvent) -> bool:  # noqa: N802
+        if event.type() == QEvent.Type.ShortcutOverride and event.matches(
+            QKeySequence.StandardKey.Undo
+        ):
+            event.ignore()  # the field does not take it, so the shortcut gets it
+            return True
+        return False
 
 
 class KeysDialog(QDialog):

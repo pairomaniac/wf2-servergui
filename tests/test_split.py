@@ -101,9 +101,7 @@ def test_revert_drops_the_new_cups(window, editing, dialog, monkeypatch):
 
 def test_a_cup_from_selected_races(window, editing, monkeypatch):
     page = editing.loops_page
-    assert page.cup_action.text() == "Make a cup from this race…"
     page.restructured(1, 2)
-    assert page.cup_action.text() == "Make a cup from these 2 races…"
     monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("Finals", False))
     page.cup_action.trigger()
     assert not editing.cups.items

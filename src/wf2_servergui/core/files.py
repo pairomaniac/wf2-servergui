@@ -100,11 +100,32 @@ class JsonFile:
             self.data = json.loads(self._raw.decode("utf-8-sig"))
         if not isinstance(self.data, dict):
             raise ValueError("not a JSON object")
+        self.bind()
         self._loaded = copy.deepcopy(self.data)
+
+    def bind(self) -> None:
+        """Point the attributes that are parts of `data` at it. Raises ValueError if one is bad."""
+
+    def restore(self, data: dict) -> None:
+        """Replace everything, as when a change is undone."""
+        self.data = data
+        self.bind()
+
+    @property
+    def new(self) -> bool:
+        """Whether there is no file yet."""
+        return not self._raw
 
     @property
     def changed(self) -> bool:
-        return self.data != self._loaded
+        return not self.same(self.data, self._loaded)
+
+    def same(self, one: dict, other: dict) -> bool:
+        """Whether both mean the same to the server. Their text can differ."""
+        return one == other or self.meaning(one) == self.meaning(other)
+
+    def meaning(self, data: dict) -> Any:
+        return data
 
     @property
     def loaded(self) -> dict:
@@ -183,8 +204,7 @@ class ListFile(JsonFile):
     FIELDS: dict[str, tuple[str, str, str | int]] = {}
     LIMITS: dict[str, tuple[int, int]] = {}
 
-    def __init__(self, path: Path, default: dict | None = None) -> None:
-        super().__init__(path, default)
+    def bind(self) -> None:
         items = self.data.get(self.LIST)
         if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
             raise ValueError(f"no list of {self.LIST}")
@@ -209,8 +229,39 @@ class ListFile(JsonFile):
             self.items[index][section] = [values]
         values[key] = value
 
+    def same(self, one: dict, other: dict) -> bool:
+        """Looks only at the items that differ, because a list can be long."""
+        items, others = one[self.LIST], other[self.LIST]
+        return one == other or (
+            len(items) == len(others)
+            and {**one, self.LIST: []} == {**other, self.LIST: []}
+            and all(
+                a == b or self.item_meaning(a) == self.item_meaning(b)
+                for a, b in zip(items, others, strict=True)
+            )
+        )
+
+    def item_meaning(self, item: dict) -> tuple[dict, dict]:
+        """The fields, with the default for a missing one, and what else is in the item."""
+        rest, fields = copy.deepcopy(item), {}
+        rest.pop("bbmeta", None)  # the number of items
+        for field, (section, key, default) in self.FIELDS.items():
+            values = self._section(rest, section)
+            value = default if values is None else values.pop(key, default)
+            fields[field] = self.value_meaning(field, value)
+        for section in {section for section, _, _ in self.FIELDS.values()} - {""}:
+            if rest.get(section) in ([], [{}]):
+                del rest[section]
+        return fields, rest
+
+    def value_meaning(self, field: str, value: Any) -> Any:
+        return value
+
     def _part(self, index: int, section: str) -> dict | None:
-        item = self.items[index]
+        return self._section(self.items[index], section)
+
+    @staticmethod
+    def _section(item: dict, section: str) -> dict | None:
         if not section:
             return item
         value = item.get(section)

@@ -241,13 +241,13 @@ def test_allowed_cars_for_the_selected_races(window, editing):
     loop.set_cars(1, ONLY, {"van"})
     page.table.selectAll()
     assert editor.cars_button.isEnabled() and editor.cars_button.text() == "Mixed"
-    assert not editor.car_set.isEnabled() and not editor.numbers["laps"].isEnabled()
+    assert not editor.venue_field.isEnabled() and editor.numbers["laps"].isEnabled()
     choose(editor.car_presets, "No buses")
     assert [loop.cars(row) for row in range(3)] == [(EXCEPT, {"bus"})] * 3
     assert page.selected_races() == [0, 1, 2] and editor.cars_button.text() == "No buses"
     assert "No buses is used in 3 races: All but Bus" in window.changes.text()
     page.table.selectRow(1)
-    assert editor.car_set.isEnabled() and editor.numbers["laps"].isEnabled()
+    assert editor.venue_field.isEnabled()
     choose(editor.car_presets, "Default")
     assert loop.cars(1) == (ALL, set()) and loop.cars(0) == (EXCEPT, {"bus"})
     assert editor.cars_button.text() == "All cars"

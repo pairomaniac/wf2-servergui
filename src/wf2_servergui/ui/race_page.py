@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWi
 from wf2_servergui.core.events import Event, read_events
 
 from . import theme
+from .context_menu import Source
 from .plain import plain
 from .race_table import RaceTable
 from .row_button import selected
@@ -155,6 +156,10 @@ class RacePage(QWidget):
         self.position.setText(f"{row + 1} of {count}")
         self.previous_button.setEnabled(row > 0)
         self.next_button.setEnabled(row < count - 1)
+
+    def entry_actions(self) -> list[Source]:
+        """For the right-click menu of the list on the left."""
+        return []
 
     def leave(self) -> None:
         """Another entry is about to be shown."""

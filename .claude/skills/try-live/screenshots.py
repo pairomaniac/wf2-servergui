@@ -72,8 +72,8 @@ def dialog_picture(lab, dialog, path, width, height):
     dialog.reject()
 
 
-def half_picture(lab, widget, path, height, button=None, inner=None):
-    """The top of `widget`, with the menu of `button` open, and in that the menu `inner`."""
+def half_picture(lab, widget, path, height, button=None):
+    """The top of `widget`, with the menu of `button` open."""
     window = lab.window
     widget.setFixedWidth(HALF - 2 * GAP)
     lab.wait(0.3)
@@ -85,11 +85,6 @@ def half_picture(lab, widget, path, height, button=None, inner=None):
         menu.popup(window.mapToGlobal(spot))
         spot.setX(min(spot.x(), area.right() - menu.width() - 2 * GAP))
         menus.append((menu, spot))
-        if inner:
-            menu.setActiveAction(inner.menuAction())
-            inner.popup(window.mapToGlobal(spot))
-            top = menu.actionGeometry(inner.menuAction()).top()
-            menus.append((inner, spot + QPoint(-inner.width() + 2, top)))
         lab.wait(0.3)
     save(lab, Part(window, menus, area), path)
     for menu, _ in menus:
@@ -245,9 +240,9 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     page.table.selectRow(4)
     editor.use_preset(hard)
     window.save_button.click()
-    more = editor.more_button
     half_picture(lab, page.side, out / "presets.png", 390, editor.preset_button)
-    half_picture(lab, page.side, out / "apply-to-all.png", 390, more, editor.apply_menu)
+    page.select_races([2, 3, 4, 5, 6], 2)
+    half_picture(lab, page.side, out / "several-races.png", 390)
     cars = CarsDialog(window, no_buses, editor.car_names)
     cars.show()
     cars.box.cars.setCurrentRow(-1)

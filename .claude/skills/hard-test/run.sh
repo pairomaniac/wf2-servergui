@@ -6,8 +6,12 @@ export SESSIONS=${2:-40}
 "$here/../../../.venv/bin/python" "$here/solver.py" "$seed" & jobs=($!)
 "$here/spam.sh" "$here/test_text.py::test_text_fits" & jobs+=($!)
 SEED=$seed "$here/spam.sh" "$here/test_damaged.py" & jobs+=($!)
-for part in 0 1 2; do
+export SESSIONS=$(((SESSIONS + 1) / 2))
+for part in 0 1 2 3 4 5; do
   SEED=$((seed + part * SESSIONS)) "$here/spam.sh" & jobs+=($!)
+done
+for part in 0 1 2 3 4 5 6 7; do
+  LIMIT=170 PART=$part OF=8 SEED=$seed "$here/spam.sh" "$here/test_pairs.py" & jobs+=($!)
 done
 failed=0
 for job in "${jobs[@]}"; do wait "$job" || failed=1; done

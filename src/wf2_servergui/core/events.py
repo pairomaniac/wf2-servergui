@@ -12,7 +12,7 @@ from typing import Any
 
 from .cars import ALL, CarRules
 from .files import back_up, drop_count
-from .server_config import set_flag, split_flags
+from .server_config import flags_meaning
 from .tracks import ALL_CARS, BUILT_IN_AI_SETS, Track, unpack
 
 BINARY = b"\x07\0\0\0"  # first bytes of a shipped property file
@@ -80,6 +80,12 @@ class EventLoop(CarRules):
         "runners": (0, 100),  # 0 is the race type's own split
     }
 
+    def value_meaning(self, field: str, value: Any) -> Any:
+        """The server has a value of its own for an empty one."""
+        if field == "flags" and isinstance(value, str):
+            return flags_meaning(value, FLAGS)
+        return value or {"damage": "normal", "ai_set": ALL_CARS}.get(field, value)
+
     def set_track(self, index: int, track: Track, old: Track | None) -> None:
         """Also changes the race type if it was the old track's usual one, or the new lacks it."""
         mode = self.get(index, "mode")
@@ -102,24 +108,6 @@ class EventLoop(CarRules):
     def shuffle(self) -> None:
         random.shuffle(self.items)
         drop_count(self.items)
-
-    def apply_to_all(self, index: int, field: str) -> None:
-        """Give all races this one's value. Flags that are not known stay as they are."""
-        if field == "cars_allowed":
-            rules = self.cars(index)
-            for other in range(len(self.items)):
-                if other != index and rules and self.cars(other) not in (rules, None):
-                    self.set_cars(other, *rules)
-            return
-        value = self.get(index, field)
-        for other in range(len(self.items)):
-            if field != "flags":
-                self.set(other, field, value)
-                continue
-            known, text = split_flags(value, FLAGS)[0], self.get(other, "flags")
-            for flag in FLAGS:
-                text = set_flag(text, flag, flag in known, FLAGS)
-            self.set(other, "flags", text)
 
     @property
     def prefix(self) -> str:
@@ -187,13 +175,14 @@ def replaces_default(save_dir: Path, name: str) -> bool:
     )
 
 
-def check_new_name(save_dir: Path, name: str) -> None:
-    """Raises ValueError if a new event loop cannot have the name."""
+def check_new_name(save_dir: Path, name: str, old: str = "") -> None:
+    """Raises ValueError if an event loop cannot get the name. `old` is the one it has now."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name):
         raise ValueError("Use only the letters a-z, digits, _ and -.")
     if re.fullmatch(r"con|prn|aux|nul|(com|lpt)\d", name.lower()):
         raise ValueError(f"Windows does not allow a file named {name}.")
-    if name.lower() in (loop.lower() for loop in event_loops(save_dir)):
+    taken = {loop.lower() for loop in event_loops(save_dir)} - {old.lower()}
+    if name == old or name.lower() in taken:
         raise ValueError(f"{name} exists already.")
 
 

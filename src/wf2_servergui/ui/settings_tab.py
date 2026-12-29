@@ -1,7 +1,9 @@
 """The Settings tab: the app's own settings, updates, export, backups and reset."""
 
+from __future__ import annotations
+
 import sys
-from dataclasses import replace
+from dataclasses import asdict, replace
 from pathlib import Path
 
 from PySide6.QtCore import QSignalBlocker, Qt, QUrl, Signal
@@ -22,7 +24,7 @@ from wf2_servergui.core import platform, steamcmd
 from wf2_servergui.core.control import command_line
 from wf2_servergui.core.files import KEEP
 from wf2_servergui.core.process import EXECUTABLE
-from wf2_servergui.core.settings import Settings, ask_for_shortcut
+from wf2_servergui.core.settings import Settings, ask_for_shortcut, settings_path
 from wf2_servergui.core.steam import (
     DOWNLOADS_LINK,
     TESTED_BUILD,
@@ -44,6 +46,36 @@ FOLDERS = [
         "Show the folder with the settings, event loops, cups, roles, log and backups",
     ),
 ]
+
+
+class SettingsSteps:
+    """The fields of the Settings tab, as Undo wants them. The mode is not one: it saves itself."""
+
+    new = False
+
+    def __init__(self, tab: SettingsTab) -> None:
+        self.tab, self.path = tab, settings_path()
+        self._loaded = self.data
+
+    @property
+    def data(self) -> dict:
+        return self.values(self.tab.edited())
+
+    @property
+    def loaded(self) -> dict:
+        """The same object as long as nothing is saved."""
+        if (now := self.values(self.tab.settings)) != self._loaded:
+            self._loaded = now
+        return self._loaded
+
+    def values(self, settings: Settings) -> dict:
+        return {key: value for key, value in asdict(settings).items() if key != "mode"}
+
+    def same(self, one: dict, other: dict) -> bool:
+        return one == other
+
+    def restore(self, data: dict) -> None:
+        self.tab.show_settings(replace(self.tab.settings, **data))
 
 
 class SettingsTab(QWidget):
@@ -248,13 +280,17 @@ class SettingsTab(QWidget):
 
     def load(self, settings: Settings) -> None:
         self.settings = settings
+        self.show_settings(settings)
+
+    def show_settings(self, settings: Settings) -> None:
+        """In the fields. They are not saved with that."""
         for edit, text in (
             *((self.edits[key], getattr(settings, key)) for key, *_ in FOLDERS),
             (self.extra, settings.extra_arguments),
         ):
             with QSignalBlocker(edit):
                 edit.setText(text)
-        self.fill_protons()
+        self.fill_protons(settings.proton_dir)
         self.show_found()
 
     def open_folder(self, key: str) -> None:
@@ -263,14 +299,13 @@ class SettingsTab(QWidget):
         if folder := find(self.edited()):
             QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
-    def fill_protons(self) -> None:
+    def fill_protons(self, chosen: str) -> None:
         self.protons = protons() if sys.platform != "win32" else {}
         with QSignalBlocker(self.proton):
             self.proton.clear()
             self.proton.addItem("", "")  # show_found() names it
             for folder, name in self.protons.items():
                 self.proton.addItem(name, str(folder))
-            chosen = self.settings.proton_dir
             if chosen and self.proton.findData(chosen) < 0:
                 self.proton.addItem(self.protons.get(Path(chosen), chosen), chosen)
             self.proton.setCurrentIndex(self.proton.findData(chosen))

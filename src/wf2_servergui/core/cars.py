@@ -1,5 +1,7 @@
 """`car restriction`: which cars a race or a cup allows."""
 
+from typing import Any
+
 from .files import ListFile, drop_count
 
 ALL, ONLY, EXCEPT = "all", "only", "except"
@@ -11,7 +13,24 @@ class CarRules(ListFile):
 
     def cars(self, index: int) -> tuple[str, set[str]] | None:
         """(ALL, ONLY or EXCEPT, car ids), or None for a rule this program does not know."""
-        entries = self.items[index].get("car restriction", [])
+        return self._rules(self.items[index].get("car restriction", []))
+
+    def item_meaning(self, item: dict) -> tuple[dict, dict]:
+        """The order of the cars does not count."""
+        fields, rest = super().item_meaning(item)
+        entries = rest.get("car restriction", [])
+        if rules := self._rules(entries):
+            known = {"flags", "allowed car type", "bbmeta"}
+            others = [
+                (each["allowed car type"], more)
+                for each in entries or []
+                if (more := {key: each[key] for key in each.keys() - known})
+            ]
+            rest["car restriction"] = rules, others
+        return fields, rest
+
+    @staticmethod
+    def _rules(entries: Any) -> tuple[str, set[str]] | None:
         if not entries:
             return ALL, set()
         try:

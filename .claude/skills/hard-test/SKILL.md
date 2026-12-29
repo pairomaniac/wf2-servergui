@@ -12,15 +12,19 @@ of another race than the selected one, a menu that broke when it was opened agai
 
     .claude/skills/hard-test/run.sh [FIRST_SEED] [SESSIONS]
 
-It works in the sandbox and takes about 25 seconds: three processes with 40 sessions each, unless SESSIONS says
-otherwise. Take a new first seed each time, such as 5000: the same seeds do the same things again.
+It works in the sandbox and takes about a minute: 120 sessions in six processes, or three times SESSIONS. Take a new first seed each time, such as 5000: the same seeds do the same things again.
 
 - `solver.py SEED [SECONDS]` makes random plans for the generator. It fails if a count is wrong, a track is used too
   often, or a track follows itself although some order avoids that.
 - `test_spam.py` clicks, types, drags, resizes, saves, and starts and stops a pretended server at random. After each step
   it fails on any error in a button's code, if the list and the settings are about different races, or if a file could
   not be saved as JSON. It uses the fixtures of `tests/conftest.py`, so all files are in a temporary folder.
+- It also presses *Undo*. When nothing is left to undo, every file must be as it is on the disk.
 - It also imports good and broken files at random, and splits event loops into cups. Each race must be in one cup.
+- `test_pairs.py` is about Save, Undo and Revert. It makes every two kinds of change after each other, looks at other tabs
+  and entries in between, and ends with each of the three. Then it does the same in long random orders. After each step
+  the files, the buttons and the fields must agree, and each Undo must lead to exactly the state before.
+  A new kind of change belongs in `tests/unsaved.py`, as a `do_` method. `tests/test_unsaved.py` then has it too.
 - `test_damaged.py` opens event loops and cups with one value replaced by something odd, for 20 seconds. A failure names
   the seed, the file and the value.
 - `test_text.py` opens every page at three window sizes and four font sizes and names text that does not fit.

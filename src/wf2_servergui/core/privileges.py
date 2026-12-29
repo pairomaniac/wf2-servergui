@@ -20,6 +20,8 @@ class PrivilegeFile(JsonFile):
         super().__init__(
             save_dir / FILE_NAME, {"bbmeta": "sprv v0 n1", "roles": [], "bans": []}
         )
+
+    def bind(self) -> None:
         self.roles = self._list("roles")
         self.bans = self._list("bans")
 
@@ -30,6 +32,14 @@ class PrivilegeFile(JsonFile):
         return value
 
     prefix = "Roles & Bans, "
+
+    def meaning(self, data: dict) -> dict:
+        """Without the numbers of entries."""
+        lists = {
+            key: [{k: v for k, v in entry.items() if k != "bbmeta"} for entry in data.get(key, [])]
+            for key in ("roles", "bans")
+        }
+        return {**data, **lists}
 
     def outside_limits(self) -> list[str]:
         """The server does not start with a role that it does not know."""

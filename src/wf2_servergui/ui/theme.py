@@ -182,6 +182,10 @@ QCheckBox::indicator, QAbstractItemView::indicator {{
 QCheckBox::indicator:checked, QAbstractItemView::indicator:checked {{
     background: {highlight}; border-color: {highlight}; image: url({check});
 }}
+QCheckBox::indicator:indeterminate {{
+    background: {muted}; border-color: {muted}; image: url({dash});
+}}
+QCheckBox::indicator:indeterminate:disabled {{ image: url({dash_off}); }}
 QCheckBox::indicator:focus {{ border-color: {focus}; }}
 QCheckBox::indicator:disabled, QAbstractItemView::indicator:disabled {{
     background: {window}; border-color: {border};
@@ -231,6 +235,7 @@ QPushButton#rowButton:hover, QPushButton#rowButton:focus {{ border-color: #fffff
 QPushButton#rowButton:disabled {{ color: #a9bccb; }}
 QPushButton#choice {{ background: {input}; padding: 6px 4px; }}
 QPushButton#choice:checked {{ background: {chosen}; border-color: {focus}; color: {link}; }}
+QPushButton#choice[mixed="true"]:enabled {{ border: 1px dashed {focus}; color: {link}; }}
 QPushButton#choice:focus {{ border: 2px solid {focus}; padding: 5px 3px; }}
 QPushButton#choice:disabled {{ color: {disabled}; border-color: {border}; }}
 QPushButton#cross {{
@@ -279,6 +284,8 @@ SYMBOLS = {  # name in the style sheet: shape, colour
     "check": ("check", "#ffffff"),
     "check_off": ("check", "disabled"),
     "copy": ("copy", "#ffffff"),
+    "dash": ("minus", "input"),
+    "dash_off": ("minus", "disabled"),
     "down": ("down", "muted"),
     "down_off": ("down", "disabled"),
     "down_bar": ("down", "#ffffff"),

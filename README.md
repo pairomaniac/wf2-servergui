@@ -155,15 +155,18 @@ the one to run. **+** beside **Event loops** makes an empty one.
 
 <p align="center">
   <img src="assets/readme/add-to.png" alt="The list of tracks with three layouts selected and the Add to menu open" width="49.5%" />
-  <img src="assets/readme/apply-to-all.png" alt="The menu of a race with Apply to all races open" width="49.5%" />
+  <img src="assets/readme/several-races.png" alt="The settings of five selected races. Mixed stands where they differ" width="49.5%" />
 </p>
 
 **Add races** opens the list of tracks. Select one or more, press **Add to** and
 choose the event loop.
 
 Select a race to change its track, race type, laps, time limit, cars, bots,
-damage and rules. **Apply to all races** in its **⋯** menu copies a setting to
-the rest of the loop.
+damage and rules. Select several with Ctrl or Shift, or all with Ctrl+A, and a
+change goes to all of them. **Mixed** stands where they differ.
+
+At the bottom, **Undo** takes back your last change and **Revert all** drops
+everything since the last save. Both work on every tab.
 
 Drag a race to move it. **Shuffle** puts them all in a random order. Press F1
 for the keyboard shortcuts.
@@ -192,7 +195,7 @@ selected. **Choose cars** and **Edit points** in the same menu set them by hand.
 tick the tracks and pick the order. **Mixed** spreads the special race types
 evenly over the loop. Nothing is saved until you press **Save**.
 
-### Import, copy and reset
+### Import, duplicate, rename and reset
 
 Select **Event loops** or **Cups** on the left to see **Import**. It opens:
 
@@ -200,7 +203,8 @@ Select **Event loops** or **Cups** on the left to see **Import**. It opens:
 - `.ccnl` files with cups
 - `presets.json` from an export of this app
 
-**Copy** in the **⋯** menu makes a second one from the loop you are looking at.
+**Duplicate** in the **⋯** menu makes a second one from the loop you are looking at.
+**Rename** changes its name, also in the cups that use it.
 **Reset** in the **⋯** menu of `default_loop` and of **Cups** brings back what
 comes with the server.
 
@@ -230,8 +234,8 @@ new cups. You choose:
 
 You see the cups first and can name them. The event loop stays as it is.
 
-To pick the races yourself, select them and choose **Make a cup from these
-races** in the same menu.
+To pick the races yourself, select them and press **Make a cup** above their
+settings.
 
 ### Races and cars of a cup
 

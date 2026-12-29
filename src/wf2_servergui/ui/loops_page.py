@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import QItemSelection, QItemSelectionModel, QSignalBlocker
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QInputDialog,
@@ -25,6 +26,7 @@ from wf2_servergui.core.events import (
 )
 from wf2_servergui.core.files import SaveRefused, stays_inside
 
+from .context_menu import ContextMenu, Source
 from .event_editor import EventEditor
 from .keys import DELETE, ENTER, on_key
 from .plain import headed, plain
@@ -62,15 +64,16 @@ class LoopsPage(RacePage):
         self.more_button = more_button()
         menu = QMenu(self)
         menu.setToolTipsVisible(True)
-        self.copy_action = menu.addAction("Copy…")
-        self.copy_action.setToolTip("Make a new event loop from this one")
+        self.rename_action = menu.addAction("Rename…")
+        self.rename_action.triggered.connect(lambda: tab.rename_loop(self.shown_loop))
+        self.copy_action = menu.addAction("Duplicate…")
         self.copy_action.triggered.connect(
             lambda: tab.create(loop_path(tab.save_dir, self.shown_loop))
         )
         self.split_action = menu.addAction("Split into cups…")
         self.split_action.setToolTip("Share the races out among new cups")
         self.split_action.triggered.connect(lambda: tab.split_loop(self.shown_loop))
-        self.cup_action = menu.addAction("")
+        self.cup_action = QAction("Make a cup…", self)
         self.cup_action.triggered.connect(self.make_cup)
         self.delete_action = menu.addAction("Delete…")
         self.delete_action.triggered.connect(self.delete_loop)
@@ -118,12 +121,32 @@ class LoopsPage(RacePage):
         self.editor.changed.connect(tab.edited)
         self.editor.duplicate_button.clicked.connect(self.duplicate)
         self.editor.remove_button.clicked.connect(self.remove)
+        self.editor.cup_button.clicked.connect(self.cup_action.trigger)
         self.add_side(self.editor, "All races", self.jump_button)
         self.table.cellClicked.connect(
             lambda *_: self.open_side() if len(self.selected_races()) == 1 else None
         )
         on_key(self.table, ENTER, self.enter_side)
         on_key(self.table, DELETE, self.editor.remove_button.click)
+
+        self.settings_action = QAction("Settings", self)
+        self.settings_action.triggered.connect(self.enter_side)
+        self.context_menu = ContextMenu(
+            self.table,
+            # The keyboard opens it without a selected race too.
+            lambda: [
+                self.settings_action, self.editor.duplicate_button, self.cup_action,
+                self.jump_button, self.editor.remove_button,
+            ] if self.selected_races() else [],
+        )
+
+    def entry_actions(self) -> list[Source]:
+        if self.shown_loop is None:
+            return [self.new_button, self.generate_button, self.import_button]
+        return [
+            self.use_button, self.rename_action, self.copy_action, self.shuffle_button,
+            self.generate_button, self.split_action, self.delete_action,
+        ]
 
     def leave(self) -> None:
         self.shown_loop = None
@@ -183,8 +206,7 @@ class LoopsPage(RacePage):
     def select_race(self) -> None:
         loop, row = self.loop(), selected(self.table)
         found = loop is not None and 0 <= row < len(loop.items)
-        self.editor.load(loop if found else None, row)
-        self.editor.show_many(self.selected_races())
+        self.editor.load(loop if found else None, row, self.selected_races())
         self.update_buttons()
 
     def selected_race(self) -> int:
@@ -311,7 +333,12 @@ class LoopsPage(RacePage):
         self.add_button.setVisible(loop is not None)
         self.add_button.setEnabled(not tab.locked)
         self.copy_action.setVisible(loop is not None)
-        self.copy_action.setEnabled(can_edit and not loop.changed)
+        unsaved_loop = loop is not None and loop.changed
+        self.copy_action.setEnabled(can_edit and not unsaved_loop)
+        self.copy_action.setToolTip(
+            "Save or revert first" if unsaved_loop else "Make a new event loop from this one"
+        )
+        self.update_rename_action(can_edit)
         self.update_cup_actions(count, can_edit)
         self.update_delete_action()
         self.more_button.setVisible(
@@ -337,6 +364,8 @@ class LoopsPage(RacePage):
         self.ai_button.setEnabled(can_edit)
 
         self.count.setVisible(not self.table.isHidden() and not self.compact)
+        self.settings_action.setVisible(self.compact)  # a click opens them only for one race
+        self.settings_action.setEnabled(can_edit)
         self.show_side(row >= 0)
         self.editor.setEnabled(can_edit)
 
@@ -359,13 +388,29 @@ class LoopsPage(RacePage):
         for action in (self.split_action, self.cup_action):
             action.setVisible(count > 0 and cups is not None)
             action.setEnabled(can_edit)
-        races = "this race" if chosen == 1 else f"these {chosen} races"
-        self.cup_action.setText(f"Make a cup from {races}…")
+        self.editor.cup_button.setVisible(chosen > 1 and cups is not None)
         full = cups is not None and cups.full
         self.cup_action.setEnabled(can_edit and chosen > 0 and not full)
         self.cup_action.setToolTip(
             f"The server takes {MAX_CUPS} cups at most" if full
-            else "Select several races with Ctrl or Shift"
+            else "Copies the races into a new cup"
+        )
+        self.editor.cup_button.setEnabled(self.cup_action.isEnabled())
+        self.editor.cup_button.setToolTip(self.cup_action.toolTip())
+
+    def update_rename_action(self, can_edit: bool) -> None:
+        """The cups and the settings that use it are saved with it, so nothing else may wait."""
+        tab, name, loop = self.tab, self.shown_loop, self.loop()
+        self.rename_action.setVisible(loop is not None)
+        unsaved = loop is not None and (
+            loop.changed
+            or (tab.cups is not None and tab.cups.changed
+                and bool(tab.cups_with(name) or tab.saved_cups_use(name)))
+            or (tab.config.changed and name in (tab.active_loop(), tab.loop_at_load))
+        )
+        self.rename_action.setEnabled(can_edit and not tab.running and not unsaved)
+        self.rename_action.setToolTip(
+            "Stop the server first" if tab.running else "Save or revert first" if unsaved else ""
         )
 
     def update_delete_action(self) -> None:

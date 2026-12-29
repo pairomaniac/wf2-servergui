@@ -1,5 +1,6 @@
 """server_config.scnf: sections, limits and flags."""
 
+import copy
 import re
 from pathlib import Path
 
@@ -31,6 +32,8 @@ class ServerConfig(JsonFile):
 
     def __init__(self, save_dir: Path) -> None:
         super().__init__(save_dir / FILE_NAME)
+
+    def bind(self) -> None:
         self.net = section(self.data, "net server config")
         self.game = section(self.data, "game server config")
         self.bans = {
@@ -38,6 +41,14 @@ class ServerConfig(JsonFile):
         }
 
     prefix = "Server settings, "
+
+    def meaning(self, data: dict) -> dict:
+        data = copy.deepcopy(data)
+        game, net = section(data, "game server config"), section(data, "net server config")
+        if isinstance(text := game.get("flags"), str):
+            game["flags"] = flags_meaning(text)
+        net.setdefault("public address", "")
+        return data
 
     def errors(self) -> list[str]:
         return self._check()[0]
@@ -106,6 +117,12 @@ def split_flags(text: str, flags: tuple[str, ...] = FLAGS) -> tuple[list[str], s
         if count:
             known.append(flag)
     return known, " ".join(re.split(r"[\s|]+", text)).strip()
+
+
+def flags_meaning(text: str, flags: tuple[str, ...] = FLAGS) -> tuple:
+    """Their order does not count, but the server drops those that only spaces separate."""
+    known, rest = split_flags(text, flags)
+    return tuple(known), rest, spaces_between_flags(text, flags)
 
 
 def set_flag(text: str, flag: str, on: bool, flags: tuple[str, ...] = FLAGS) -> str:

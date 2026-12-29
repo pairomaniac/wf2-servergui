@@ -23,7 +23,15 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core import imports, presets
-from wf2_servergui.core.cups import MAX_CUPS, CupFile, cup_loop_path, race_warning, refusal
+from wf2_servergui.core.cups import (
+    MAX_CUPS,
+    CupFile,
+    cup_loop_path,
+    race_warning,
+    refusal,
+    rename_loop,
+    uses,
+)
 from wf2_servergui.core.events import (
     EventLoop,
     check_new_name,
@@ -34,11 +42,13 @@ from wf2_servergui.core.events import (
 )
 from wf2_servergui.core.files import JsonFile, ListFile, SaveRefused, stays_inside
 from wf2_servergui.core.generator import Plan, choose, put
+from wf2_servergui.core.history import Undone
 from wf2_servergui.core.server_config import ServerConfig
 from wf2_servergui.core.split import make_cup
 from wf2_servergui.core.tracks import Track, weathers
 
 from . import theme
+from .context_menu import ContextMenu
 from .cups_page import CupsPage
 from .generator_dialog import GeneratorDialog
 from .keys import DELETE, ENTER, on_key
@@ -107,6 +117,8 @@ class EventsTab(QWidget):
         self.tree.currentItemChanged.connect(self.show_item)
         on_key(self.tree, ENTER, lambda: self.page.enter())
         on_key(self.tree, DELETE, self.delete_entry)
+        on_key(self.tree, ("F2",), self.rename_entry)
+        self.context_menu = ContextMenu(self.tree, lambda: self.page.entry_actions())
 
         self.compact = False
         self.entries_menu = QMenu(self)  # what the list on the left has, for a small window
@@ -168,6 +180,10 @@ class EventsTab(QWidget):
             if self.page is page and action.isVisible() and action.isEnabled():
                 action.trigger()
                 break
+
+    def rename_entry(self) -> None:
+        if self.page is not self.tracks_page:
+            self.page.rename_action.trigger()
 
     def fit_list(self) -> None:
         """The list on the left, for the size of the system's text."""
@@ -253,7 +269,7 @@ class EventsTab(QWidget):
         self.new_loop_button = self.plus(self.loop_group, "New event loop")
         menu = QMenu(self.new_loop_button)
         self.new_loop_action = menu.addAction("New event loop…", lambda: self.create(None))
-        self.generate_action = menu.addAction("Generate an event loop…", lambda: self.generate())
+        self.generate_action = menu.addAction("Generate…", lambda: self.generate())
         self.import_action = menu.addAction("Import…", self.import_files)
         self.new_loop_button.setMenu(menu)
         names = {*event_loops(save_dir), active} - {""}
@@ -440,7 +456,7 @@ class EventsTab(QWidget):
 
     def create(self, source: Path | None, label: str = "Name of the new event loop") -> str:
         """Returns the new event loop's name, or an empty text."""
-        title = "Copy event loop" if source else "New event loop"
+        title = "Duplicate event loop" if source else "New event loop"
         name, ok = QInputDialog.getText(self, title, label)
         if not ok:
             return ""
@@ -456,14 +472,67 @@ class EventsTab(QWidget):
             self.message.emit("Add races to it from Tracks, on the left.")
         return name
 
-    def check_name(self, name: str) -> None:
+    def rename_loop(self, old: str) -> None:
+        """At once, as with Duplicate. The cups and settings that use it get the new name too."""
+        name, ok = QInputDialog.getText(self, "Rename event loop", "New name", text=old)
+        name = name.strip()
+        if not ok or name == old:
+            return
+        used, active = bool(self.cups_with(old)), old == self.active_loop()
+        try:
+            self.check_name(name, old)
+            rename_loop(self.save_dir, old, name, self.cups, self.config, lambda: self.running)
+        except (SaveRefused, OSError, ValueError) as error:
+            if used:
+                self.open_cups()
+                self.fill_cups()
+            QMessageBox.critical(self, "Not renamed", headed("Not renamed", str(error)))
+            return
+        if active:
+            self.loop_at_load = name
+        self.loops.pop(old, None)
+        if plan := self.plans.pop(old, None):
+            self.plans[name] = replace(plan, target=name)
+        with QSignalBlocker(self.tree):
+            self.loop_group.removeChild(self.loop_items.pop(old))
+        self.show_new_loop(name)
+        self.fill_cups()
+        self.edited()
+        self.message.emit(f"Renamed to {name}{', also in its cups' if used else ''}.")
+
+    def undone(self, done: list[Undone]) -> None:
+        """Show what a step back has changed. The files have their old contents already."""
+        gone = [each.path.stem for each in done if each.gone]
+        for name in gone:  # first all: forgetting one tells the window
+            self.loops.pop(name, None)
+        for name in gone:
+            self.forget_loop(name)
+        left = [each for each in done if not each.gone]
+        for each in left:
+            self.plans.pop(each.path.stem, None)
+        if cups := [each for each in left if self.cups and each.path == self.cups.path]:
+            self.cups_restructured(cups[0].item)
+        elif left:
+            self.show_undone(left[0])
+        self.edited()
+
+    def show_undone(self, undone: Undone) -> None:
+        """Keeps the selected races if the change was in them."""
+        page, name = self.loops_page, undone.path.stem
+        rows = page.selected_races() if page.shown_loop == name else []
+        self.tree.setCurrentItem(self.loop_items[name])
+        self.show_item(self.loop_items[name])
+        page.select_races(rows if undone.item in rows else [undone.item], undone.item)
+        page.select_race()
+
+    def check_name(self, name: str, old: str = "") -> None:
         """Raises ValueError. A generated event loop may have no file yet."""
-        check_new_name(self.save_dir, name)
-        if name.lower() in (loop.lower() for loop in self.loop_items):
+        check_new_name(self.save_dir, name, old)
+        if name.lower() in {loop.lower() for loop in self.loop_items} - {old.lower()}:
             raise ValueError(f"{name} exists already.")
 
     def import_files(self) -> None:
-        """Event loops are copied at once, like with Copy, and presets too. Cups are not saved."""
+        """Event loops and presets are copied at once, as with Duplicate. Cups are not saved."""
         kinds = "Event loops, cups and presets (*.becl *.ccnl *.json);;All files (*)"
         chosen, _ = QFileDialog.getOpenFileNames(self, "Import", "", kinds)
         # First the event loops: cups from the same choice then use them.
@@ -682,10 +751,7 @@ class EventsTab(QWidget):
 
     def cups_with(self, name: str) -> list[int]:
         """The cups that use the event loop."""
-        return [
-            cup for cup in range(len(self.cups.items) if self.cups else 0)
-            if self.cups.get(cup, "loop").lower() == f"{name}.becl".lower()
-        ]
+        return uses(self.cups, name)
 
     def saved_cups_use(self, name: str) -> bool:
         """Also before a removed cup is saved."""

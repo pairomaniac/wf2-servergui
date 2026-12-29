@@ -1,11 +1,15 @@
 """server_cup_config.ccnl: the cups."""
 
 import re
+import shutil
+from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from .cars import CarRules
-from .events import SHIPPED
-from .files import back_up, stays_inside
+from .events import SHIPPED, check_new_name, loop_path
+from .files import SaveRefused, back_up, stays_inside
+from .server_config import ServerConfig, flags_meaning
 
 FILE_NAME = "server_cup_config.ccnl"
 MAX_CUPS = 9
@@ -38,6 +42,13 @@ class CupFile(CarRules):
 
     def __init__(self, folder: Path, name: str = FILE_NAME) -> None:
         super().__init__(folder / name, {"cups": []})
+
+    def value_meaning(self, field: str, value: Any) -> Any:
+        if field == "flags" and isinstance(value, str):
+            return flags_meaning(value, FLAGS)
+        if field == "points" and isinstance(value, str) and re.fullmatch(POINTS_FORMAT, value):
+            return parse_points(value)
+        return value
 
     def points(self, index: int) -> list[int]:
         """Points for each position. Empty if the text in the file is not valid."""
@@ -113,6 +124,53 @@ def reset_cups(save_dir: Path) -> Path:
     """Move the file to the backups. The server makes one with its own cups when it starts."""
     path = save_dir / FILE_NAME
     return back_up(path, move=True)
+
+
+def uses(cups: CupFile | None, name: str) -> list[int]:
+    """The cups that take their races from the event loop."""
+    file = f"{name}.becl".lower()
+    return [
+        cup for cup in range(len(cups.items) if cups else 0)
+        if cups and cups.get(cup, "loop").lower() == file
+    ]
+
+
+def rename_loop(
+    save_dir: Path,
+    old: str,
+    new: str,
+    cups: CupFile | None,
+    config: ServerConfig,
+    is_running: Callable[[], bool],
+) -> None:
+    """Rename the file, and save its new name in the cups and the settings that use it.
+
+    The old file goes last, so an error on the way leaves no cup without its races. Raises
+    SaveRefused, OSError or ValueError.
+    """
+    check_new_name(save_dir, new, old)
+    source, target = loop_path(save_dir, old), loop_path(save_dir, new)
+    if is_running():
+        raise SaveRefused("Stop the server first.")
+    same = target.exists()  # only the case of the letters differs, on Windows
+    if not same:
+        shutil.copy2(source, target)
+    try:
+        if cups and (used := uses(cups, old)):
+            for cup in used:
+                cups.set(cup, "loop", target.name)
+            cups.save(is_running)
+    except BaseException:
+        if not same:
+            target.unlink()
+        raise
+    if config.game.get("event loop name") == old:
+        config.game["event loop name"] = new
+        config.save(is_running)
+    if same:
+        source.rename(target)
+    else:
+        source.unlink()
 
 
 def cup_loops(save_dir: Path, server_dir: Path | None) -> dict[str, str]:

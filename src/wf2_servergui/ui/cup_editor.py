@@ -118,16 +118,15 @@ class CupEditor(QWidget):
         inside = QVBoxLayout(cars)
         inside.addWidget(self.cars_button)
         inside.addWidget(self.rule)
-        note = QLabel(
-            "Car class still counts here."
-        )
-        note.setObjectName("muted")
-        note.setWordWrap(True)
+        self.ignored = QLabel()
+        self.ignored.setObjectName("muted")
+        self.ignored.setWordWrap(True)
+        self.ignored.hide()
         self.car_grid = QGridLayout()
         self.car_grid.setSpacing(0)
         self.car_grid.setColumnStretch(2, 1)
         inside.addLayout(self.car_grid)
-        inside.addWidget(note)
+        inside.addWidget(self.ignored)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(*PADDING)
         layout.setSpacing(ROWS)
@@ -155,7 +154,7 @@ class CupEditor(QWidget):
             line.setCursorPosition(0)
         self.show_points()
         fill(self.loop, loops, cups.get(index, "loop"))
-        self.loop.setToolTip(plain(self.loop.currentText()))
+        self.loop.setToolTip(plain(self.loop.currentText()) if loops else "No event loops yet")
         orders = {order: order.capitalize() for order in START_ORDERS}
         fill(self.order, orders, cups.get(index, "start_order"))
         for name, box in self.numbers.items():
@@ -220,6 +219,12 @@ class CupEditor(QWidget):
             button.clicked.connect(lambda _=False, car=car: self.write_cars(rule, cars - {car}))
             self.car_grid.addWidget(button, place // 2, place % 2)
             self.car_buttons[car] = button
+
+    def show_ignored(self, races: int) -> None:
+        """So many races allow other cars than the cup. The server does not look at those lists."""
+        have = "1 race has its" if races == 1 else f"{races} races have their"
+        self.ignored.setText(f"{have} own allowed cars. They do not count in a cup.")
+        self.ignored.setVisible(races > 0)
 
     def edit_cars(self) -> None:
         dialog = CarsDialog(self, self.cups.cars(self.index), self.car_names)

@@ -21,6 +21,7 @@ from PySide6.QtWidgets import (
     QSpinBox,
 )
 
+from wf2_servergui.core.history import LIMIT
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.generator_dialog import GeneratorDialog, RulesDialog
 from wf2_servergui.ui.points_dialog import PointsDialog
@@ -82,15 +83,15 @@ class User:
             if widget.count():
                 widget.setCurrentIndex(self.random.randrange(widget.count()))
         elif isinstance(widget, QPushButton) and widget.menu():
-            self.use_menu(widget)
+            widget.menu().aboutToShow.emit()
+            self.use_menu(widget.menu())
         elif widget.text() not in NEVER and not widget.text().startswith(("Generate ", "Make ")):
             self.done.append(f"click {widget.text() or widget.accessibleName()}")
             widget.click()
 
-    def use_menu(self, button):
-        button.menu().aboutToShow.emit()
+    def use_menu(self, menu):
         actions = [
-            action for action in button.menu().actions()
+            action for action in menu.actions()
             if action.isEnabled() and action.isVisible() and not action.menu()
         ]
         if actions:
@@ -112,6 +113,19 @@ class User:
         if not dialog.plan.target and self.random.random() < 0.8:
             dialog.name.setText(f"made{self.random.randint(0, 4)}")
         return self.random.random() < 0.8 and dialog.generate_button.isEnabled()
+
+    def undo(self, times):
+        """Back to the start, every file must be as it is on the disk."""
+        self.done.append(f"undo {times}")
+        window = self.window
+        window.refresh()
+        whole = len(window.history.steps) < LIMIT
+        while times and window.undo_button.isEnabled():
+            window.undo_button.click()
+            times -= 1
+        if whole and not window.history.steps:
+            left = [file.path.name for file in window.changed_files()]
+            assert not left, f"{left} after {self.done[-10:]}"
 
     def step(self):
         table, tree, choice = self.tab.page.table, self.tab.tree, self.random.random()
@@ -162,6 +176,14 @@ class User:
         elif choice < 0.63:
             self.done.append("tab")
             self.window.tabs.setCurrentIndex(self.random.randrange(3))
+        elif choice < 0.67:
+            self.undo(self.random.choice([1, 1, 2, 5, 1000]))
+        elif choice < 0.71:
+            menu = self.random.choice([self.tab.context_menu, self.tab.loops_page.context_menu])
+            if menu.view.isVisible() and menu.view.currentIndex().isValid():
+                self.done.append("right click")
+                menu.fill()
+                self.use_menu(menu)
         else:
             self.window.tabs.setCurrentWidget(self.tab)
             self.use(self.tab)
@@ -226,5 +248,8 @@ def test_spam(window, editing, save_dir, processes, monkeypatch, seed):  # noqa:
             assert page.table.rowCount() == len(page.loop().items), where
             if page.selected_race() >= 0:
                 assert page.editor.index == page.selected_race(), where
+        for combo in window.findChildren(QComboBox):
+            empty = combo.isVisible() and combo.isEnabled() and not combo.count()
+            assert not empty, f"an empty list, {where}"
         for file in editing.files():
             json.loads(file.encoded().decode("utf-8-sig"))

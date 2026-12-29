@@ -28,6 +28,7 @@ WAYPOINTS = "waypointrace"  # the only race type with waypoints to collect
 ORDER_NAMES = dict(zip(ORDERS, ("Sequential", "Random", "Free", "None"), strict=True))
 ORDER_TIP = "The order in which the waypoints are collected"
 RUNNERS_TIP = "Share of the cars that are runners. The others chase them. Auto is half."
+MIXED = "Mixed"  # shown where the selected races differ
 MAX_NUMBER = 2**31 - 1  # the highest that a QSpinBox takes
 OPTIONS = {  # flag: (label when it is off, short text when it is on, tooltip)
     "disable upgrades": ("Upgrades", "No upgrades", "Players can use part upgrades."),
@@ -68,19 +69,31 @@ def set_number(box: QSpinBox, low: int, high: int, value: int) -> None:
     box.setValue(value)
 
 
+def set_mixed(box: QSpinBox, low: int, high: int) -> None:
+    """The text is at a value below the lowest one, which nobody can pick."""
+    box.setRange(low - 1, high)
+    box.setSpecialValueText(MIXED)
+    box.setValue(low - 1)
+
+
 def name_auto(runners: QSpinBox) -> None:
     """Qt shows the text at the lowest value, which is below 0 if the file has such a value."""
     runners.setSpecialValueText("Auto" if runners.minimum() == 0 else "")
 
 
-def fill(combo: QComboBox, choices: dict[str, str], current: str) -> None:
-    """A value that is not among the choices is kept and shown as it is. Without one, "Choose…"."""
+def fill(combo: QComboBox, choices: dict[str, str], current: str | None) -> None:
+    """A value that is not among the choices is kept and shown as it is. Without one, "Choose…".
+
+    None is for races that differ.
+    """
     with QSignalBlocker(combo):
         combo.clear()
         for value, label in choices.items():
             combo.addItem(label, value)
-        combo.setPlaceholderText("Choose…")  # shown while nothing is selected
+        # Shown while nothing is selected.
+        combo.setPlaceholderText(MIXED if current is None else "Choose…")
         if current and current not in choices:
             name = f"{MODES[current]} (not here)" if current in MODES else f"{current} (unknown)"
             combo.addItem(name, current)
         combo.setCurrentIndex(combo.findData(current))
+        combo.setEnabled(combo.count() > 0)  # grey if there is nothing to choose

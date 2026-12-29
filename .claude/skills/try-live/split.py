@@ -1,8 +1,12 @@
-"""Split the server's own event loop into cups, and compare what the server plays with the files."""
+"""Split the server's own event loop into cups, and compare what the server plays with the files.
+
+The event loop of the first cup is renamed before.
+"""
 
 import json
 
 from lab import Lab
+from PySide6.QtWidgets import QInputDialog
 
 from wf2_servergui.ui.split_dialog import SplitDialog
 
@@ -25,7 +29,10 @@ with Lab(30394) as lab:
     SplitDialog.exec = choose
     events.split_loop("default_loop")
     window.save_button.click()
+    QInputDialog.getText = lambda *_, **__: ("renamed", True)
+    events.rename_loop(events.cups.get(0, "loop").removesuffix(".becl"))
     cups = json.loads((lab.save / "server_cup_config.ccnl").read_text("utf-8"))["cups"]
+    print("ok  " if cups[0]["event loop"] == "renamed.becl" else "FAIL", "renamed")
     lab.start()
     for number, cup in enumerate(cups, 1):
         races = json.loads((lab.save / cup["event loop"]).read_text("utf-8"))["events"]

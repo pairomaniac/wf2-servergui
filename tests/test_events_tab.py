@@ -93,8 +93,6 @@ def test_runners_only_in_chase(editing):
     assert not editing.loops_page.editor.runners.isHidden() and runners.text() == "Auto"
     runners.setValue(25)
     assert loop.get(1, "runners") == 25 and runners.text() == "25 %"
-    editing.loops_page.editor.apply_to_all(("runners",))
-    assert loop.get(0, "runners") == 25
     loop.set(1, "runners", -5)
     editing.loops_page.editor.load(loop, 1)
     assert runners.value() == -5 and "Auto" not in runners.text()
@@ -212,7 +210,7 @@ def test_small_window(window, editing, cups):
 
     editing.fill_entries_menu()
     texts = {action.text().strip(): action for action in editing.entries_menu.actions()}
-    new = ["New event loop…", "Generate an event loop…", "New cup", "Import…"]
+    new = ["New event loop…", "Generate…", "New cup", "Import…"]
     assert list(texts)[-4:] == new
     texts["Two"].trigger()
     page = editing.cups_page
@@ -440,22 +438,75 @@ def test_place_is_kept_after_saving(window, save_dir, monkeypatch):
     assert events.tracks_page.add_button.text() == "Add to"
 
 
-def test_apply_to_all_races(editing):
-    loop = editing.loops_page.loop()
+def test_a_change_goes_to_all_selected_races(editing):
+    page = editing.loops_page
+    loop, editor = page.loop(), page.editor
     loop.set(2, "flags", "disable car resets | new flag")
-    editing.page.table.selectRow(1)
-    editing.loops_page.editor.numbers["laps"].setValue(9)
-    editing.loops_page.editor.flags["disable off-board camera"].setChecked(False)
-    menu = editing.loops_page.editor.apply_menu
-    actions = {action.text(): action for action in menu.actions()}
-    tracks = [loop.get(index, "track") for index in range(3)]
-    actions["Laps"].trigger()
-    assert [loop.get(index, "laps") for index in range(3)] == [9, 9, 9]
-    assert loop.get(0, "flags") != "disable off-board camera"
-    actions["All of these"].trigger()
-    assert loop.get(0, "flags") == "disable off-board camera"
-    assert loop.get(2, "flags") == "new flag | disable off-board camera"
-    assert [loop.get(index, "track") for index in range(3)] == tracks
+    before = copy.deepcopy(loop.items[0])
+    page.select_races([1, 2], 1)
+    tracks = [loop.get(row, "track") for row in range(3)]
+    editor.numbers["laps"].setValue(9)
+    editor.damage.setCurrentIndex(editor.damage.findData("extreme"))
+    editor.flags["disable off-board camera"].setChecked(False)
+    editor.flags["disable car resets"].click()  # some allow them, so all do now
+    editor.classes["disable class d"].click()
+    assert page.selected_races() == [1, 2]
+    assert [loop.get(row, "laps") for row in (1, 2)] == [9, 9]
+    assert loop.get(1, "flags") == "disable off-board camera | disable class d"
+    assert loop.get(2, "flags") == "new flag | disable off-board camera | disable class d"
+    assert "new flag" in editor.flag_note.text() and loop.items[0] == before
+    assert [loop.get(row, "track") for row in range(3)] == tracks
+
+
+def test_races_that_differ_show_mixed(editing):
+    page = editing.loops_page
+    loop, editor = page.loop(), page.editor
+    for row, laps in enumerate((2, 5, 5)):
+        loop.set(row, "laps", laps)
+        loop.set(row, "damage", "extreme" if row else "normal")
+        loop.set(row, "flags", "" if row else "disable tuning | disable class a")
+    data = copy.deepcopy(loop.data)
+    page.select_races([0, 1, 2], 0)
+    laps, tuning = editor.numbers["laps"], editor.flags["disable tuning"]
+    letter = editor.classes["disable class a"]
+    assert laps.text() == "Mixed" and editor.damage.placeholderText() == "Mixed"
+    assert editor.damage.currentIndex() == -1 and editor.venue.placeholderText() == "Mixed"
+    assert tuning.checkState() == Qt.CheckState.PartiallyChecked
+    assert not letter.isChecked() and letter.property("mixed") and "some" in letter.toolTip()
+    assert not editor.venue_field.isEnabled() and loop.data == data  # showing changes nothing
+    laps.setFocus()
+    laps.selectAll()
+    QTest.keyClicks(laps, "12")
+    assert [loop.get(row, "laps") for row in range(3)] == [12] * 3 and laps.text() == "12"
+    assert laps.minimum() == 1
+    tuning.click()
+    assert tuning.isChecked() and not tuning.isTristate()
+    tuning.click()
+    assert all("disable tuning" in loop.get(row, "flags") for row in range(3))
+    letter.click()
+    assert letter.isChecked() and not letter.property("mixed")
+    page.select_races([1, 2], 1)
+    assert editor.damage.currentData() == "extreme"
+
+
+def test_the_race_type_of_several_is_one_that_all_tracks_allow(editing):
+    page = editing.loops_page
+    loop, editor = page.loop(), page.editor
+    page.select_races([0, 1, 2], 0)
+    offered = {editor.mode.itemData(n) for n in range(editor.mode.count())}
+    for row in range(3):
+        track = editor.tracks.get(loop.get(row, "track"))
+        assert not track or offered <= {*track.modes}
+
+
+def test_no_class_can_be_taken_from_a_race_with_only_that_one(editing):
+    page = editing.loops_page
+    loop, editor = page.loop(), page.editor
+    loop.set(0, "flags", "disable class a | disable class b | disable class c")
+    loop.set(1, "flags", "")
+    page.select_races([0, 1], 0)
+    assert not editor.classes["disable class d"].isEnabled()
+    assert editor.classes["disable class a"].isEnabled()
 
 
 def test_values_the_file_lacks_are_shown_as_the_server_reads_them(editing):
@@ -528,10 +579,10 @@ def test_allowed_cars_of_a_race(window, editing, save_dir, monkeypatch):
     assert button.text() == "Only RoadSlayer"
     choose("All but the ticked cars", "RoadSlayer", "Blade")
     assert button.text() == "All but 2 cars"
-    menu = editing.loops_page.editor.apply_menu
-    actions = {action.text(): action for action in menu.actions()}
-    actions["Allowed cars"].trigger()
+    editing.loops_page.select_races([0, 1, 2], 0)
+    editing.loops_page.editor.use_cars(("except", {"car01", "car25"}))
     assert loop.cars(0) == loop.cars(1) == loop.cars(2) == ("except", {"car01", "car25"})
+    editing.page.table.selectRow(1)
     choose("Only the ticked cars", "Blade")
     window.save_button.click()
     assert saved_loop(save_dir)[1]["car restriction"] == [
@@ -545,7 +596,8 @@ def test_unknown_car_rules_of_a_race_are_kept(editing):
     editing.loops_page.loop().items[1]["car restriction"] = rules
     editing.page.table.selectRow(1)
     assert editing.loops_page.editor.cars_button.text() == "Own rules"
-    editing.loops_page.loop().apply_to_all(0, "cars_allowed")
+    editing.loops_page.select_races([0, 1], 0)
+    editing.loops_page.editor.use_cars(("only", {"car02"}))
     assert editing.loops_page.loop().items[1]["car restriction"] is rules
 
 
@@ -634,8 +686,6 @@ def test_waypoint_order(editing):
     assert json.dumps(loop.data) == before  # showing it writes nothing
     editor.order.setCurrentIndex(1)
     assert loop.items[1]["rules"][0]["collecting order"] == "Collecting Random"
-    editor.apply_to_all(("order",))
-    assert loop.order(0) == "Collecting Random"
     loop.set(1, "order", "Collecting None")  # the server knows it, but it is not offered
     editor.load(loop, 1)
     assert editor.order.currentText() == "None" and not loop.outside_limits()
@@ -796,12 +846,12 @@ def test_a_track_that_is_not_there_is_named(window, editing):
     assert "2 races are on unknown tracks" in page.text.text() and page.count.text() == "3 races"
 
 
-def test_several_races_have_no_menu_and_a_new_loop_no_layout(window, editing):
+def test_the_cup_button_comes_with_several_races(window, editing):
     page = editing.loops_page
     page.table.selectRow(0)
-    assert page.editor.more_button.isEnabled() and shown(page.editor.layout_field, editing)
+    assert not shown(page.editor.cup_button, editing) and shown(page.editor.layout_field, editing)
     page.table.selectAll()
-    assert not page.editor.more_button.isEnabled()
+    assert shown(page.editor.cup_button, editing) and page.editor.cup_button.isEnabled()
 
 
 def test_nothing_is_imported_while_the_server_starts(window, editing, chosen, save_dir):

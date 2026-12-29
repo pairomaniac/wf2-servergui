@@ -4,8 +4,9 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from PySide6.QtWidgets import QMenu, QMessageBox, QPushButton
+from PySide6.QtWidgets import QInputDialog, QMenu, QMessageBox, QPushButton
 
+from wf2_servergui.core.cars import ALL
 from wf2_servergui.core.cups import (
     FILE_NAME,
     MAX_CUPS,
@@ -14,8 +15,10 @@ from wf2_servergui.core.cups import (
     race_warning,
     reset_cups,
 )
+from wf2_servergui.core.events import Event
 from wf2_servergui.core.files import stays_inside
 
+from .context_menu import Source
 from .cup_editor import CupEditor
 from .plain import headed
 from .race_page import RacePage, more_button
@@ -48,7 +51,9 @@ class CupsPage(RacePage):
         self.more_button = more_button()
         menu = QMenu(self)
         menu.setToolTipsVisible(True)
-        self.duplicate_action = menu.addAction("Duplicate cup")
+        self.rename_action = menu.addAction("Rename…")
+        self.rename_action.triggered.connect(self.rename)
+        self.duplicate_action = menu.addAction("Duplicate")
         self.duplicate_action.triggered.connect(self.duplicate)
         self.move_actions = {}
         for text, step in (("Move up", -1), ("Move down", 1)):  # a small window has no list
@@ -56,10 +61,9 @@ class CupsPage(RacePage):
             action.triggered.connect(
                 lambda _=False, step=step: self.move_cup(self.shown_cup, self.shown_cup + step)
             )
-        self.remove_action = menu.addAction("Remove cup")
+        self.remove_action = menu.addAction("Delete")
         self.remove_action.triggered.connect(self.remove)
-        self.reset_action = menu.addAction("Reset cups…")
-        self.reset_action.setToolTip("Go back to the cups that come with the server")
+        self.reset_action = menu.addAction("Reset…")
         self.reset_action.triggered.connect(self.reset_cups)
         self.more_button.setMenu(menu)
         self.edit_races_button = QPushButton("Edit races")
@@ -87,6 +91,14 @@ class CupsPage(RacePage):
         self.add_side(self.editor, "Races")
         for widget in (self.previous_button, self.position, self.next_button):
             widget.hide()
+
+    def entry_actions(self) -> list[Source]:
+        if self.shown_cup < 0:
+            return [self.new_button, self.split_button, self.import_button, self.reset_action]
+        return [
+            self.start_button, self.edit_races_button, self.rename_action,
+            self.duplicate_action, *self.move_actions.values(), self.remove_action,
+        ]
 
     def enter(self) -> None:
         self.enter_side()
@@ -138,6 +150,15 @@ class CupsPage(RacePage):
             text = "No races yet. Choose an event loop under Races from."
             self.show_text(name, text)
 
+    def show_text(self, title: str, text: str) -> None:
+        super().show_text(title, text)
+        self.editor.show_ignored(0)
+
+    def show_rows(self, title: str, text: str, events: list[Event]) -> None:
+        super().show_rows(title, text, events)
+        own = (ALL, frozenset()), self.editor.cars()
+        self.editor.show_ignored(sum(event.cars not in own for event in events))
+
     def cup_edited(self) -> None:
         self.show_races()
         self.tab.mark_cups()
@@ -150,6 +171,16 @@ class CupsPage(RacePage):
     def move_cup(self, source: int, target: int) -> None:
         self.tab.cups.move(source, target)
         self.tab.cups_restructured(target)
+
+    def rename(self) -> None:
+        """The same as typing it in the settings."""
+        cups, cup = self.tab.cups, self.shown_cup
+        old = cups.get(cup, "name")
+        name, ok = QInputDialog.getText(self, "Rename cup", "New name", text=old)
+        if ok and name.strip() and name.strip() != old:
+            cups.set(cup, "name", name.strip())
+            self.show_cup(cup)
+            self.cup_edited()
 
     def duplicate(self) -> None:
         self.tab.cups_restructured(self.tab.cups.duplicate(self.shown_cup))
@@ -198,17 +229,24 @@ class CupsPage(RacePage):
         tab, cups = self.tab, self.tab.cups
         cup = self.shown_cup if cups else -1  # without a config the cups are gone
         ready = tab.can_send and not tab.changing
-        for action in (self.duplicate_action, self.remove_action):
+        for action in (self.rename_action, self.duplicate_action, self.remove_action):
             action.setVisible(cup >= 0)
             action.setEnabled(not tab.locked)
-        if cups and cups.full:
-            self.duplicate_action.setEnabled(False)
+        full = cups is not None and cups.full
+        self.duplicate_action.setEnabled(not (tab.locked or full))
+        self.duplicate_action.setToolTip(
+            f"The server takes {MAX_CUPS} cups at most" if full else ""
+        )
         for step, action in self.move_actions.items():
             action.setVisible(cup >= 0)
             there = cups is not None and 0 <= cup + step < len(cups.items)
             action.setEnabled(there and not tab.locked)
         self.reset_action.setVisible(cup < 0 and (tab.save_dir / FILE_NAME).exists())
         self.reset_action.setEnabled(not (tab.locked or tab.running))
+        self.reset_action.setToolTip(
+            "Stop the server first" if tab.running
+            else "Go back to the cups that come with the server"
+        )
         self.more_button.setVisible(cup >= 0 or self.reset_action.isVisible())
         waits = tab.waits("cups", cup >= 0 and cups.changed)
         self.start_button.setVisible(cup >= 0 and tab.can_send)

@@ -22,13 +22,17 @@ from PySide6.QtGui import (
     QShortcut,
 )
 from PySide6.QtWidgets import (
+    QAbstractSpinBox,
+    QApplication,
     QComboBox,
     QFileDialog,
     QFrame,
     QHBoxLayout,
     QLabel,
+    QLineEdit,
     QMainWindow,
     QMessageBox,
+    QPlainTextEdit,
     QPushButton,
     QScrollArea,
     QTabWidget,
@@ -56,6 +60,7 @@ from wf2_servergui.core.events import (
 )
 from wf2_servergui.core.export import export
 from wf2_servergui.core.files import JsonFile, SaveRefused, back_up
+from wf2_servergui.core.history import History, Tracked
 from wf2_servergui.core.logfile import NO_START, put_aside, summary
 from wf2_servergui.core.process import find_server
 from wf2_servergui.core.server_config import FILE_NAME, LOG_FILE, ServerConfig, section
@@ -74,7 +79,7 @@ from .addresses import Addresses
 from .background import Background
 from .backups_dialog import BackupsDialog, when
 from .events_tab import EventsTab
-from .keys import KeysDialog
+from .keys import KeysDialog, UndoKey
 from .live_commands import LiveCommands
 from .log_tab import LogTab
 from .notice import Notice, NoticeBar
@@ -82,7 +87,7 @@ from .plain import headed, plain
 from .roles_tab import RolesTab
 from .section import Scroll, resize_to, set_main, set_tone
 from .server_tab import ServerTab
-from .settings_tab import SettingsTab
+from .settings_tab import SettingsSteps, SettingsTab
 from .updates import Updates
 from .wheel import WheelGuard
 
@@ -280,7 +285,15 @@ class MainWindow(QMainWindow):
             self.changes,
             lambda: self.changes.setMinimumHeight(2 * self.changes.fontMetrics().lineSpacing()),
         )
-        self.revert_button = QPushButton("Revert")
+        self.undo_button = QPushButton("Undo")
+        self.undo_button.setToolTip("Take back the last change (Ctrl+Z)")
+        self.undo_button.clicked.connect(self.undo)
+        QShortcut(QKeySequence.StandardKey.Undo, self).activated.connect(self.undo_button.click)
+        for page in (self.server, self.events, self.settings):
+            UndoKey(page)
+        QApplication.instance().focusChanged.connect(self.leave_field)
+        self.revert_button = QPushButton("Revert all")
+        self.revert_button.setToolTip("Drop all unsaved changes, on every tab")
         self.revert_button.clicked.connect(self.revert)
         self.save_button = QPushButton("Save")
         self.save_button.setObjectName("primary")
@@ -293,6 +306,7 @@ class MainWindow(QMainWindow):
         bottom.setSpacing(8)
         bottom.addWidget(self.changes, 1)
         bottom.addWidget(self.apply_button)
+        bottom.addWidget(self.undo_button)
         bottom.addWidget(self.revert_button)
         bottom.addWidget(self.save_button)
 
@@ -310,13 +324,13 @@ class MainWindow(QMainWindow):
         WheelGuard(self)
 
         theme.text_size.follow(self)
+        self.history = History()
+        self.field: QWidget | None = None  # where the last change was typed
         self.reload()
-        self.server.changed.connect(self.refresh)
-        self.events.changed.connect(self.refresh)
-        self.roles.changed.connect(self.refresh)
+        for page in (self.server, self.events, self.roles, self.settings):
+            page.changed.connect(self.edited)
         self.events.change.connect(lambda *values: self.commands.change(*values))
         self.events.message.connect(self.tell)
-        self.settings.changed.connect(self.refresh)
         self.tabs.currentChanged.connect(self.refresh)
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.poll)
@@ -376,8 +390,50 @@ class MainWindow(QMainWindow):
             except (OSError, ValueError) as error:
                 self.config = None
                 self.config_error = f"{FILE_NAME} cannot be read", f"{self.save_dir}: {error}"
+        self.settings_steps = SettingsSteps(self.settings)
+        self.history.reset(self.tracked())
         self.check_server()
         self.refresh()
+
+    def edited(self) -> None:
+        """After each change to a file. What is typed into one field is one step for Undo."""
+        field = QApplication.focusWidget()
+        typed = isinstance(field, QLineEdit | QAbstractSpinBox | QPlainTextEdit)
+        self.history.record(self.tracked(), same_field=typed and field is self.field)
+        self.field = field if typed else None
+        self.refresh()
+
+    def leave_field(self) -> None:
+        self.field = None
+
+    def undo(self) -> None:
+        """Take the last change back, and go to where it was."""
+        self.leave_field()
+        self.history.record(self.tracked())  # without those that were read again meanwhile
+        if not self.history.steps:
+            self.refresh()
+            return
+        loop = self.events.active_loop()
+        page: QWidget = self.events
+        what, rest = "", []
+        for each in self.history.undo():
+            if self.config and each.path == self.config.path:
+                self.server.load(self.config)
+                what = "the server settings"
+                if self.events.active_loop() == loop:
+                    page = self.server_page
+            elif each.path == self.settings_steps.path:
+                what, page = "the app's settings", self.settings_page
+            elif each.path.name == privileges.FILE_NAME:
+                self.roles.show_file()
+                what, page = "the roles and bans", self.roles_page
+            else:
+                rest.append(each)
+                in_cups = self.events.cups and each.path == self.events.cups.path
+                what = "the cups" if in_cups else what or each.path.stem
+        self.events.undone(rest)
+        self.tabs.setCurrentWidget(page)
+        self.tell(f"The last change to {what} is undone.")
 
     def revert(self) -> None:
         """Covers all tabs, so it names what would be lost."""
@@ -503,11 +559,16 @@ class MainWindow(QMainWindow):
     def settings_changed(self) -> bool:
         return self.settings.edited() != self.settings.settings
 
-    def changed_files(self) -> list[JsonFile]:
+    def files(self) -> list[JsonFile]:
         config = [self.config] if self.config else []
-        return [
-            file for file in (*config, *self.events.files(), *self.roles.files()) if file.changed
-        ]
+        return [*config, *self.events.files(), *self.roles.files()]
+
+    def tracked(self) -> list[Tracked]:
+        """What Undo covers: the same as Save and Revert."""
+        return [*self.files(), self.settings_steps]
+
+    def changed_files(self) -> list[JsonFile]:
+        return [file for file in self.files() if file.changed]
 
     def new_save_dir(self) -> bool:
         """Whether the folders in Settings, not saved yet, lead to the server's files."""
@@ -722,6 +783,9 @@ class MainWindow(QMainWindow):
         self.changes.setText(text)
         self.changes.setToolTip(plain(tip))
         set_tone(self.changes, tone)
+        self.undo_button.setEnabled(
+            bool(self.history.steps) and not starting and not self.commands.applying
+        )
         self.revert_button.setEnabled(dirty and not self.commands.applying)
         live = not self.settings_changed() and all(
             file.live or (file is self.config and can_change) for file in self.changed_files()

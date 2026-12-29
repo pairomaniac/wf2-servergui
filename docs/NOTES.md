@@ -86,7 +86,17 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   do. Message boxes for errors have the same two parts (`headed`). Problems have a red edge. Four can
   be closed: names that could not be read, damaged settings, a server that stopped by itself, and one that is not
   reachable.
-- *Revert* covers all tabs. It asks first and names the files with changes.
+- *Save*, *Undo* and *Revert all* cover the same: every change that waits for Save, on all tabs. Looking at another tab
+  or entry changes nothing. `tests/unsaved.py` has every kind of change.
+- *Save* writes all of them. *Revert all* drops all of them. It asks first and names the files.
+- Files are compared by what they mean to the server (`JsonFile.same`). The order of flags or cars, a missing value that
+  the server fills in itself and the number in a `bbmeta` tag are no change. So a change that is made and taken back by
+  hand leaves nothing to save.
+- *Undo* takes back one change, up to 100 of them (`core/history.py`), and goes to where it was.
+  - What is typed into one field is one step, until the field is left.
+  - Ctrl+Z in a field of the Server, Events and Settings tabs does the same, instead of the field's own.
+  - It covers what is not saved. Saving a file or reading it again ends its steps. There is no redo.
+  - An event loop that was generated or split off, and never saved, goes away again.
 - The notice about reachability names this computer's local address (`core/network.py`). Nothing is sent to find it.
 - Nothing that the user works on moves when something comes or goes. `test_nothing_moves` checks this at two window sizes.
   - Problems and the first steps are under the top bar. All other notices are above the bottom bar, because they can come
@@ -117,8 +127,14 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   themes (`test_contrast`). Grey text of what cannot be used and hints in empty fields have less.
 - The keys are listed in `ui/keys.py`, which the window behind F1 shows. Keys that change something work only in the
   list that has the focus, so that Backspace in a field removes nothing.
-- Several races can be selected. *Duplicate*, *Remove*, the presets and *Allowed cars* are for all of them. The other
-  settings are for one race.
+- One word for one action: *Duplicate* and *Delete* for races, cups and event loops, and *Rename…* for the last two. The
+  menu says what it is about, so the entry does not. "…" means that a question or a window follows. *Remove* is for a
+  role or a ban, which someone has, and for the shortcut. *Copy* is for the clipboard.
+- Several races can be selected, and everything in their settings is for all of them. Only the track is for one race.
+  - *Mixed* stands where they differ. A tick box has a dash then, and a car class a dashed edge.
+  - The race types on offer are the ones that all of their tracks allow.
+- A right click opens a menu for the races, and one for the list on the left (`ui/context_menu.py`). They have the same
+  entries as the buttons of the page, so nothing is only there.
 - Rows are selected with `RaceTable.selectRow`. Qt's own looks at the keys that are held: with Ctrl+S it took the
   selection away.
 - Presets are the user's own (`core/presets.py`), in `presets.json` beside the app's settings. The only one that comes
@@ -285,8 +301,11 @@ On Windows, use the full path of each process.
   reads nothing of the file. The field is then shown for other race types too, except Chase. *Current race…* does not have
   it: `collectingOrder` was not tried while cars were driving. The user saw the orders in the game on 29 December 2026,
   and they were as expected.
-- *Apply to all races* copies one field, or all but the track and race type. Unknown flags stay in their race.
-  They are named under *Allowed*.
+- Unknown flags stay in their race when a flag is changed. They are named under *Allowed*.
+- *Rename…* of a cup is the same as typing its name in the settings.
+- *Rename…* of an event loop renames the file at once, and saves the new name in the cups and the settings that use it
+  (`rename_loop` in `core/cups.py`). The old file goes last, so an error on the way leaves no cup without its races. It
+  waits until the server is stopped and these files have no other changes.
 - The race types on offer are the ones that the track's file allows (FORMATS.md, *Event*). The file of a racing or derby
   layout does not name them, so the app holds those lists itself. A type without a name in the app shows its id and
   "(unknown)".
@@ -352,7 +371,7 @@ On Windows, use the full path of each process.
   `server_cup_config.ccnl` (read on 28 December 2026). Real files were imported on the same day: six event
   loops, which the server loaded, and two cup files from splutbot.com.
   - *Import…* is on the *Event loops* and *Cups* headings, in the menu of the first **+** and in the small window's dropdown.
-  - An event loop is copied at once, as with *Copy…*. If its name is taken the app asks for another one.
+  - An event loop is copied at once, as with *Duplicate…*. If its name is taken the app asks for another one.
   - The cups are added to the old ones or replace them, and are not saved until *Save*.
   - The event loops of the cups come along if they lie beside the cup file. One with the same name but other races gets
     a number, and the cup uses that one. Files that are not found are named in a message.
@@ -367,7 +386,8 @@ On Windows, use the full path of each process.
     longer one, or spread out. It shows
     the cups, and their names can be changed there.
   - *Keep venues together* fills each cup with the largest venues that fit. A venue is split only if none fits.
-  - *Make a cup from these races…* in the same menu takes the selected races.
+  - *Make a cup…* above the settings of several selected races takes those. The right-click menu has it for one race too.
+  - A cup says how many of its races have a list of cars that does not count. It says nothing if they have the cup's own.
   - The races are copied with all their rules. The event loop that they come from stays as it is.
   - A list of cars that all races of a cup share is put on the cup, because the server ignores that of a race there (FORMATS.md).
     If they differ, the window says that they are lost.
@@ -425,7 +445,7 @@ Events and cups have three parts:
 - Left: event loops, cups and *Tracks*, with **+** beside the first two headings.
 - Middle: the list of races. Rules are a second line under a race, only where the race has any. A special race type has
   its own colour, on the text and as a strip at the row's edge.
-- Right: the settings of the selected race or cup. A race has *Duplicate*, *Remove* and a **⋯** menu at the top. A cup has
+- Right: the settings of the selected race or cup. A race has *Duplicate* and *Delete* at the top. A cup has
   its points as bars, and its cars as names that can be removed.
 
 Races and cups have a handle and are dragged into order, or moved with Alt+Up and Alt+Down. A line shows where the race
@@ -441,7 +461,7 @@ Small windows, down to 720 × 540:
   races* to go back and arrows to the next race.
 - The Events tab changes below 670 pixels and 51 digits (`COMPACT`), so that a larger font changes it earlier. From there
   the buttons of an event loop that is not in use fit. Measured with four font sizes.
-- The dropdown also has *New event loop…*, *Generate an event loop…*, *New cup* and *Import…*. Cups cannot be dragged
+- The dropdown also has *New event loop…*, *Generate…*, *New cup* and *Import…*. Cups cannot be dragged
   there, so the cup's **⋯** menu has *Move up* and *Move down*.
 - A click or Enter on a race opens its settings. A cup has a *Settings* button.
 
