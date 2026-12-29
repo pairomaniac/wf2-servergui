@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 
 from wf2_servergui.core import platform, steamcmd
 from wf2_servergui.core.control import command_line
-from wf2_servergui.core.files import BACKUPS, KEEP
+from wf2_servergui.core.files import KEEP
 from wf2_servergui.core.process import EXECUTABLE
 from wf2_servergui.core.settings import Settings, ask_for_shortcut
 from wf2_servergui.core.steam import (
@@ -159,7 +159,7 @@ class SettingsTab(QWidget):
         row = QHBoxLayout()
         rows.addLayout(row)
         text = QLabel(
-            f"Each save keeps the old file in the folder {BACKUPS}. The newest {KEEP} of each stay."
+            f"Each save keeps the old file. The newest {KEEP} of each stay."
         )
         text.setWordWrap(True)
         row.addWidget(text, 1)
@@ -170,8 +170,8 @@ class SettingsTab(QWidget):
         row = QHBoxLayout()
         rows.addLayout(row)
         text = QLabel(
-            "Start over with the server's own settings, default_loop and cups. The old files are "
-            "kept as backups. Your other event loops, roles and bans stay."
+            "Start over with the server's own settings, default_loop and cups. "
+            "The old files are kept as backups."
         )
         text.setWordWrap(True)
         row.addWidget(text, 1)
@@ -332,7 +332,7 @@ class SettingsTab(QWidget):
         else:
             text = ""
         if text and not self.can_check and not (busy or error or self.newest):
-            text += " Press Check for updates once, and the app looks by itself after that."
+            text += " Press Check for updates once to turn this on."
         self.update_text.setText(text)
         self.update_text.setVisible(bool(text))
         newest = bool(self.newest and self.found_build)

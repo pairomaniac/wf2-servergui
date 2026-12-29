@@ -16,13 +16,12 @@ from PySide6.QtWidgets import (
 
 from wf2_servergui.core.cars import ALL
 from wf2_servergui.core.events import FLAGS, ORDERS, SEQUENTIAL, EventLoop
-from wf2_servergui.core.presets import CARS, RACE, name_of, saved
+from wf2_servergui.core.presets import CARS, DEFAULT, RACE, same
 from wf2_servergui.core.server_config import set_flag, split_flags
 from wf2_servergui.core.tracks import ALL_CARS, SINGLES, Track
 
 from .car_rules import CarsDialog, summary
-from .plain import plain
-from .presets import PresetMenu
+from .presets import PresetButton, PresetMenu
 from .race_fields import (
     CHASE,
     CLASSES,
@@ -43,7 +42,6 @@ from .section import (
     ROWS,
     Dropdown,
     Section,
-    ShortButton,
     labelled,
     link,
     pairs,
@@ -64,9 +62,7 @@ COPIED = {
 }
 
 PRESET_CONTENT = (
-    "Saves the laps, time limit, bots, max cars, damage, car reset delay, runners,\n"
-    "the waypoint order, the cars of the bots, the allowed cars and what is allowed.\n"
-    "Not the track, the race type and the weather."
+    "Saves everything but the track, race type and weather."
 )
 
 class EventEditor(QWidget):
@@ -78,6 +74,7 @@ class EventEditor(QWidget):
         super().__init__()
         self.loop: EventLoop | None = None
         self.index = -1
+        self.rows: list[int] = []  # the selected races
         self.tracks: dict[str, Track] = {}
         self.damages: dict[str, str] = {}
         self.car_names: dict[str, str] = {}
@@ -104,9 +101,17 @@ class EventEditor(QWidget):
         self.presets = PresetMenu(
             self, RACE, self.preset, self.use_preset, PRESET_CONTENT, self.preset_text
         )
-        menu.addMenu(self.presets)
-        menu.aboutToShow.connect(self.presets.show_name)
         self.more_button.setMenu(menu)
+        self.preset_button = PresetButton(
+            self.presets, lambda name: name or ("Custom" if self.preset() else "Mixed")
+        )
+        self.preset_field = labelled("Preset", self.preset_button)
+        self.changed.connect(self.presets.show_name)
+        self.car_presets = PresetMenu(
+            self, CARS, self.cars, self.use_cars,
+            describe=lambda rules: summary(rules, self.car_names),
+            by_hand=("Choose cars…", self.edit_cars),
+        )
 
         self.venue = Dropdown()
         self.venue.setMaxVisibleItems(20)
@@ -166,11 +171,10 @@ class EventEditor(QWidget):
             button.toggled.connect(lambda on, flag=flag: self.write_flag(flag, not on))
             self.classes[flag] = button
         self.class_note = note(
-            "No car fits only class A now. For bots, this and Allowed cars then do nothing."
+            "No car fits only class A, so bots ignore this."
         )
         self.flag_note = note("")
-        self.cars_button = ShortButton()
-        self.cars_button.clicked.connect(self.edit_cars)
+        self.cars_button = PresetButton(self.car_presets, self.cars_text)
 
         head = QHBoxLayout()
         head.setSpacing(2)
@@ -205,13 +209,16 @@ class EventEditor(QWidget):
         race.setLayout(self.race_grid)
         cars_layout = QVBoxLayout(cars)
         cars_layout.setSpacing(ROWS)
+        bots_drive = labelled("Bots drive", self.car_set, self.car)
         cars_layout.addLayout(
             pairs(
-                labelled("Bots drive", self.car_set, self.car),
+                bots_drive,
                 labelled("Allowed cars", self.cars_button),
             )
         )
-        row = QHBoxLayout()
+        classes = QWidget()
+        row = QHBoxLayout(classes)
+        row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(4)
         label = QLabel("Classes")
         label.setObjectName("muted")
@@ -219,8 +226,12 @@ class EventEditor(QWidget):
         row.addStretch()
         for button in self.classes.values():
             row.addWidget(button)
-        cars_layout.addLayout(row)
+        cars_layout.addWidget(classes)
         cars_layout.addWidget(self.class_note)
+        self.for_one = [  # not for several races at once
+            self.venue_field, self.layout_field, self.mode_field, *self.fields.values(),
+            bots_drive, classes, allowed,
+        ]
         checks = QGridLayout(allowed)
         checks.setHorizontalSpacing(12)
         checks.setVerticalSpacing(6)
@@ -233,6 +244,7 @@ class EventEditor(QWidget):
         layout.setContentsMargins(*PADDING)
         layout.setSpacing(ROWS)
         layout.addLayout(head)
+        layout.addWidget(self.preset_field)
         for section in (race, cars, allowed):
             section.layout().setContentsMargins(0, 0, 0, 0)
         # Runners and the waypoint order share a place and go with the race type. Nothing moves.
@@ -251,6 +263,7 @@ class EventEditor(QWidget):
             self.duplicate_button,
             self.remove_button,
             self.more_button,
+            self.preset_field,
             self.venue_field,
             self.mode_field,
             *(self.fields[name] for name in hidden),
@@ -275,6 +288,7 @@ class EventEditor(QWidget):
         """Show a race. Values that the app does not know are shown as they are."""
         self.loop = loop
         self.index = index
+        self.rows = [index]
         if loop is None:
             return
         self.heading.setText(f"Race {index + 1}")
@@ -310,20 +324,28 @@ class EventEditor(QWidget):
         self.show_teams()
         self.show_flags()
         self.show_cars()
+        self.presets.show_name()
 
-    def show_many(self, count: int) -> None:
-        """With several races selected only *Duplicate* and *Remove* work."""
+    def show_many(self, rows: list[int]) -> None:
+        """With several races selected only *Duplicate*, *Remove*, the presets and the cars work."""
+        count = len(rows)
+        self.presets.where = self.car_presets.where = "here"
         if count > 1:
+            self.rows = rows
+            self.presets.where = self.car_presets.where = f"in {count} races"
+            self.presets.show_name()
+            self.show_cars()
             self.heading.setText(f"{count} races")
-        for number in range(self.parts.count()):
-            self.parts.itemAt(number).widget().setEnabled(count <= 1)
+        for field in self.for_one:
+            field.setEnabled(count <= 1)
         self.more_button.setEnabled(count <= 1)
 
     def preset(self) -> dict[str, object]:
-        """Everything but the track, the race type and the weather."""
-        if self.loop is None or not 0 <= self.index < len(self.loop.items):
+        """Everything but the track, the race type and the weather. Nothing if the races differ."""
+        if self.loop is None or not all(0 <= row < len(self.loop.items) for row in self.rows):
             return {}
-        return self.loop.rules(self.index)
+        first, *others = [self.loop.rules(row) for row in self.rows]
+        return first if all(same(RACE, first, other) for other in others) else {}
 
     def preset_text(self, values: dict[str, object]) -> str:
         """What a preset sets, for the menu and its tooltips."""
@@ -348,46 +370,80 @@ class EventEditor(QWidget):
         return ", ".join(parts)
 
     def use_preset(self, values: dict[str, object]) -> None:
+        """For all selected races."""
+        rows = self.rows
+        for row in rows:
+            self.use_preset_in(row, values)
+        self.load(self.loop, self.index)
+        self.show_many(rows)
+        self.changed.emit()
+
+    def use_preset_in(self, row: int, values: dict[str, object]) -> None:
         for name, value in values.items():
             if name in self.hidden:
                 continue
             if name == "cars_allowed":
-                if self.loop.cars(self.index):  # rules that are not known stay
-                    self.loop.set_cars(self.index, *value)
+                if self.loop.cars(row):  # rules that are not known stay
+                    self.loop.set_cars(row, *value)
             elif name == "flags":  # those that are not known stay
                 wanted = split_flags(value, FLAGS)[0]
                 for flag in FLAGS:
-                    flags = self.loop.get(self.index, "flags")
-                    self.loop.set(self.index, "flags", set_flag(flags, flag, flag in wanted, FLAGS))
+                    flags = self.loop.get(row, "flags")
+                    self.loop.set(row, "flags", set_flag(flags, flag, flag in wanted, FLAGS))
             else:
-                self.loop.set(self.index, name, value)
-        self.load(self.loop, self.index)
-        self.changed.emit()
+                self.loop.set(row, name, value)
+
+    def car_rules(self) -> list[tuple[str, set[str]] | None]:
+        """Of each selected race."""
+        if self.loop is None or not all(0 <= row < len(self.loop.items) for row in self.rows):
+            return []
+        return [self.loop.cars(row) for row in self.rows]
+
+    def cars(self) -> tuple[str, set[str]] | None:
+        """Nothing if the races differ, or if the rules are not known."""
+        rules = self.car_rules()
+        return rules[0] if rules and all(each == rules[0] for each in rules) else None
+
+    def cars_text(self, name: str) -> str:
+        if name and name != DEFAULT:
+            return name
+        rules = self.cars()
+        if rules is None and any(self.car_rules()):
+            return "Mixed"
+        return summary(rules, self.car_names)
 
     def edit_cars(self) -> None:
-        limited = not all(check.isChecked() for check in self.classes.values())
-        text = "A cup with its own list of cars uses that one instead."
-        if limited:
+        text = "In a cup, the cup's own list counts instead."
+        if any(
+            flag in CLASSES
+            for row in self.rows
+            for flag in split_flags(self.loop.get(row, "flags"), FLAGS)[0]
+        ):
             text += (
-                " The car classes of this race count too. If the two leave no car, bots drive any."
+                " The race's classes count too."
             )
-        dialog = CarsDialog(self, self.loop.cars(self.index), self.car_names, text)
-        if not dialog.exec():
-            return
-        rule, cars = dialog.box.rules()
+        dialog = CarsDialog(self, self.cars() or (ALL, set()), self.car_names, text)
+        if dialog.exec():
+            self.use_cars(dialog.box.rules())
+
+    def use_cars(self, rules: tuple[str, set[str]]) -> None:
+        """For all selected races. Rules that are not known stay."""
+        rule, cars = rules
         rules = (rule, cars) if rule != ALL and cars else (ALL, set())
-        if rules != self.loop.cars(self.index):
-            self.loop.set_cars(self.index, *rules)
+        changed = [
+            row for row, now in zip(self.rows, self.car_rules(), strict=True)
+            if now is not None and now != rules
+        ]
+        for row in changed:
+            self.loop.set_cars(row, *rules)
+        if changed:
             self.show_cars()
             self.changed.emit()
 
     def show_cars(self) -> None:
-        if self.loop is None:
-            return
-        cars = self.loop.cars(self.index)
-        text, name = summary(cars, self.car_names), name_of(CARS, cars, saved())
-        self.cars_button.setText(f"{name.replace('&', '&&') or text}…")
-        self.cars_button.setToolTip(plain(f"{name}: {text}" if name else text))
+        if self.loop is not None:
+            self.cars_button.setEnabled(any(self.car_rules()))
+            self.car_presets.show_name()
 
     def show_flags(self) -> None:
         flags, unknown = split_flags(self.loop.get(self.index, "flags"), FLAGS)

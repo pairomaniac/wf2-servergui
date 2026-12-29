@@ -195,7 +195,7 @@ class RacePage(QWidget):
         if tracks and (count := sum(bool(e.track) and e.track not in tracks for e in events)):
             text = (
                 f"{text}{'. ' if text else ''}{count} race{' is' if count == 1 else 's are'} on "
-                "tracks that were not found. Without their mod the server leaves them out."
+                "unknown tracks. Without their mod the server skips them."
             )
         self.show_heading(title, text)  # hiding the list would lose the keyboard focus
         self.count.setText(f"{len(events)} race{'' if len(events) == 1 else 's'}")

@@ -10,8 +10,8 @@ Only when the user asks for it. A yes to committing or pushing is not a yes to a
 1. `git fetch`, and look at `git log origin/main` and `gh run list`. Another conversation may be releasing: if a
    run is in progress, wait for it.
 2. Run ruff and pytest. If starting, saving, events or the console changed, run the `try-live` skill too.
-   If the look changed, retake the screenshots. Before a new version run its `running.py`, `restore.py` and
-   `protons.py` as well, and the `hard-test` skill with new seeds.
+   If the look changed, retake the screenshots. Before a new version run its `running.py`, `restore.py`,
+   `split.py`, `cars.py` and `protons.py` as well, and the `hard-test` skill with new seeds.
    - Before every release run `.venv/bin/python tools/check_server.py`, outside the sandbox. The user's server must be
      stopped: ask, do not stop it. If something does not fit or has changed, tell the user before going on
      (`docs/DEVELOPING.md`, *After an update of the server*).

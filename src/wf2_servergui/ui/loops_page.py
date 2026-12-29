@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 from PySide6.QtCore import QItemSelection, QItemSelectionModel, QSignalBlocker
 from PySide6.QtWidgets import (
     QHBoxLayout,
+    QInputDialog,
     QLabel,
     QMenu,
     QMessageBox,
@@ -14,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 
 from wf2_servergui.core import live
+from wf2_servergui.core.cups import MAX_CUPS
 from wf2_servergui.core.events import (
     DEFAULT_LOOP,
     EventLoop,
@@ -21,7 +23,7 @@ from wf2_servergui.core.events import (
     delete_loop,
     loop_path,
 )
-from wf2_servergui.core.files import stays_inside
+from wf2_servergui.core.files import SaveRefused, stays_inside
 
 from .event_editor import EventEditor
 from .keys import DELETE, ENTER, on_key
@@ -65,6 +67,11 @@ class LoopsPage(RacePage):
         self.copy_action.triggered.connect(
             lambda: tab.create(loop_path(tab.save_dir, self.shown_loop))
         )
+        self.split_action = menu.addAction("Split into cups…")
+        self.split_action.setToolTip("Share the races out among new cups")
+        self.split_action.triggered.connect(lambda: tab.split_loop(self.shown_loop))
+        self.cup_action = menu.addAction("")
+        self.cup_action.triggered.connect(self.make_cup)
         self.delete_action = menu.addAction("Delete…")
         self.delete_action.triggered.connect(self.delete_loop)
         self.more_button.setMenu(menu)
@@ -107,6 +114,7 @@ class LoopsPage(RacePage):
         self.jump_button.clicked.connect(self.jump)
         self.editor = EventEditor()
         self.editor.presets.told.connect(tab.message)
+        self.editor.car_presets.told.connect(tab.message)
         self.editor.changed.connect(tab.edited)
         self.editor.duplicate_button.clicked.connect(self.duplicate)
         self.editor.remove_button.clicked.connect(self.remove)
@@ -146,35 +154,37 @@ class LoopsPage(RacePage):
         self.select_race()
 
     def show_again(self) -> None:
-        """After a change. Keeps the selected race."""
+        """After a change. Keeps the selected races."""
         if loop := self.loop():
             row, bar = selected(self.table), self.table.verticalScrollBar()
-            position = bar.value()
+            position, rows = bar.value(), self.selected_races()
             with QSignalBlocker(self.table):
                 self.show_rows(self.shown_loop, self.tab.used_by(self.shown_loop), loop.rows())
-                self.table.selectRow(min(row, self.table.rowCount() - 1))
+                self.select_races(rows, row)
             bar.setValue(position)
 
     def restructured(self, first: int, count: int = 1) -> None:
         """Then these races are selected."""
         self.tab.edited()
-        first = min(first, self.table.rowCount() - 1)
-        self.table.selectRow(first)
-        if count > 1:
-            chosen = QItemSelection(
-                self.table.model().index(first, 0),
-                self.table.model().index(first + count - 1, self.table.columnCount() - 1),
-            )
-            self.table.selectionModel().select(
-                chosen, QItemSelectionModel.SelectionFlag.ClearAndSelect
-            )
+        self.select_races(list(range(first, first + count)), first)
         self.select_race()
+
+    def select_races(self, rows: list[int], current: int) -> None:
+        """`current` is the one that the keyboard goes on from."""
+        table, model = self.table, self.table.model()
+        table.selectRow(min(current, table.rowCount() - 1))
+        rows = [row for row in rows if row < table.rowCount()]
+        if len(rows) > 1:
+            chosen = QItemSelection()
+            for row in rows:
+                chosen.select(model.index(row, 0), model.index(row, table.columnCount() - 1))
+            table.selectionModel().select(chosen, QItemSelectionModel.SelectionFlag.ClearAndSelect)
 
     def select_race(self) -> None:
         loop, row = self.loop(), selected(self.table)
         found = loop is not None and 0 <= row < len(loop.items)
         self.editor.load(loop if found else None, row)
-        self.editor.show_many(len(self.selected_races()))
+        self.editor.show_many(self.selected_races())
         self.update_buttons()
 
     def selected_race(self) -> int:
@@ -206,6 +216,13 @@ class LoopsPage(RacePage):
         if rows:
             self.restructured(rows[0])
 
+    def make_cup(self) -> None:
+        """From the selected races."""
+        races, loop = self.selected_races(), self.loop()
+        name, ok = QInputDialog.getText(self, "Make a cup", "Name of the new cup")
+        if ok and races and loop:
+            self.tab.make_cups(loop, [(name.strip() or "New cup", races)])
+
     def use_loop(self) -> None:
         if self.tab.running:  # the server also writes the choice to its config
             path = loop_path(self.tab.save_dir, self.shown_loop)
@@ -216,17 +233,31 @@ class LoopsPage(RacePage):
 
     def delete_loop(self) -> None:
         name = self.shown_loop
-        text = f"Delete {name}? Its file goes to the backups, in Settings."
+        text = f"Delete {name}? A copy is kept under Backups."
         if name == DEFAULT_LOOP:
             text = (
-                f"Go back to the server's own {name}? The server writes it when it starts with "
-                "this event loop in use. The current file goes to the backups, in Settings."
+                f"Go back to the server's own {name}? The server writes it when it next uses it. "
+                "A copy of yours is kept under Backups."
+            )
+        used = self.tab.used_by(name)
+        cups = self.tab.cups
+        if cups and cups.changed and (used or self.tab.saved_cups_use(name)):
+            text = "A cup uses this event loop. Save or revert your changes to the cups first."
+            QMessageBox.critical(self, "Not deleted", headed("Not deleted", text))
+            return
+        if used:
+            one = len(self.tab.cups_with(name)) == 1
+            text = (
+                f"{name} is {used[0].lower()}{used[1:]}.\n\nDelete {name} and "
+                f"{'that cup' if one else 'those cups'}? Copies are kept under Backups."
             )
         if not self.tab.confirmed("Event loop", text):
             return
         try:
+            if used:
+                self.tab.remove_cups_with(name)
             delete_loop(self.tab.save_dir, name)
-        except OSError as error:
+        except (SaveRefused, OSError, ValueError) as error:
             QMessageBox.critical(self, "Not deleted", headed("Not deleted", str(error)))
             return
         self.tab.forget_loop(name)
@@ -281,6 +312,7 @@ class LoopsPage(RacePage):
         self.add_button.setEnabled(not tab.locked)
         self.copy_action.setVisible(loop is not None)
         self.copy_action.setEnabled(can_edit and not loop.changed)
+        self.update_cup_actions(count, can_edit)
         self.update_delete_action()
         self.more_button.setVisible(
             self.copy_action.isVisible() or self.delete_action.isVisible()
@@ -322,6 +354,20 @@ class LoopsPage(RacePage):
         self.use_button.setEnabled(ready)
         self.use_button.setToolTip(tip)
 
+    def update_cup_actions(self, count: int, can_edit: bool) -> None:
+        cups, chosen = self.tab.cups, len(self.selected_races())
+        for action in (self.split_action, self.cup_action):
+            action.setVisible(count > 0 and cups is not None)
+            action.setEnabled(can_edit)
+        races = "this race" if chosen == 1 else f"these {chosen} races"
+        self.cup_action.setText(f"Make a cup from {races}…")
+        full = cups is not None and cups.full
+        self.cup_action.setEnabled(can_edit and chosen > 0 and not full)
+        self.cup_action.setToolTip(
+            f"The server takes {MAX_CUPS} cups at most" if full
+            else "Select several races with Ctrl or Shift"
+        )
+
     def update_delete_action(self) -> None:
         tab, name = self.tab, self.shown_loop
         exists = name is not None and loop_path(tab.save_dir, name).exists()
@@ -331,8 +377,9 @@ class LoopsPage(RacePage):
         in_cup = tab.used_by(name) if exists else ""
         self.delete_action.setVisible(exists)
         self.delete_action.setText("Reset…" if default else "Delete…")
-        self.delete_action.setEnabled(not (tab.locked or tab.running or in_use or in_cup))
+        # The cup would go too. default_loop comes back only when the server uses it.
+        kept = in_use or (default and in_cup)
+        self.delete_action.setEnabled(not (tab.locked or tab.running or kept))
         self.delete_action.setToolTip(
-            plain(in_cup)
-            or ("It is in use" if in_use else "Stop the server first" if tab.running else "")
+            "It is in use" if in_use else "Stop the server first" if tab.running else plain(in_cup)
         )

@@ -32,9 +32,10 @@ from wf2_servergui.core.events import (
     loop_path,
     read_events,
 )
-from wf2_servergui.core.files import JsonFile, ListFile, stays_inside
+from wf2_servergui.core.files import JsonFile, ListFile, SaveRefused, stays_inside
 from wf2_servergui.core.generator import Plan, choose, put
 from wf2_servergui.core.server_config import ServerConfig
+from wf2_servergui.core.split import make_cup
 from wf2_servergui.core.tracks import Track, weathers
 
 from . import theme
@@ -47,6 +48,7 @@ from .presets import stored
 from .race_page import RacePage
 from .reorder import TIP, Reorder
 from .row_button import selected
+from .split_dialog import SplitDialog
 from .tracks_page import TracksPage
 
 SHOW = Qt.ItemDataRole.UserRole  # function that shows the entry on the right
@@ -411,10 +413,8 @@ class EventsTab(QWidget):
         return self.loops[name]
 
     def show_preset_names(self) -> None:
-        """After a preset was saved or deleted."""
+        """In the lists, after a preset was saved or deleted. The buttons do it themselves."""
         self.loops_page.show_again()
-        self.loops_page.editor.show_cars()
-        self.cups_page.editor.show_names()
         if self.page is self.cups_page and self.cups and self.cups_page.shown_cup >= 0:
             self.cups_page.show_races()
 
@@ -482,7 +482,7 @@ class EventsTab(QWidget):
                         done.append(f"the preset{'' if len(new) == 1 else 's'} {', '.join(new)}")
                         stored.changed.emit()
                     else:
-                        notes.append(f"{path.name} has no presets that you do not have already.")
+                        notes.append(f"You already have all presets in {path.name}.")
                 elif name := self.import_loop(path, notes):
                     renamed[path.name.lower()] = name
                     done.append(name)
@@ -513,8 +513,8 @@ class EventsTab(QWidget):
         known = {track.id for track in self.tracks}
         if known and (unknown := sorted(set(tracks) - known)):
             notes.append(
-                f"{name} has tracks that were not found: {', '.join(unknown)}. Without their "
-                "mod the server leaves these races out."
+                f"{name} has unknown tracks: {', '.join(unknown)}. Without their mod the "
+                "server skips these races."
             )
         return name
 
@@ -534,8 +534,8 @@ class EventsTab(QWidget):
             self.show_new_loop(name)
         if missing:
             notes.append(
-                f"These event loops of the cups were not found beside {path.name}, or cannot be "
-                f"read: {', '.join(missing)}. No cup can be started until each has its races."
+                f"Event loops missing or unreadable: {', '.join(missing)}. No cup can be started "
+                "until each has its races."
             )
         first = imports.put_cups(self.cups, found, replace)
         for cup in range(first, len(self.cups.items)):
@@ -645,18 +645,72 @@ class EventsTab(QWidget):
         self.loops_page.table.scrollToItem(self.loops_page.table.item(count, 0))
         self.message.emit(f"Generated {plan.total} races. Not saved yet.")
 
+    def split_loop(self, name: str = "") -> None:
+        """Open the window that makes cups from an event loop. Nothing is saved."""
+        dialog = SplitDialog(self, name or self.active_loop())
+        if dialog.exec() and dialog.loop:
+            self.make_cups(dialog.loop, dialog.cups(), dialog.replace.isChecked())
+
+    def make_cups(
+        self, source: EventLoop, parts: list[tuple[str, list[int]]], replace_old: bool = False
+    ) -> None:
+        """Each gets an event loop of its own with copies of the races, named after the cup."""
+        if self.locked or self.cups is None:  # it can have changed while a window was open
+            text = "The server is starting. Try again when it runs."
+            QMessageBox.critical(self, "Not made", headed("Not made", self.cups_error or text))
+            return
+        if replace_old:
+            self.cups.items.clear()
+        first = len(self.cups.items)
+        for title, races in parts:
+            taken = {loop.lower() for loop in self.loop_items}
+            name = imports.free_name(self.save_dir, imports.clean_name(title) or "cup", taken)
+            loop = EventLoop(loop_path(self.save_dir, name), {"events": []})
+            loop.strict = self.config.strict
+            make_cup(self.cups, title, source, races, loop)
+            self.loops[name] = loop
+            self.loop_items[name] = self.loop_entry(name)
+        self.mark_loops()
+        self.cups_restructured(first)
+        count = len(parts)
+        self.message.emit(f"Made {count} cup{'' if count == 1 else 's'}. Not saved yet.")
+
     def confirmed(self, title: str, text: str) -> bool:
         button = QMessageBox.StandardButton
         choices = button.Yes | button.Cancel
         return QMessageBox.question(self, title, plain(text), choices, button.Cancel) == button.Yes
 
-    def used_by(self, name: str) -> str:
-        """Which cups use the event loop. Without its loop, one cup stops them all."""
-        cups = [
-            self.cups.get(cup, "name") or "(no name)"
-            for cup in range(len(self.cups.items) if self.cups else 0)
+    def cups_with(self, name: str) -> list[int]:
+        """The cups that use the event loop."""
+        return [
+            cup for cup in range(len(self.cups.items) if self.cups else 0)
             if self.cups.get(cup, "loop").lower() == f"{name}.becl".lower()
         ]
+
+    def saved_cups_use(self, name: str) -> bool:
+        """Also before a removed cup is saved."""
+        file = f"{name}.becl".lower()
+        items = self.cups.loaded.get("cups", []) if self.cups else []
+        return any(str(cup.get("event loop")).lower() == file for cup in items)
+
+    def remove_cups_with(self, name: str) -> None:
+        """Saves the cups at once, or a revert would bring back a cup without its races.
+
+        Raises SaveRefused, OSError or ValueError.
+        """
+        for cup in reversed(self.cups_with(name)):
+            self.cups.remove(cup)
+        try:
+            self.cups.save(lambda: self.running)
+        except (SaveRefused, OSError, ValueError):
+            self.open_cups()
+            raise
+        finally:
+            self.fill_cups()
+
+    def used_by(self, name: str) -> str:
+        """Which cups use the event loop. Without its loop, one cup stops them all."""
+        cups = [self.cups.get(cup, "name") or "(no name)" for cup in self.cups_with(name)]
         return f"Used by the cup{'s' if len(cups) > 1 else ''} {', '.join(cups)}" if cups else ""
 
     def old_names_in_use(self) -> bool:

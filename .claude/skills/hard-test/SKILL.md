@@ -20,7 +20,7 @@ otherwise. Take a new first seed each time, such as 5000: the same seeds do the 
 - `test_spam.py` clicks, types, drags, resizes, saves, and starts and stops a pretended server at random. After each step
   it fails on any error in a button's code, if the list and the settings are about different races, or if a file could
   not be saved as JSON. It uses the fixtures of `tests/conftest.py`, so all files are in a temporary folder.
-- It also imports good and broken files at random.
+- It also imports good and broken files at random, and splits event loops into cups. Each race must be in one cup.
 - `test_damaged.py` opens event loops and cups with one value replaced by something odd, for 20 seconds. A failure names
   the seed, the file and the value.
 - `test_text.py` opens every page at three window sizes and four font sizes and names text that does not fit.

@@ -65,7 +65,7 @@ def test_unknown_row_is_an_error(server, monkeypatch, tmp_path):
     with pytest.raises(control.ControlError, match="not understood: something else"):
         players.read(tmp_path)
     monkeypatch.setattr(control, "send", lambda *_: None)
-    with pytest.raises(control.ControlError, match="window is open"):
+    with pytest.raises(control.ControlError, match="own console window"):
         players.read(tmp_path)
 
 

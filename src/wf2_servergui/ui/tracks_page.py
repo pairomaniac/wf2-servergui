@@ -33,7 +33,7 @@ if TYPE_CHECKING:
     from .events_tab import EventsTab
 
 
-HINT = "Select a track to see its map. With Ctrl or Shift you can add several at once."
+HINT = "Select a track to see its map. Ctrl or Shift selects several."
 
 
 class TracksPage(RacePage):
@@ -194,8 +194,7 @@ class TracksPage(RacePage):
         self.play_button.setVisible(tab.can_send)
         self.play_button.setEnabled(one and not tab.changing)
         self.play_button.setToolTip(
-            "Changes the track. Laps and other rules stay as they are, and so does the race type "
-            "if the track allows it."
+            "Changes only the track. The race type stays if the track allows it."
         )
         self.show_side(one or not self.compact)
         self.map_button.setVisible(self.compact)

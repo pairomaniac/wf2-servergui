@@ -48,7 +48,7 @@ def test_read_race(console, tmp_path):
 
 def test_visible_console_cannot_be_read(console, tmp_path):
     console[0]["event"] = None
-    with pytest.raises(control.ControlError, match="window is open"):
+    with pytest.raises(control.ControlError, match="own console window"):
         live.read_race(tmp_path)
 
 

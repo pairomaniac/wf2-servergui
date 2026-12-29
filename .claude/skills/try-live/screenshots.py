@@ -25,6 +25,7 @@ from wf2_servergui.ui.car_rules import CarsDialog  # noqa: E402
 from wf2_servergui.ui.generator_dialog import GeneratorDialog  # noqa: E402
 from wf2_servergui.ui.players_dialog import PlayersDialog  # noqa: E402
 from wf2_servergui.ui.points_dialog import PointsDialog  # noqa: E402
+from wf2_servergui.ui.split_dialog import SplitDialog  # noqa: E402
 
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
@@ -163,6 +164,17 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     generator.name.setText("saturday_mix")
     dialog_picture(lab, generator, out / "generator.png", WINDOW.width(), WINDOW.height())
 
+    evening = events.open("friday_night")
+    del evening.items[20:]
+    split = SplitDialog(events, "friday_night")
+    names = ("Turnip Cup", "Rockies Rally", "Mud and Glory", "The Long Way Round")
+    split.replace.setChecked(True)
+    for line, name in zip(split.names, names, strict=False):
+        line.setText(name)
+        split.renamed(line)
+    dialog_picture(lab, split, out / "split-into-cups.png", WINDOW.width(), 560)
+    window.reload()
+
     lab.start()
     # As if it were online with players on it. The addresses are made up.
     window.timer.stop()
@@ -234,7 +246,7 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     editor.use_preset(hard)
     window.save_button.click()
     more = editor.more_button
-    half_picture(lab, page.side, out / "presets.png", 390, more, editor.presets)
+    half_picture(lab, page.side, out / "presets.png", 390, editor.preset_button)
     half_picture(lab, page.side, out / "apply-to-all.png", 390, more, editor.apply_menu)
     cars = CarsDialog(window, no_buses, editor.car_names)
     cars.show()
@@ -245,8 +257,8 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     cars.box.cars.scrollToItem(cars.box.cars.item(ticked[-1] - 1))
     dialog_picture(lab, cars, out / "allowed-cars.png", HALF, 390)
     events.tree.setCurrentItem(events.cup_group.child(2))
-    half_picture(lab, events.cups_page.side, out / "cup.png", 420)
-    dialog_picture(lab, PointsDialog(window, points), out / "points.png", HALF, 420)
+    half_picture(lab, events.cups_page.side, out / "cup.png", 460)
+    dialog_picture(lab, PointsDialog(window, points), out / "points.png", HALF, 460)
 
     folder = lab.save / "backups"
     for old in folder.iterdir():

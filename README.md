@@ -171,17 +171,18 @@ for the keyboard shortcuts.
 ### Presets
 
 <p align="center">
-  <img src="assets/readme/presets.png" alt="The menu of a race with its presets open. The one in use is ticked" width="49.5%" />
+  <img src="assets/readme/presets.png" alt="The presets of a race, opened from the button above its settings. The one in use is ticked" width="49.5%" />
   <img src="assets/readme/allowed-cars.png" alt="The window for allowed cars. The two ticked ones are banned, and that is saved as a preset" width="49.5%" />
 </p>
 
 Presets keep settings that you want to use again. There are three kinds:
 
-- **A race's settings** - in the race's **⋯** menu.
-- **Allowed cars** - in the window for cars.
-- **Points of a cup** - in the window for points.
+- **A race's settings** - under **Preset** on a race.
+- **Allowed cars** - on a race and on a cup.
+- **Points** - on a cup.
 
-The name of a preset in use is on the buttons and in the list of races.
+Click the button and pick one. It is used at once, for all races that are
+selected. **Choose cars** and **Edit points** in the same menu set them by hand.
 
 ### Generate
 
@@ -216,8 +217,29 @@ bonuses, whether bots score, and which cars are allowed.
 **+** beside **Cups** makes a new one. Drag the cups to change their order. The
 server takes nine at most.
 
+### Cups from an event loop
+
+<img src="assets/readme/split-into-cups.png" alt="The window that splits an event loop into cups: how many races each gets, which go together, and a preview with the names of the cups" width="100%" />
+
+**Split into cups** in the **⋯** menu of an event loop shares its races out among
+new cups. You choose:
+
+- how many races each cup gets
+- which races go together
+- what happens to the races left over
+
+You see the cups first and can name them. The event loop stays as it is.
+
+To pick the races yourself, select them and choose **Make a cup from these
+races** in the same menu.
+
+### Races and cars of a cup
+
 **Edit races** opens the cup's races as an event loop. The races of the standard
 cups cannot be changed, so the app makes a copy of them for you.
+
+Set the allowed cars on the cup. Those of its races do not count, but their car
+classes do.
 
 ## Roles and bans
 
@@ -335,8 +357,7 @@ loops, roles and bans stay.
   way to set it from outside the game.
 - **A cup can have too many races.** The server may refuse one with more than 44.
   Then no cup can be started. The app warns about it.
-- **Do not allow only class A.** No car fits it at the moment. For bots, the class
-  limit and the allowed cars then do nothing.
+- **Do not allow only class A.** No car fits it at the moment, so bots ignore it.
 - **Not tried with a full lobby yet.**
 
 ## Planned
@@ -348,8 +369,7 @@ loops, roles and bans stay.
 
 Open an [issue](https://github.com/pairomaniac/wf2-servergui/issues) with:
 
-- the app's version from the window title
-- the server build from **Settings**
+- the app's version and the server build from **Settings**
 - Windows or Linux, and the Proton version on Linux
 - what you were doing just before
 - the text from **Copy details**, if the app showed an error window

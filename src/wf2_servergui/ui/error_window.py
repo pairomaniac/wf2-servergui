@@ -33,10 +33,9 @@ class ErrorWindow(QDialog):
         self.setWindowTitle("Unexpected error")
         self.resize(680, 420)
         note = QLabel(
-            "Something went wrong in the app. It goes on, but what you just did may not have "
-            "worked.\n\n"
-            "To report it, copy the details into a new issue on GitHub. Your password, Steam IDs "
-            "and home folder are left out. Look through the text before you send it."
+            "Something went wrong. What you just did may not have worked.\n\n"
+    "To report it, copy the details into a new issue on GitHub. Your password, Steam IDs and "
+    "home folder are left out, but look through the text first."
         )
         note.setWordWrap(True)
         self.text = QPlainTextEdit(text)

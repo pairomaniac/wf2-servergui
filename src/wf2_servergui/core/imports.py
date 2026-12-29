@@ -12,7 +12,12 @@ from .files import drop_count
 
 def usual_name(path: Path) -> str:
     """The file's own name, with only the characters that the app allows."""
-    return re.sub(r"[^A-Za-z0-9_-]+", "_", path.stem).strip("_")[:60] or "imported"
+    return clean_name(path.stem) or "imported"
+
+
+def clean_name(text: str) -> str:
+    """Can be empty."""
+    return re.sub(r"[^A-Za-z0-9_-]+", "_", text).strip("_")[:60]
 
 
 def free_name(save_dir: Path, name: str, taken: set[str]) -> str:

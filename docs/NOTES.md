@@ -117,17 +117,23 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   themes (`test_contrast`). Grey text of what cannot be used and hints in empty fields have less.
 - The keys are listed in `ui/keys.py`, which the window behind F1 shows. Keys that change something work only in the
   list that has the focus, so that Backspace in a field removes nothing.
-- Several races can be selected. *Duplicate* and *Remove* are for all of them. The other settings are for one race.
+- Several races can be selected. *Duplicate*, *Remove*, the presets and *Allowed cars* are for all of them. The other
+  settings are for one race.
 - Rows are selected with `RaceTable.selectRow`. Qt's own looks at the keys that are held: with Ctrl+S it took the
   selection away.
 - Presets are the user's own (`core/presets.py`), in `presets.json` beside the app's settings. The only one that comes
   with the app is *Default*. They exist for the rules of a race, allowed cars and the points of a cup. A race's preset
   leaves out the track, the race type and the weather. The window for its name says so.
-  The button has the name of the preset that the values are the same as, and the menu ticks it. It is compared each time and
-  not remembered, so the name goes when a value changes. *Allowed cars*,
-  *Rules* in the generator and *Edit…* of a cup's points and cars have only the name. In the list of races it stands for
-  the cars, and a race that is like a race's preset begins with its name. *Default* is not named there. The tooltip has
-  the rules. Do not take values or texts from other tools.
+- All presets work the same way (`PresetButton`):
+  - A button with an arrow opens them. The one that is picked is used at once, and nothing is written until *Save*.
+  - To choose the values by hand, the menu has *Choose cars…* or *Edit points…*, which opens a window. A race has no such
+    entry, because its fields are below the button.
+  - The button says the name of the preset that the values are the same as. Without one it says what is set, such as
+    *All cars*, or *Custom*. For several races that differ it says *Mixed*, and none can be saved from them.
+  - The name is compared each time and not remembered, so it goes when a value changes.
+  - The windows for cars, points and the generator's *Rules* have the presets beside *OK*, as a start for own values.
+- In the list of races the name of a preset stands for the cars, and a race that is like a race's preset begins with its
+  name. *Default* is not named there. The tooltip has the rules. Do not take values or texts from other tools.
 
 ## Loading and saving
 
@@ -285,7 +291,8 @@ On Windows, use the full path of each process.
   layout does not name them, so the app holds those lists itself. A type without a name in the app shows its id and
   "(unknown)".
 - Bot cars that the server does not know are pointed out. *Update names* gives them today's names, or all cars.
-- An event loop that is in use, or that a cup uses, cannot be deleted: without its loop one cup stops them all.
+- An event loop that is in use cannot be deleted. One that a cup uses is deleted together with the cup, after a question:
+  without its loop one cup stops them all. The cups are saved at once then, so their other changes must be saved before.
   *Reset* on `default_loop` and on *Cups* removes the file, and the server writes its own at the next start.
   Deleting and resetting move the file to `backups`.
 - Adding, removing or moving races drops the `ecnf` tag, which holds the number of races.
@@ -354,6 +361,17 @@ On Windows, use the full path of each process.
     server may refuse it, and with it all cups. The two from splutbot.com had 329. FORMATS.md has the measurements.
   - Reverting the cups leaves the imported event loops in the save folder.
 - A new cup starts from defaults, not from the last cup. At most 9 cups.
+- Cups are made from the races of an event loop (`core/split.py`), because a cup needs an event loop of its own:
+  - *Split into cups…* is in the **⋯** menu of an event loop, and *Split an event loop…* on the page *Cups*. The window
+    (`ui/split_dialog.py`) asks for the races in each cup, which go together and what happens to those left over: a shorter last cup, a
+    longer one, or spread out. It shows
+    the cups, and their names can be changed there.
+  - *Keep venues together* fills each cup with the largest venues that fit. A venue is split only if none fits.
+  - *Make a cup from these races…* in the same menu takes the selected races.
+  - The races are copied with all their rules. The event loop that they come from stays as it is.
+  - A list of cars that all races of a cup share is put on the cup, because the server ignores that of a race there (FORMATS.md).
+    If they differ, the window says that they are lost.
+  - The new event loops are named after the cups. Nothing is saved until *Save*, and *Revert* drops all of it.
 - A cup's cars are all, only the ticked ones, or all but the ticked ones. Other car rules are kept, and
   cannot be edited.
 - While the server is stopped, roles and bans are edited in the file. While it runs, the same buttons send `role`,

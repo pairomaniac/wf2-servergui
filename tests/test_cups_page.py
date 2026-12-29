@@ -6,6 +6,7 @@ import pytest
 from helpers import (
     FIXTURE,
     SERVER,
+    choose,
     drag,
     group,
     group_item,
@@ -63,31 +64,31 @@ def test_points_by_position(window, cups, save_dir, monkeypatch):
 
     monkeypatch.setattr(PointsDialog, "exec", answer)
     answers.append(lambda dialog: None)
-    editor.points_button.click()
+    choose(editor.point_presets, "Edit points…")
     assert not window.dirty
     answers.append(lambda dialog: dialog.show_points([3, 2, 1]))
-    editor.points_button.click()
+    choose(editor.point_presets, "Edit points…")
     assert editor.points.text() == "3, 2, 1"
     window.save_button.click()
     saved = saved_cups(save_dir)[0]["race settings"][0]["point distribution"]
     assert saved == "3;2;1" + ";0" * 21
     answers.append(lambda dialog: dialog.presets.actions()[0].trigger())  # Default
-    editor.points_button.click()
+    choose(editor.point_presets, "Edit points…")
     assert editor.points.text().startswith("30, 27")
     cups.cups.set(0, "points", "3;2;1")  # the last number goes on
     editor.show_points()
     assert editor.points.text() == "3, 2, 1, 1, 1 … (24 positions)"
     answers.append(lambda dialog: None)
-    editor.points_button.click()
+    choose(editor.point_presets, "Edit points…")
     assert cups.cups.get(0, "points") == "3;2;1"
     answers.append(lambda dialog: dialog.show_points([3, 2, 1]))
-    editor.points_button.click()
+    choose(editor.point_presets, "Edit points…")
     assert cups.cups.get(0, "points") == "3;2;1" + ";0" * 21
     cups.cups.set(0, "points", "3,2,1")
     window.refresh()
     assert "points must be" in window.changes.text()
     answers.append(lambda dialog: None)
-    editor.points_button.click()
+    choose(editor.point_presets, "Edit points…")
     assert editor.points.text() == "None" and "points must be" not in window.changes.text()
 
 
@@ -152,7 +153,7 @@ def test_edit_cup(window, cups, save_dir, monkeypatch):
         return True
 
     monkeypatch.setattr(CarsDialog, "exec", add_hornet)
-    editor.cars_button.click()
+    choose(editor.car_presets, "Choose cars…")
     assert group(window, 1)[0].text(0) == "Uno"
     window.save_button.click()
     expected[0]["cup name"] = "Uno"

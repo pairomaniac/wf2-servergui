@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.generator_dialog import GeneratorDialog, RulesDialog
 from wf2_servergui.ui.points_dialog import PointsDialog
+from wf2_servergui.ui.split_dialog import SplitDialog
 
 FIRST = int(os.environ.get("SEED", "0"))
 SESSIONS = int(os.environ.get("SESSIONS", "10"))
@@ -82,7 +83,7 @@ class User:
                 widget.setCurrentIndex(self.random.randrange(widget.count()))
         elif isinstance(widget, QPushButton) and widget.menu():
             self.use_menu(widget)
-        elif widget.text() not in NEVER and not widget.text().startswith("Generate "):
+        elif widget.text() not in NEVER and not widget.text().startswith(("Generate ", "Make ")):
             self.done.append(f"click {widget.text() or widget.accessibleName()}")
             widget.click()
 
@@ -102,6 +103,10 @@ class User:
         self.done.append(type(dialog).__name__)
         for _ in range(self.random.randint(1, 12)):
             self.use(dialog)
+        if isinstance(dialog, SplitDialog):
+            races = sorted(race for part in dialog.parts for race in part)
+            assert races == list(range(len(dialog.loop.items) if dialog.loop else 0))
+            return self.random.random() < 0.8 and dialog.make_button.isEnabled()
         if not isinstance(dialog, GeneratorDialog):
             return self.random.random() < 0.7
         if not dialog.plan.target and self.random.random() < 0.8:
@@ -199,7 +204,7 @@ def test_spam(window, editing, save_dir, processes, monkeypatch, seed):  # noqa:
         "getText",
         lambda *_, **__: (f"loop{user.random.randint(0, 5)}", user.random.random() < 0.8),
     )
-    for dialog in (GeneratorDialog, RulesDialog, CarsDialog, PointsDialog):
+    for dialog in (GeneratorDialog, RulesDialog, CarsDialog, PointsDialog, SplitDialog):
         monkeypatch.setattr(dialog, "exec", lambda self: user.answer(self))
 
     friend = make_files(save_dir.parent / "friend")

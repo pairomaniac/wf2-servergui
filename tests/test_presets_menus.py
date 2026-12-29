@@ -2,7 +2,7 @@ import zipfile
 
 import pytest
 from helpers import choose, names
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QItemSelectionModel, Qt
 from PySide6.QtWidgets import (
     QFileDialog,
     QInputDialog,
@@ -17,6 +17,7 @@ from wf2_servergui.core.cars import ALL, EXCEPT, ONLY
 from wf2_servergui.ui import generator_dialog
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.points_dialog import PointsDialog
+from wf2_servergui.ui.presets import stored
 from wf2_servergui.ui.race_table import RULES
 
 
@@ -92,11 +93,9 @@ def test_the_preset_in_use_is_named(window, editing, monkeypatch):
 
     editor = editing.loops_page.editor
     choose(editor.presets, "Default")
-    editor.more_button.menu().aboutToShow.emit()
-    assert editor.presets.title() == "Preset: Default"
+    assert editor.preset_button.text() == "Default"
     editor.numbers["bots"].setValue(3)
-    editor.more_button.menu().aboutToShow.emit()
-    assert editor.presets.title() == "Presets"
+    assert editor.preset_button.text() == "Custom"
     window.reload()
 
 
@@ -130,11 +129,11 @@ def test_preset_names_on_buttons_and_in_the_list(window, cups, monkeypatch):
     events.edited()
     page.select_race()
     before = rules()
-    assert "2 cars banned" in before and editor.cars_button.text() == "All but 2 cars…"
+    assert "2 cars banned" in before and editor.cars_button.text() == "All but 2 cars"
     monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("Slow & old", True))
     dialog = CarsDialog(window, loop.cars(0), {"bus": "Bus", "van": "Van"})
     choose(dialog.presets, "Save as preset…")  # shows at once, also behind the window
-    assert editor.cars_button.text() == "Slow && old…"
+    assert editor.cars_button.text() == "Slow && old"
     assert "All but 2 cars" in editor.cars_button.toolTip()
     assert rules() == before.replace("2 cars banned", "Slow & old")
     assert "2 cars banned" in table.item(0, 1).toolTip()
@@ -145,17 +144,19 @@ def test_preset_names_on_buttons_and_in_the_list(window, cups, monkeypatch):
     editor.numbers["bots"].setValue(editor.numbers["bots"].value() + 1)
     assert rules().startswith("Slow & old")
     choose(editor.presets, "Default")
-    assert rules() == "" and editor.cars_button.text() == "All cars…"
+    assert rules() == "" and editor.cars_button.text() == "All cars"
     window.reload()
 
     presets.save("points", "Winner takes it all and nobody else gets any", [50])
     window.events.tree.setCurrentItem(window.events.cup_group.child(0))
     cup = window.events.cups_page.editor
-    assert cup.points_button.text() == "Edit…"
+    assert cup.points_button.text() == "Default"
     window.events.cups.set_points(0, [50, 0])
-    cup.show_names()
-    assert cup.points_button.text().startswith("Winner takes") and cup.points_button.width() < 200
-    assert cup.points_button.geometry().right() < cup.points_part.width()
+    cup.show_points()
+    assert cup.points_button.text().startswith("Winner takes")
+    window.events.cups.set_points(0, [49])
+    cup.show_points()
+    assert cup.points_button.text() == "Custom"
     window.reload()
 
 
@@ -194,3 +195,86 @@ def test_an_empty_damage_is_normal():
     assert generator_dialog.same("damage", "", "normal")
     assert not generator_dialog.same("damage", "", "wrecker")
     assert not generator_dialog.same("flags", "", "normal")
+
+
+def test_a_preset_for_the_selected_races(window, editing):
+    presets.save("race", "Long", presets.RULES | {"laps": 9, "bots": 4})
+    page, loop = editing.loops_page, editing.loops_page.loop()
+    editor, table = page.editor, page.table
+    tracks = [loop.get(row, "track") for row in range(3)]
+    loop.set(2, "laps", 5)
+    table.selectAll()
+    assert editor.preset_button.isEnabled() and editor.preset_button.text() == "Mixed"
+    editor.presets.aboutToShow.emit()  # they differ, so there is nothing to save
+    save = next(each for each in editor.presets.actions() if each.text() == "Save as preset…")
+    assert not save.isEnabled()
+    choose(editor.presets, "Long")
+    assert [loop.get(row, "laps") for row in range(3)] == [9, 9, 9]
+    assert [loop.get(row, "track") for row in range(3)] == tracks
+    assert page.selected_races() == [0, 1, 2] and editor.heading.text() == "3 races"
+    assert editor.preset_button.text() == "Long"
+    assert "Long is used in 3 races" in window.changes.text()
+    index = table.model().index(1, 0)
+    flag = QItemSelectionModel.SelectionFlag
+    table.selectionModel().select(index, flag.Deselect | flag.Rows)
+    choose(editor.presets, "Default")  # two that are not beside each other
+    assert [loop.get(row, "laps") for row in range(3)] == [3, 9, 3]
+    assert page.selected_races() == [0, 2]
+    choose(editor.presets, "Long")
+    table.selectRow(1)
+    choose(editor.presets, "Default")
+    assert [loop.get(row, "laps") for row in range(3)] == [9, 3, 9]
+    assert editor.preset_button.text() == "Default"
+    assert "Default is used here" in window.changes.text()
+    table.selectRow(0)
+    assert editor.preset_button.text() == "Long"
+    presets.delete("race", "Long")
+    stored.changed.emit()
+    assert editor.preset_button.text() == "Custom"
+
+
+def test_allowed_cars_for_the_selected_races(window, editing):
+    presets.save("cars", "No buses", (EXCEPT, {"bus"}))
+    page, loop = editing.loops_page, editing.loops_page.loop()
+    editor = page.editor
+    editor.car_names = {"bus": "Bus", "van": "Van"}
+    loop.set_cars(1, ONLY, {"van"})
+    page.table.selectAll()
+    assert editor.cars_button.isEnabled() and editor.cars_button.text() == "Mixed"
+    assert not editor.car_set.isEnabled() and not editor.numbers["laps"].isEnabled()
+    choose(editor.car_presets, "No buses")
+    assert [loop.cars(row) for row in range(3)] == [(EXCEPT, {"bus"})] * 3
+    assert page.selected_races() == [0, 1, 2] and editor.cars_button.text() == "No buses"
+    assert "No buses is used in 3 races: All but Bus" in window.changes.text()
+    page.table.selectRow(1)
+    assert editor.car_set.isEnabled() and editor.numbers["laps"].isEnabled()
+    choose(editor.car_presets, "Default")
+    assert loop.cars(1) == (ALL, set()) and loop.cars(0) == (EXCEPT, {"bus"})
+    assert editor.cars_button.text() == "All cars"
+
+
+def test_unknown_car_rules_stay_when_a_preset_is_used(window, editing):
+    presets.save("cars", "No buses", (EXCEPT, {"bus"}))
+    page, loop = editing.loops_page, editing.loops_page.loop()
+    unknown = [{"allowed car type": "car01", "flags": "new flag"}]
+    loop.items[1]["car restriction"] = unknown
+    page.table.selectRow(1)
+    assert not page.editor.cars_button.isEnabled()
+    page.table.selectAll()
+    choose(page.editor.car_presets, "No buses")
+    assert loop.items[1]["car restriction"] is unknown and loop.cars(2) == (EXCEPT, {"bus"})
+
+
+def test_presets_of_a_cup_are_used_at_once(window, cups):
+    presets.save("points", "Winner", [50])
+    presets.save("cars", "No buses", (EXCEPT, {"bus"}))
+    presets.save("cars", "Nothing ticked", (ONLY, set()))
+    editor = cups.cups_page.editor
+    choose(editor.point_presets, "Winner")
+    assert cups.cups.points(0)[:3] == [50, 0, 0] and editor.points.text() == "50"
+    assert "Winner is used here: 50" in window.changes.text()
+    choose(editor.car_presets, "No buses")
+    assert cups.cups.cars(0) == (EXCEPT, {"bus"}) and editor.cars_button.text() == "No buses"
+    assert list(editor.car_buttons) == ["bus"] and window.dirty
+    choose(editor.car_presets, "Default")
+    assert cups.cups.cars(0) == (ALL, set()) and editor.rule.isHidden()

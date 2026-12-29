@@ -128,8 +128,8 @@ class EventLoop(CarRules):
     def outside_limits(self) -> list[str]:
         too_many = [f"at most {MAX_EVENTS} races"] if len(self.items) > MAX_EVENTS else []
         orders = [
-            f"{self.label(index)}: the server does not know the waypoint order "
-            f"{self.order(index)!r} and refuses the whole file"
+            f"{self.label(index)}: unknown waypoint order {self.order(index)}. "
+                    "The server refuses the file"
             for index in range(len(self.items))
             if self.order(index) not in ORDERS
         ]

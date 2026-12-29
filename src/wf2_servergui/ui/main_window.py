@@ -649,8 +649,8 @@ class MainWindow(QMainWindow):
         if NO_START in errors and not self.running and type(port) is int:
             if network.port_in_use(port):
                 text += (
-                    f" UDP port {port} is in use by another program, perhaps another server. "
-                    "Close that, or choose another port in the Server tab."
+                    f" Another program uses UDP port {port}. Close it, or change the port in the "
+                    "Server tab."
                 )
         return text
 
@@ -810,8 +810,8 @@ class MainWindow(QMainWindow):
             self,
             "Reset server",
             "Start over with the server's own settings, default_loop and cups?\n\n"
-            "The server's name, password and port are reset too. The old files go to "
-            "the backups. Your other event loops, roles and bans stay.\n\n"
+            "The name, password and port are reset too. Your other event loops, roles and bans "
+            "stay. Copies of the old files are kept under Backups.\n\n"
             "The app switches to Local, so that the server is not listed without a password.",
             button.Yes | button.Cancel,
             button.Cancel,

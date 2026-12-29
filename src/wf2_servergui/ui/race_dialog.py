@@ -52,8 +52,7 @@ class RaceDialog(QDialog):
             form.addRow(label, box)
         self.numbers["runners"].setToolTip(RUNNERS_TIP)
         note = QLabel(
-            "For this race only. The next one in the event loop has its own rules. "
-            "Bot difficulty is set in the game's lobby and stays."
+            "For this race only. Bot difficulty is set in the game's lobby."
         )
         note.setWordWrap(True)
         form.addRow(note)

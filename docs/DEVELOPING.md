@@ -46,6 +46,8 @@ minute and has been run on Linux only. The report has two parts:
 
 The part about files also works if the new server does not start.
 
+Then run `cars.py` of the skill `try-live`. It checks which car rules hold in cups and outside them.
+
 When the app is adapted, set `TESTED_BUILD` and run `check_server.py --save`. That replaces the snapshot and the copy of
 the guide. A test fails if the snapshot is of another build than `TESTED_BUILD`.
 

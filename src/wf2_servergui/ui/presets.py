@@ -31,7 +31,10 @@ stored = Stored()
 
 
 class PresetMenu(QMenu):
-    """`content` says what a preset has, and `describe` gives the values of one as text."""
+    """`content` says what a preset has, and `describe` gives the values of one as text.
+
+    `by_hand` is an entry that opens the window to choose the values, and what it does.
+    """
 
     told = Signal(str)  # what was done, for the foot
     named = Signal(str)  # the preset that the values are the same as, or nothing
@@ -45,10 +48,12 @@ class PresetMenu(QMenu):
         put: Callable[[object], None],
         content: str = "",
         describe: Callable[[object], str] = lambda _: "",
+        by_hand: tuple[str, Callable[[], None]] | None = None,
     ) -> None:
         super().__init__("Presets", parent)
         self.kind, self.get, self.put = kind, get, put
-        self.content, self.describe = content, describe
+        self.content, self.describe, self.by_hand = content, describe, by_hand
+        self.where = "here"  # for the message
         self.last = ""  # chosen or saved here. Another one can have the same values
         self.setToolTipsVisible(True)
         self.remove_menu = QMenu("Delete", self)
@@ -68,7 +73,10 @@ class PresetMenu(QMenu):
         for name in saved:
             self.remove_menu.addAction(name.replace("&", "&&"), partial(self.delete, name))
         self.addSeparator()
-        self.addAction("Save as preset…", self.save)
+        if self.by_hand:
+            self.addAction(*self.by_hand)
+        # Several races that differ have no values in common to save.
+        self.addAction("Save as preset…", self.save).setEnabled(bool(self.get()))
         if saved:
             self.addMenu(self.remove_menu)
 
@@ -91,7 +99,7 @@ class PresetMenu(QMenu):
         self.last = name
         self.put(value)
         self.show_name()
-        self.told.emit(f"{name} is used here{self.values(value)}. Not saved yet.")
+        self.told.emit(f"{name} is used {self.where}{self.values(value)}. Not saved yet.")
 
     def values(self, value: object) -> str:
         text = self.describe(value)
@@ -131,6 +139,29 @@ class PresetMenu(QMenu):
             return False
         stored.changed.emit()
         return True
+
+
+class PresetButton(ShortButton):
+    """Says what is set, and opens the presets. The one that is chosen is used at once.
+
+    `say` makes the text from the name of the preset in use, or from nothing.
+    """
+
+    at_left = True
+
+    def __init__(self, menu: PresetMenu, say: Callable[[str], str]) -> None:
+        super().__init__()
+        self.menu_of_presets, self.say = menu, say
+        self.setProperty("opensMenu", True)
+        self.setMenu(menu)
+        menu.named.connect(self.show_name)
+        stored.changed.connect(menu.show_name)
+
+    def show_name(self, name: str) -> None:
+        now, text = self.menu_of_presets.get(), self.say(name)
+        self.setText(text.replace("&", "&&"))
+        about = self.menu_of_presets.describe(now) if now else ""
+        self.setToolTip(plain(f"{text}: {about}" if about and about != text else text))
 
 
 def add_presets(buttons: QDialogButtonBox, menu: PresetMenu) -> None:

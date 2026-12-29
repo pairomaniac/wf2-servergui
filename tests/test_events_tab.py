@@ -22,6 +22,7 @@ from helpers import (
     stored,
     wait_until,
 )
+from helpers import choose as pick
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
@@ -514,19 +515,19 @@ def test_allowed_cars_of_a_race(window, editing, save_dir, monkeypatch):
             return True
 
         monkeypatch.setattr(CarsDialog, "exec", run)
-        editing.loops_page.editor.cars_button.click()
+        pick(editing.loops_page.editor.car_presets, "Choose cars…")
 
     editing.loops_page.editor.car_names = {"car25": "Blade", "car01": "RoadSlayer"}
     editing.page.table.selectRow(1)
     button, loop = editing.loops_page.editor.cars_button, editing.loops_page.loop()
-    assert button.text() == "All cars…"
+    assert button.text() == "All cars"
     choose("All cars")
     choose("Only the ticked cars")  # none ticked is the same as all
     assert not window.dirty
     choose("Only the ticked cars", "RoadSlayer")
-    assert button.text() == "Only RoadSlayer…"
+    assert button.text() == "Only RoadSlayer"
     choose("All but the ticked cars", "RoadSlayer", "Blade")
-    assert button.text() == "All but 2 cars…"
+    assert button.text() == "All but 2 cars"
     menu = editing.loops_page.editor.apply_menu
     actions = {action.text(): action for action in menu.actions()}
     actions["Allowed cars"].trigger()
@@ -543,7 +544,7 @@ def test_unknown_car_rules_of_a_race_are_kept(editing):
     rules = [{"allowed car type": "car01", "flags": "new flag"}]
     editing.loops_page.loop().items[1]["car restriction"] = rules
     editing.page.table.selectRow(1)
-    assert editing.loops_page.editor.cars_button.text() == "Own rules…"
+    assert editing.loops_page.editor.cars_button.text() == "Own rules"
     editing.loops_page.loop().apply_to_all(0, "cars_allowed")
     assert editing.loops_page.loop().items[1]["car restriction"] is rules
 
@@ -597,7 +598,7 @@ def test_import_loops(window, editing, save_dir, chosen, monkeypatch):
         assert json.loads((save_dir / f"{name}.becl").read_text("utf-8")) == good
     assert (save_dir / "default_loop.becl").read_bytes() == before and not window.dirty
     (message,) = messages
-    assert "bad.becl was not imported" in message and message.count("not found: mod") == 2
+    assert "bad.becl was not imported" in message and message.count("unknown tracks: mod") == 2
 
 
 def test_backspace_in_a_field_removes_no_race(window, editing):
@@ -655,7 +656,7 @@ def test_a_waypoint_order_that_the_server_refuses(editing, bad):
     loop.set(1, "mode", "bangerrace")
     loop.set(1, "order", bad)
     editor.load(loop, 1)
-    assert any("race 2: the server does not know the waypoint" in p for p in loop.problems())
+    assert any("race 2: unknown waypoint order" in p for p in loop.problems())
     assert not editor.order_field.isHidden()
     editor.order.setCurrentIndex(0)
     assert not any("waypoint" in p for p in loop.problems())
@@ -789,10 +790,10 @@ def test_a_track_that_is_not_there_is_named(window, editing):
     loop.set(0, "track", "mod_1")
     page.show_loop("default_loop")
     assert page.table.item(0, TRACK).data(LAYOUT) == "track not found"
-    assert "1 race is on tracks that were not found" in page.text.text()
+    assert "1 race is on unknown tracks" in page.text.text()
     loop.set(1, "track", "mod_2")
     page.show_loop("default_loop")
-    assert "2 races are on tracks" in page.text.text() and page.count.text() == "3 races"
+    assert "2 races are on unknown tracks" in page.text.text() and page.count.text() == "3 races"
 
 
 def test_several_races_have_no_menu_and_a_new_loop_no_layout(window, editing):

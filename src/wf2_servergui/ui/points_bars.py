@@ -11,6 +11,12 @@ PODIUM = 3
 MARKS = (0, 3, 9)  # positions with their number below, and the last one
 
 
+def points_text(points: list[int]) -> str:
+    first = ", ".join(map(str, points[:SHOWN]))
+    rest = f" … ({len(points)} positions)" if len(points) > SHOWN else ""
+    return first + rest or "None"
+
+
 class PointsBars(QWidget):
     """The points of a cup as bars."""
 
@@ -29,9 +35,7 @@ class PointsBars(QWidget):
         self.update()
 
     def text(self) -> str:
-        first = ", ".join(map(str, self.points[:SHOWN]))
-        rest = f" … ({len(self.points)} positions)" if len(self.points) > SHOWN else ""
-        return first + rest or "None"
+        return points_text(self.points)
 
     def paintEvent(self, _event) -> None:  # noqa: N802
         painter, colors = QPainter(self), theme.current

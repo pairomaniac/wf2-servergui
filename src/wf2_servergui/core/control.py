@@ -13,8 +13,7 @@ HELPER = Path(__file__).parent / "console" / "console.exe"
 LINE = 511  # characters in a typed line, in UTF-16. The server drops the rest without a word.
 one_at_a_time = threading.Lock()  # commands sent together would mix their answers
 VISIBLE = (
-    "The server's console window is open, so its answers cannot be read here. "
-    "Type the commands there."
+    "The server has its own console window. Type the commands there."
 )
 # A message has at most 128 characters, so it is one row. Rows of players begin with their id.
 CHAT = re.compile(r">?\d\d:\d\d:\d\d\.\d+: Chat: ")

@@ -29,7 +29,7 @@ def summary(rules: tuple[str, set[str]] | None, names: dict[str, str]) -> str:
     if rules is None:
         return "Own rules"
     rule, cars = rules
-    if rule == ALL:
+    if rule == ALL or not cars:
         return LABELS[ALL]
     count = f"{len(cars)} cars" if len(cars) > 1 else names.get(min(cars), min(cars))
     return f"Only {count}" if rule == ONLY else f"All but {count}"

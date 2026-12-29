@@ -72,9 +72,9 @@ class Updates(QObject):
                 self.window,
                 "Check for updates",
                 plain(
-                    "The app asks Steam with Valve's SteamCMD. It is downloaded once, takes about "
-                    f"260 MB and goes to {program.parent}.\n\nAfter that the app checks by itself "
-                    "when it opens. No account is needed. Download it?"
+                    "This needs Valve's SteamCMD, about 260 MB. It is downloaded once to "
+                    f"{program.parent}.\n\nThe app then checks by itself when it opens. No account "
+                    "is needed. Download it?"
                 ),
                 button.Yes | button.Cancel,
                 button.Yes,

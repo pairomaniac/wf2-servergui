@@ -76,12 +76,12 @@ class CupFile(CarRules):
 def race_warning(count: int) -> str:
     """For a cup with so many races. Empty if the server takes them."""
     if not count:
-        return "This cup's event loop has no races. The server then starts no cup at all."
+        return "This cup has no races, so no cup can be started."
     if count <= SAFE_RACES:
         return ""
     return (
-        f"The server may refuse this cup, because it has {count} races. Then no cup can be "
-        f"started. Up to {SAFE_RACES} races work."
+        f"{count} races may be too many, and then no cup can be started. "
+                f"Up to {SAFE_RACES} work."
     )
 
 

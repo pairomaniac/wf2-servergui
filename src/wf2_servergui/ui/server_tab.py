@@ -65,8 +65,7 @@ OPTIONS = {  # flag: (label, whether a tick means that the flag is not set, tool
     "hide default user liveries": (
         "Show custom liveries of normal users",
         True,
-        "Without this the liveries of players without a role are hidden. Admins can still show "
-        "them.",
+        "Without this the liveries of players without a role are hidden.",
     ),
     "disable auto-admin": (
         "Make the host's Steam account admin",
@@ -329,12 +328,10 @@ class ServerTab(QWidget):
         unknown = split_flags(text)[1]
         notes = []
         if spaces_between_flags(text):
-            notes.append("These flags are separated by spaces, so the server ignores them all. "
-                         "Changing any flag here corrects that.")
+            notes.append("The server cannot read these flags. Change any of them to correct that.")
         if unknown:
             notes.append(
-                f"Unknown flags: {unknown}. The app keeps them, but the server removes them when "
-                "it writes the file."
+                f"Unknown flags: {unknown}. The server removes them when it writes the file."
             )
         self.flag_note.setText("\n".join(notes))
         self.flag_note.setVisible(bool(notes))

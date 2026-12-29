@@ -1,7 +1,7 @@
 """How the app groups its fields: panels with a thin border, and headings with a line after them."""
 
 from PySide6.QtCore import QEvent, QSize, Qt
-from PySide6.QtGui import QPainter, QPaintEvent, QPalette, QResizeEvent
+from PySide6.QtGui import QColor, QPainter, QPaintEvent, QPalette
 from PySide6.QtWidgets import (
     QBoxLayout,
     QComboBox,
@@ -77,9 +77,13 @@ class Dropdown(QComboBox):
 
 ARROW = 20  # what the arrow of a menu takes from the text
 
+LEFT = 11  # before the text of a dropdown
+
 
 class ShortButton(QPushButton):
     """For a text of any length: it never widens its place, and ends in an ellipsis if it is cut."""
+
+    at_left = False  # like the text of a dropdown
 
     def __init__(self) -> None:
         super().__init__()
@@ -97,21 +101,18 @@ class ShortButton(QPushButton):
     def paintEvent(self, _event: QPaintEvent) -> None:  # noqa: N802
         option = QStyleOptionButton()
         self.initStyleOption(option)
-        option.text = self.shown_text()
-        QStylePainter(self).drawControl(QStyle.ControlElement.CE_PushButton, option)
+        painter, text = QStylePainter(self), self.shown_text()
+        option.text = "" if self.at_left else text
+        painter.drawControl(QStyle.ControlElement.CE_PushButton, option)
+        if self.at_left:  # Qt leaves out the padding for a button with a menu
+            painter.setPen(QColor(theme.current["text" if self.isEnabled() else "disabled"]))
+            room = self.rect().adjusted(theme.px(LEFT), 0, 0, 0)
+            flags = Qt.AlignmentFlag.AlignVCenter | Qt.TextFlag.TextShowMnemonic
+            painter.drawText(room, flags, text)
 
 
 class Section(QGroupBox):
-    """A bold heading, a line to the right edge, and the fields below.
-
-    A button for the whole section can be at the end of the line.
-    """
-
-    def __init__(self, title: str = "", button: QPushButton | None = None) -> None:
-        super().__init__(title)
-        self.button = button
-        if button:
-            button.setParent(self)
+    """A bold heading, a line to the right edge, and the fields below."""
 
     def heading_rect(self):
         option = QStyleOptionGroupBox()
@@ -127,19 +128,7 @@ class Section(QGroupBox):
         painter = QPainter(self)
         painter.setPen(self.palette().color(QPalette.ColorRole.Mid))
         middle = heading.center().y()
-        end = self.button.x() - GAP if self.button else self.width()
-        painter.drawLine(heading.right() + GAP, middle, end, middle)
-
-    def resizeEvent(self, event: QResizeEvent) -> None:  # noqa: N802
-        super().resizeEvent(event)
-        self.place_button()
-
-    def place_button(self) -> None:
-        """At the end of the line. Call it when the button has another text."""
-        if self.button:
-            self.button.adjustSize()
-            top = max(0, self.heading_rect().center().y() - self.button.height() // 2)
-            self.button.move(self.width() - self.button.width(), top)
+        painter.drawLine(heading.right() + GAP, middle, self.width(), middle)
 
 
 def panel(*sections: Section) -> QFrame:

@@ -200,6 +200,25 @@ A race as the server saves it with `eventloop save` (U, build 385103):
 - How car rules add up, seen with bots (U): a cup's car rule overrules the race's bot cars, and the race's own
   `car restriction` is dropped ("Event 0 car restrictions ignored"). Class flags on the race also overrule the bot
   cars. A cup's rule and class flags both apply. If no car is left, bots drive any car.
+- Races in a cup, tested with bots only (U, build 27480574, 2026-12-29). Each was a race of the same event loop:
+  - A race that allowed only `car09`: outside a cup all bots drove it. In a cup without a car rule they drove any car, also
+    with an empty `car restriction` on the cup. So a race's own list is ignored in every cup.
+  - A race that ruled out classes A, B and C: the bots drove only class D, in a cup too.
+  - In a cup that allowed only `car12` all bots drove it, in a race with a list and in one without.
+- The same with one player, who tried other cars in the lobby (U, build 27480574, 2026-12-29). The log names the car that
+  the server loads for each player and bot:
+  - `ai set path` does nothing to players: with bots on class D the player kept RoadSlayer and could take Crusader.
+  - Outside a cup, only `car25` allowed: the player was put in it, and got no other. Classes A to C ruled out: the player
+    was put in `motorhome` and could change to `school_bus`.
+  - In a cup without a list, the race's own list was ignored: with only `car25` allowed the player took `car06`, and with
+    `car01` banned they took `car01`. Classes A to C ruled out held.
+  - In a cup that allowed only `car12` the player was put in it, also in races with a list of their own. If that race also
+    ruled out classes A to C, no car was left, and the player could take `car08`. In the next race they were back in `car12`.
+  - A ban holds for a player too. They had `car01`. When a race outside a cup banned it they were put in `car03`, and when a
+    cup banned it in `car09`. They could change to other cars, and never got `car01` while it was banned.
+    The game showed it as locked.
+  - A player who was put in another car got their last own choice back when a race allowed it.
+  - `cup reload` logs "Event N car restrictions ignored" for each race with a list. So the server says it itself.
 - An empty `vehicle damage id` became `normal` in banger races, deathmatches and demolition derbies. An empty
   `game mode id` became the track's first race type (U).
 - Turning resets off is the flag, not a delay of 0 (R).

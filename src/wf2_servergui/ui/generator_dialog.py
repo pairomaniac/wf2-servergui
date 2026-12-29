@@ -146,7 +146,7 @@ class GeneratorDialog(QDialog):
         for mode in (m for m in DERBIES if m in allowed):
             check = self.derbies[mode] = QCheckBox(mode_name(mode))
             check.setChecked(mode in plan.derbies)
-            check.setToolTip("The derbies are shared out evenly among the ticked types")
+            check.setToolTip("Shared evenly among the ticked types")
             check.toggled.connect(lambda on, mode=mode: self.write_derby(mode, on))
             kinds.addWidget(check)
         grid.addLayout(kinds, len(modes), 1, 1, 2)
@@ -546,7 +546,7 @@ def track_table() -> QTableWidget:
     table = QTableWidget(0, len(HEADERS))
     table.setHorizontalHeaderLabels(HEADERS)
     table.horizontalHeaderItem(LAPS_COLUMN).setToolTip(
-        f"From default_loop, or else from the cups that come with the server, or else {LAPS}"
+        f"As in the server's own event loop or cups, else {LAPS}"
     )
     table.verticalHeader().hide()
     fit_rows(table)

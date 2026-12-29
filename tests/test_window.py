@@ -502,7 +502,7 @@ def test_new_and_deleted_loop(window, editing, save_dir, monkeypatch):
 def test_reset_to_the_servers_own(window, cups, save_dir, monkeypatch, processes):
     monkeypatch.setattr(QMessageBox, "question", lambda *_: QMessageBox.StandardButton.Yes)
     cups.tree.setCurrentItem(cups.loop_items["other"])
-    assert not cups.loops_page.delete_action.isEnabled()  # a cup uses it
+    assert cups.loops_page.delete_action.isEnabled()  # with the cup that uses it
     cups.tree.setCurrentItem(cups.loop_items["default_loop"])
     assert not cups.loops_page.delete_action.isEnabled()
     cups.tree.setCurrentItem(cups.cup_group)
@@ -678,7 +678,7 @@ def test_new_cup_asks_for_an_event_loop(window, cups):
     combo = cups.cups_page.editor.loop
     assert combo.currentIndex() == -1 and combo.placeholderText() == "Choose…"
     assert all("not here" not in combo.itemText(row) for row in range(combo.count()))
-    assert "Choose where they are from" in cups.page.text.text()
+    assert "Choose an event loop" in cups.page.text.text()
     assert cups.cups_page.edit_races_button.isHidden()
     assert not window.save_button.isEnabled()
     combo.setCurrentIndex(0)
@@ -1491,7 +1491,7 @@ def test_port_in_use_is_explained(window, processes, monkeypatch):
     window.config.net["game port"] = 30100
     window.start_errors = ["Failed to start server!"]
     window.refresh()
-    assert "UDP port 30100 is in use" in window.reported.text
+    assert "uses UDP port 30100" in window.reported.text
     window.start_errors = ["Something else"]
     window.refresh()
     assert "in use" not in window.reported.text

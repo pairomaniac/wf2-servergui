@@ -39,6 +39,9 @@ class CupsPage(RacePage):
         self.end_button.clicked.connect(lambda: tab.change.emit(["cup abandon"], {}))
         self.new_button = QPushButton("New cup")
         self.new_button.clicked.connect(self.new_cup)
+        self.split_button = QPushButton("Split an event loop…")
+        self.split_button.setToolTip("Share its races out among new cups")
+        self.split_button.clicked.connect(lambda: tab.split_loop())
         self.import_button = QPushButton("Import…")
         self.import_button.setToolTip("Copy cups or event loops from files")
         self.import_button.clicked.connect(tab.import_files)
@@ -68,6 +71,7 @@ class CupsPage(RacePage):
             self.start_button,
             self.end_button,
             self.new_button,
+            self.split_button,
             self.import_button,
             self.more_button,
             self.edit_races_button,
@@ -78,6 +82,8 @@ class CupsPage(RacePage):
         self.table.setSelectionMode(self.table.SelectionMode.NoSelection)  # only to look at
         self.editor = CupEditor()
         self.editor.changed.connect(self.cup_edited)
+        self.editor.point_presets.told.connect(tab.message)
+        self.editor.car_presets.told.connect(tab.message)
         self.add_side(self.editor, "Races")
         for widget in (self.previous_button, self.position, self.next_button):
             widget.hide()
@@ -102,9 +108,9 @@ class CupsPage(RacePage):
 
     def show_cup(self, index: int) -> None:
         self.shown_cup = index
-        self.editor.load(
-            self.tab.cups, index, cup_loops(self.tab.save_dir, self.tab.server_dir)
-        )
+        new = {f"{name}.becl": name for name in self.tab.loops}  # also those that are not saved
+        loops = new | cup_loops(self.tab.save_dir, self.tab.server_dir)
+        self.editor.load(self.tab.cups, index, loops)
         self.show_races()
 
     def show_races(self) -> None:
@@ -129,7 +135,7 @@ class CupsPage(RacePage):
             if shown and (text := race_warning(self.table.rowCount())):
                 self.show_heading(name, text)
         else:
-            text = "This cup has no races yet. Choose where they are from, in its settings."
+            text = "No races yet. Choose an event loop under Races from."
             self.show_text(name, text)
 
     def cup_edited(self) -> None:
@@ -172,8 +178,8 @@ class CupsPage(RacePage):
 
     def reset_cups(self) -> None:
         text = (
-            "Go back to the server's own cups? The server writes them when it starts. The current "
-            "file goes to the backups, in Settings."
+            "Go back to the server's own cups? They are there after its next start. "
+            "Copies of yours are kept under Backups."
         )
         if not self.tab.confirmed("Cups", text):
             return
@@ -210,6 +216,8 @@ class CupsPage(RacePage):
         self.start_button.setToolTip(waits)
         self.new_button.setVisible(cup < 0)
         self.new_button.setEnabled(tab.new_cup_button.isEnabled())
+        self.split_button.setVisible(cup < 0 and cups is not None)
+        self.split_button.setEnabled(not tab.locked and bool(tab.loop_items))
         self.import_button.setVisible(cup < 0)
         self.import_button.setEnabled(not tab.locked)
         self.end_button.setVisible(tab.can_send)

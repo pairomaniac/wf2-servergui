@@ -4,6 +4,7 @@ import pytest
 from PySide6.QtWidgets import QApplication, QCheckBox, QLabel, QPushButton, QSizePolicy
 
 from wf2_servergui.ui import theme
+from wf2_servergui.ui.split_dialog import SplitDialog
 from wf2_servergui.ui.title import Title
 
 
@@ -44,6 +45,12 @@ def test_text_fits(window, editing, cups, styled, points, size):  # noqa: F811
             editing.cup_group.child(0),
             editing.find("group Tracks"),
         )
+        split = SplitDialog(editing, "default_loop")
+        split.show()
+        found |= {f"Split into cups: {text}" for text in cut_off(split)}
+        split.close()
+        editing.tree.setCurrentItem(editing.cup_group)
+        found |= {f"Cups: {text}" for text in cut_off(window)}
         for item in entries:
             editing.tree.setCurrentItem(item)
             for opened in (False, True):

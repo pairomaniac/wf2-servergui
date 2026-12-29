@@ -18,6 +18,11 @@ virtual screen and stops after 100 seconds:
 - `running.py` takes about 40 seconds: changes the settings and an event loop and imports a cup while the server runs,
   then stops it, compares its files and starts it again.
 - `restore.py` exports the config and starts a server from the zip.
+- `split.py` splits an event loop into cups and compares the races that the server plays with the files. Run it after a
+  change to cups or event loops.
+- `cars.py` checks which car rules hold, outside and in cups, and takes about a minute. Run it after an update of the
+  server. `cars.py join [PORT]` is for a player too, and prompts them in the game's chat. Run that in the background with
+  `LIMIT=1h`. If a rule has changed, correct FORMATS.md, the README and the texts under *Allowed cars*.
 - `protons.py` starts a server with each installed Proton.
 - `speed.py [big]` times common actions. Run it after a change to lists, loading or the poll, and compare with the
   numbers in the file.
