@@ -36,8 +36,8 @@ There is no Linux version of the server. Asked for one, SteamCMD answers `Invali
 
 *Install without Steam* is for Windows only: on Linux the server needs Steam's Proton. `core/steamcmd.py`
 downloads Valve's SteamCMD to `steamcmd/` beside the server's folder and runs it without a window. The notice shows
-the percentage. *Update server* runs the same command again. Not tried on Windows since the window was removed: SteamCMD
-may hold its text back there until it ends, and then the notice has no percentage.
+the percentage. *Update server* runs the same command again. The user tried
+the installation on Windows on 29 December 2026, and it worked.
 
 - The login is anonymous. Tried on Windows without an account: the server installs, and starts both with
   `--local-server` and `--server`.
@@ -97,8 +97,9 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   leaves out the track, the race type and the weather. The window for its name says so.
   The button has the name of the preset that the values are the same as, and the menu ticks it. It is compared each time and
   not remembered, so the name goes when a value changes. *Allowed cars*,
-  *Rules* in the generator and *Edit…* of a cup's points and cars have only the name. In the list of races it stands for the
-  cars, and a race that is like a race's preset begins with its name. *Default* is not named there. The tooltip has the rules. Do not take values or texts from other tools.
+  *Rules* in the generator and *Edit…* of a cup's points and cars have only the name. In the list of races it stands for
+  the cars, and a race that is like a race's preset begins with its name. *Default* is not named there. The tooltip has
+  the rules. Do not take values or texts from other tools.
 
 ## Loading and saving
 
@@ -121,12 +122,12 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
 - *Backups…* in *Settings* puts one back (`core/backups.py`), also a deleted event loop. The server must be stopped and all
   changes saved. The file that it replaces becomes a backup first. One that cannot be read is refused.
 - Mask passwords in the UI and never log them.
-
 - *Reset server* moves `server_config.scnf`, `default_loop.becl` and `server_cup_config.ccnl` into `backups`
   (`core/reset.py`). Other event loops, roles and bans stay. The mode goes to *Local*, because the password is gone too.
 - *Export* packs the files as they are on disk, so it waits until changes are saved. The backups and the log are left
-  out. It asks before it includes the password. The only import of the zip's files is *Import…* on the *Events* tab. The zip has the layout of the save folder, in a
-  folder named `Wreckfest 2`. It includes `telemetry/config.json` and the mod list, which the app does not edit.
+  out. It asks before it includes the password. The app does not import the zip: it is unpacked by hand, and *Import…* on
+  the *Events* tab takes single files from it. The zip has the layout of the save folder, in a folder named
+  `Wreckfest 2`. It includes `telemetry/config.json` and the mod list, which the app does not edit.
   The presets are in `wf2-servergui/presets.json`, outside that folder, because the server does not read them. *Import…*
   adds them. A preset whose name is taken by another one gets a number, and nothing is replaced.
 
@@ -176,7 +177,8 @@ the installed one (`core/steamcmd.py`).
 - The app does not update a server that Steam installed. *Open Steam* opens `steam://open/downloads`. That link is from
   the Valve Developer Community's wiki and has not been tried. Only that button opens Steam, never the app itself.
 - The message goes away when the installed build changes.
-- Not tried on Windows. The Windows SteamCMD did not start under Proton, so its output could not be checked either.
+- The user tried it on Windows on 29 December 2026, and it worked. The Windows SteamCMD does not start under Proton, so
+  it cannot be checked on Linux.
 
 ## Detecting a running server
 
@@ -194,16 +196,17 @@ On Windows, compare the full path of each process. If only the file name is know
   named, because the server ignores it.
 - *Shuffle* changes the file's order once.
 - *Tracks* lists all layouts, with the venues in the game's own order. They can be limited to those that allow a race
-  type. The map and text of the selected one are at the right, always in the same place, with *Play now*. *Add to* adds the selected ones, or all if none is selected, with the
-  chosen race type or else the track's usual one. The button is a menu of the event loops, the one in use first, so
-  nothing depends on what was opened before.
+  type. The map and text of the selected one are at the right, always in the same place, with *Play now*. *Add to* adds
+  the selected ones, or all if none is selected, with the chosen race type or else the track's usual one. The button is a
+  menu of the event loops, the one in use first, so nothing depends on what was opened before.
 - An event loop's weather is not shown or offered: the tested server build ignores it (FORMATS.md, *Event*). A race
   that is added or gets another track has an empty one. While the server runs, *Play now* sends `weather` after
   `level` if one was chosen.
 - A race type, bot cars or damage that the file leaves empty is shown as what the server uses. The file is not changed.
 - Bot sets of one car are behind *One car*. *Car classes* are ticked when allowed, and the last one stays ticked:
   the server ignores the flags when all four are set. No car fits when only A is allowed, and neither the classes
-  nor *Allowed cars* then limit the bots (FORMATS.md, *Event*). A note says so with the tested build. Check that again before raising `TESTED_BUILD`.
+  nor *Allowed cars* then limit the bots (FORMATS.md, *Event*). A note says so with the tested build. Check that again
+  before raising `TESTED_BUILD`.
 - Bot difficulty is not offered: it can be set only in the game's lobby (FORMATS.md, *Set only in the game's lobby*).
 - *Allowed cars* of a race is the same rule as on a cup (`core/cars.py`). The app cannot tell when the list and the
   classes leave no car: no class was found in the files, and one model can be in more than one class. The
@@ -311,112 +314,53 @@ On Windows, compare the full path of each process. If only the file name is know
   that is still starting drops it. Not if the server's window is visible, since the answer is then only there.
 - If sending fails, say so. Do not silently kill the server; offer a forced stop as a separate action.
 
-## Planned
+## Layout
 
-The README lists 2 and 3 for users. Only the first is built. The user postponed those two on 29 December 2026.
+Plain and dense, like a normal desktop program. Qt Widgets with the Fusion style, on Windows and Linux.
 
-1. **New layout** for the whole app. See *New layout* below. The user has seen it and wants some polish later. What is
-   left is a check on Windows.
-2. **Mods.** See which mods the server has, switch them on and off, and use their tracks. What is known is in
-   FORMATS.md (*Server console*, `modlist.mods`). First to find out, with a real mod on a test server:
-   - whether the app lists a mod's tracks, and how the server names them;
-   - how mods get into the `mods` folder, and whether players need them too;
-   - how to tell which mod a missing track is from. Today the app only says that a track was not found.
-3. **Remote servers over SSH.** `olawton/wreckfest-2-headless-server` runs the server with real standard input and
-   output. It injects a DLL and has no licence, so read it only as a reference.
-
-Left as it is on purpose:
-
-- Creating or deleting an event loop and resetting the cups do not check again for a running server when they write. It
-  matters only if the server is started elsewhere while the question is open.
-
-To look into:
-
-- Set aside by the user for now: a memory leak in the server, which the README of `olawton/wreckfest-2-egg` calls known.
-  It suggests a restart each day. Measure it first. If it is there, a restart at a set time would help.
-
-Decided against on 29 December 2026: using the app without a server on the computer. The names of tracks, cars and
-weathers come from the server's files, so the app would have to ship its own list and keep it up to date.
-
-Only if users ask: several servers or profiles, translations, telemetry (measured in `FORMATS.md`), switching off a race without removing it.
-
-Not planned: a README section for players who cannot join, defaults that races can override, a web page for remote
-control, an app that updates itself, opening the port in the firewall (it needs administrator rights).
-
-## New layout
-
-The user chose this on 28 December 2026 from drawn mockups. The build order below says what is built. The mockups
-are in `docs/reference/mockups/`, which git ignores, so they are only on the author's computer. `plain.py` there draws them.
-They are drawings, not screenshots. Where they differ from this text, the text is right.
-
-Style: plain and dense, like a normal desktop program.
-
-- Slightly rounded corners, thin borders, normal checkboxes. No pills or toggle switches. The corners were square in the
-  mockups, and the user asked for round ones on 29 December 2026. `SIZES` in `ui/theme.py` has how round: `round` for
-  buttons, fields and panels, `slight` for ticks and tables. Rows inside a table stay square.
+- Corners are slightly round and borders thin. `SIZES` in `ui/theme.py` has how round: `round` for buttons, fields and
+  panels, `slight` for ticks and tables. Rows inside a table are square. No pills or toggle switches.
 - Sections have a bold heading with a line after it. Labels are above their fields. Numbers have − and + buttons.
-- Colours stay close to `ui/theme.py`. Orange stays for the main action and the open tab. *Add races* is also orange.
-- It stays Qt Widgets with the Fusion style, on Windows and Linux.
+- Flags say what is on, such as *Tuning* instead of *No tuning*, and *Kick idle players* instead of *Don't kick idle
+  players*. The flags in the file do not change.
 
-Events:
+Events and cups have three parts:
 
-- Left: event loops, cups and *Tracks*, with **+** beside the first two headings. The loop in use says so.
-- Middle: the list of races, with track and layout in one column, then race type, laps and time.
-- Rules are a second line under a race, only where the race has any. In a wide window they can be on the same line.
-- A special race type has its own colour, on the text and as a strip at the row's edge.
-- Races and cups have a handle and are dragged into order. *Move up* and *Move down* go away. Moving must also work
-  from the keyboard. A line shows where the race lands.
-- Right: the settings of the selected race, in the groups *Race*, *Cars* and *Allowed*. The race type is a
-  list of the types that the track allows. The user did not like the buttons in the mockups.
-- *Allowed* says what is on, such as *Tuning* instead of *No tuning*. The flags in the file do not change.
-- *Duplicate*, *Remove* and a **⋯** menu with *Apply to all races* are at the top of these settings.
-- Missing from the mockups, but needed: *Runners* for Chase, the note about class A, unknown flags, and the buttons
-  and notices for a running server.
+- Left: event loops, cups and *Tracks*, with **+** beside the first two headings.
+- Middle: the list of races. Rules are a second line under a race, only where the race has any. A special race type has
+  its own colour, on the text and as a strip at the row's edge.
+- Right: the settings of the selected race or cup. A race has *Duplicate*, *Remove* and a **⋯** menu at the top. A cup has
+  its points as bars, and its cars as names that can be removed.
 
-Cups: the same three parts. The settings on the right have the points as bars, with *Edit…*, and the cars that are not
-allowed as names that can be removed.
+Races and cups have a handle and are dragged into order, or moved with Alt+Up and Alt+Down. A line shows where the race
+lands.
 
-Server: *Identity*, *Network and log* and *Lobby*, the flags beside them, *Moderation* below. The flags say what is on, such as *Kick idle
-players* instead of *Don't kick idle players*, so most are ticked by default. The flags in the file do not change.
+Server: *Identity*, *Network and log* and *Lobby*, the flags beside them, *Moderation* below. Roles & Bans: the two lists
+side by side, with the fields to add someone above each. *Remove* lies on the selected row. In a narrow window the
+panels of both pages go below each other. How narrow depends on the width of the letters.
 
-Roles & Bans: the two lists side by side at full height, with the fields to add someone above each. *Remove* is on the
-selected row.
+Small windows, down to 720 × 540:
 
-Log and Settings: only the new style.
-
-Small windows, such as 720 × 540: the left part becomes a dropdown. The list and the settings of a race take turns to
-fill the window, with *All races* to go back and arrows to the next race.
-
-Build order. Test and commit each step by itself:
-
-1. Done: `ui/events_tab.py` is split into event loops, cups and tracks. Nothing visible changed.
-2. Done, and the user approved it: the style for the whole app. Server and Roles & Bans get labels above their fields
-   with their new layout.
-3. Done: the new Events tab with cups. Rules are always on a second line.
-4. Done: Server, and Roles & Bans. *Remove* is a button that lies on the selected row.
-   In a narrow window the panels go below each other.
-5. Done: small windows. Tried at 720 × 540.
-   - The Events tab changes below 670 pixels and 51 digits (`COMPACT`), so that a larger font changes it earlier.
-     Measured with four font sizes: from there the buttons of an event loop that is not in use fit.
-   - The dropdown also has *New event loop* and *New cup*. Cups cannot be dragged there, so
-     the cup's **⋯** menu has *Move up* and *Move down*.
-   - A click or Enter on a race opens its settings. A cup has a *Settings* button.
-6. The README pictures are new. Not done: a check on Windows.
+- The list on the left becomes a dropdown. The list and the settings of a race take turns to fill the window, with *All
+  races* to go back and arrows to the next race.
+- The Events tab changes below 670 pixels and 51 digits (`COMPACT`), so that a larger font changes it earlier. From there
+  the buttons of an event loop that is not in use fit. Measured with four font sizes.
+- The dropdown also has *New event loop…*, *Generate an event loop…*, *New cup* and *Import…*. Cups cannot be dragged
+  there, so the cup's **⋯** menu has *Move up* and *Move down*.
+- A click or Enter on a race opens its settings. A cup has a *Settings* button.
 
 ## Event loop generator
 
-The user approved this on 28 December 2026. It is built (`core/generator.py`, `ui/generator_dialog.py`). The mockups are `generator-*.png` in
-`docs/reference/mockups/`, drawn by `generator.py`. The idea is from wreckevents.com.
-
-It is a window of its own. It opens from *Generate…* above the races and from the **+** beside *Event loops*.
+A window of its own (`core/generator.py`, `ui/generator_dialog.py`). It opens from *Generate…* above the races and from
+the **+** beside *Event loops*. The idea is from wreckevents.com.
 
 - *Put the races in*: a new event loop with a name, or an existing one. For an existing one it asks whether to add the
   races at the end or replace the old ones.
-- *How many races*: a number for each race type, and the total. The derbies share one number and are ticked by type. They
-  are shared out evenly.
-- *Order*: mixed, random, or one race type after another.
-  *Mixed* puts the special races (all but Banger Racing) at even distances and takes their types in turn. The derbies count
-  as one type. If a track would then follow itself, only the derbies are spread out. The user wanted this on 29 December 2026, because only the derbies were spread out and others came together.
+- *How many races*: a number for each race type. The derbies share one number and are ticked by type. They are shared out
+  evenly.
+- *Order*: mixed, random, or one race type after another. *Mixed* puts the special races, all but Banger Racing, at even
+  distances and takes their types in turn. The derbies count as one type. If a track would then follow itself, only the
+  derbies are spread out.
 - *Every race*: bots, time limit, damage and rules for all races.
 - *Tracks*: every layout with a tick, the race types it allows, its laps and its own settings. Own settings replace the
   common ones. There is a search field, *Tick all* and *Untick all*.
@@ -428,15 +372,49 @@ Rules:
   nothing. Nothing is generated until that is corrected. The button at the bottom has the number of races in all.
 - The result is a normal event loop, open in the Events tab and not saved until *Save*.
 - For a generated event loop the window opens with the same choices and replaces the races. The app forgets them when it
-  closes, and the user is fine with that.
+  closes.
 - The laps of a track are first those of `default_loop`, else of a shipped cup, else 3. Every race in a file needs a
   number of laps. The server's own `default_loop` has one for 40 of the 42 layouts that are not derbies.
 - A race of a generated loop has the same fields as one that is added from *Tracks* to an empty loop.
+- If the server starts or a file with the same name appears while the window is open, nothing is generated and a message
+  says why.
 - Tried on a real server without players: a loop of all 47 layouts and all seven race types. For each race the server's
   `event`, `rules` and `bots` gave the generated track, race type, laps, limits, damage and flags. Its answers were
   not compared for allowed cars and bot cars.
-- If the server starts or a file with the same name appears while the window is open, nothing is generated and a message
-  says why.
+
+## Planned
+
+Both are in the README. The user postponed them on 29 December 2026.
+
+- **Mods.** See which mods the server has, switch them on and off, and use their tracks. What is known is in
+  FORMATS.md (*Server console*, `modlist.mods`). First to find out, with a real mod on a test server:
+  - whether the app lists a mod's tracks, and how the server names them;
+  - how mods get into the `mods` folder, and whether players need them too;
+  - how to tell which mod a missing track is from. Today the app only says that a track was not found.
+- **Remote servers over SSH.** `olawton/wreckfest-2-headless-server` runs the server with real standard input and
+  output. It injects a DLL and has no licence, so read it only as a reference.
+
+To look into: a memory leak in the server, which the README of `olawton/wreckfest-2-egg` calls known. It suggests a
+restart each day. Measure it first. If it is there, a restart at a set time would help. The user set this aside for now.
+
+Not tried yet:
+
+- a full lobby, and a tunnel;
+- *End race…* during a race;
+- what each waypoint order looks like to a player;
+- *Open Steam*, and a real update of the server.
+
+Left as it is on purpose: creating or deleting an event loop and resetting the cups do not check again for a running
+server when they write. It matters only if the server is started elsewhere while the question is open.
+
+Decided against: using the app without a server on the computer. The names of tracks, cars and weathers come from the
+server's files, so the app would have to ship its own list and keep it up to date.
+
+Only if users ask: several servers or profiles, translations, telemetry (measured in FORMATS.md), switching off a race
+without removing it.
+
+Not planned: a README section for players who cannot join, defaults that races can override, a web page for remote
+control, an app that updates itself, opening the port in the firewall (it needs administrator rights).
 
 ## Open questions
 

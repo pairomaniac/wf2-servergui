@@ -56,8 +56,8 @@ Copy the pattern of `smoke.py` to the scratchpad. `Lab(port, config, files)` tak
 - Asking Qt where a row is (`visualItemRect`) puts it there. To find rows that jump, compare two pictures.
 - Click, save and then look again in the first second: a message can cover a newer one that matters more.
 - Change the text size while the window is open too, not only before it opens.
-- For a new test in `tests/`, take the fix out once and see it fail. Do not expect a size in pixels: the fonts on
-  CI's Windows are wider. Let the layouts settle before measuring.
+- For a new test in `tests/`, take the fix out once and see it fail. Do not expect a size in pixels: fonts
+  differ, and with narrow letters more fits beside each other. Let the layouts settle before measuring.
 
 Players, online mode and Windows cannot be tried this way. Say so in the answer.
 
@@ -66,6 +66,6 @@ Players, online mode and Windows cannot be tried this way. Say so in the answer.
 Put what was seen into `docs/FORMATS.md` with its source mark. After a server update run
 `tools/check_server.py` first: it compares every value the app can write.
 
-Their corners are round and see-through: save pictures for the README with
-`lab.picture` or `lab.save_picture`, not with `grab`. Retake them after any change to the top bar, colours or texts. The script lists which pictures differ from `assets/readme/`. Look at those and copy them there. `log.png`
+The README's pictures have round, see-through corners and two kinds of size: over the full width, or a pair of the same
+size. Add new ones to `screenshots.py` with its own functions, not with `grab`. Retake them after any change to the top bar, colours or texts. The script lists which pictures differ from `assets/readme/`. Look at those and copy them there. `log.png`
 and `roles-and-bans.png` always differ by their times. They use made-up names and IDs.

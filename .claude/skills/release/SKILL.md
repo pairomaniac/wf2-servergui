@@ -14,19 +14,20 @@ Only when the user asks for it. A yes to committing or pushing is not a yes to a
    `protons.py` as well, and the `hard-test` skill with new seeds.
 3. Commit and push to `main`, if the user has approved that.
 4. Which version: ask. Suggest a new number, because the app's update notice does not notice a replaced release. The
-   user decided this with 0.2. The commands below use `v0.1` as an example.
+   user decided this with 0.2. Three numbers, such as `v0.3.0`: the tag is in the file names and in the app. Put the
+   same version into `pyproject.toml` and the example in `docs/DEVELOPING.md` before step 3.
 5. Run in the background, outside the sandbox. It takes about 5 minutes:
 
-       .claude/skills/release/release.sh ship v0.1
+       .claude/skills/release/release.sh ship v0.3.0
 
    It waits for CI on `main`, moves the tag, waits for the release, and then checks the signature and that the
    zip and the wheel hold exactly the tagged code. It stops at the first failure and prints CI's log.
-6. Read the release notes (`gh release view v0.1`) and correct what is no longer true, such as known issues.
-   If the release was deleted first, the new one has automatic notes. Write ours with
-   `gh release edit v0.1 --notes-file FILE`.
+6. Read the release notes (`gh release view v0.3.0`) and correct what is no longer true, such as known issues.
+   A new release has automatic notes. Write ours, with the changes since the last release only, with
+   `gh release edit v0.3.0 --notes-file FILE`.
 7. If the user has allowed it, install the new wheel: `pipx install --force WHEEL`.
 8. Report what was checked. After a replaced release, say that earlier downloads show the same version number.
 
-`release.sh check v0.1` only checks what is published and changes nothing.
+`release.sh check v0.3.0` only checks what is published and changes nothing.
 
 A change to `launcher/` or `ui/icon.ico` needs a newly signed launcher: `docs/DEVELOPING.md`, *The committed launcher*.

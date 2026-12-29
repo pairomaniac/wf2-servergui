@@ -43,7 +43,7 @@ helps. This page is about the newest code. The latest release can lack some of i
 ### 1. Download the app
 
 <h3 align="center">
-  ⬇ <a href="https://github.com/pairomaniac/wf2-servergui/releases/latest">Download the latest release</a>
+  <a href="https://github.com/pairomaniac/wf2-servergui/releases/latest">Download the latest release</a>
 </h3>
 
 **Windows** - take **`wf2-servergui-*-win.zip`**. Unzip it anywhere and run

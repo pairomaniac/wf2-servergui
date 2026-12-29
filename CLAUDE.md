@@ -5,8 +5,8 @@ Must work on both Windows and Linux (Steam/Proton). It is a small app: keep code
 tooling small too. `docs/DEVELOPING.md` covers setup, commands and layout.
 
 Read `docs/FORMATS.md` before touching file formats, dropdown values, launch options or the
-server console, and `docs/NOTES.md` before starting a feature: it holds the design
-and the open questions. Ask about an open question, do not guess.
+server console, and `docs/NOTES.md` before starting a feature: it holds the design,
+what is planned or decided against, and the open questions. Ask about an open question, do not guess.
 
 ## Checks
 
@@ -46,6 +46,8 @@ and the open questions. Ask about an open question, do not guess.
 - Docs: plain English. Say what a thing does first, then how. One point per sentence.
   Keep every id, path, limit and number exact.
 - README pictures come from the skill `try-live` (`screenshots.py`), which rounds their corners like the app's. Retake
-  them when the look changes.
+  them when the look changes. Show them at 100% width, or as a pair of the same size at 49.5%. One row for a section.
+- No emojis in the README and release notes.
 - The README is for people running a server: no project history, no session details.
+- NOTES.md says how the app is now. When a plan is built, turn it into a description or remove it.
 - Docs state only what has been seen, tested or read, with its source. Mark anything untested as such.

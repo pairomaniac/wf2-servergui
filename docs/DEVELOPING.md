@@ -60,11 +60,12 @@ with `--selfcheck`, which opens the window and quits.
 
 ## Releasing
 
-    git tag -a v0.1.0 -m "v0.1.0"
-    git push origin v0.1.0
+    git tag -a v0.3.0 -m "v0.3.0"
+    git push origin v0.3.0
 
-The tag sets the version. CI tests, builds, signs the launcher if none is committed, and makes a release with
-`wf2-servergui-<tag>-win.zip` and a wheel for Linux. `v0.1` was made this way.
+The tag sets the version of what is released, also in the file names. Give it three numbers, and `pyproject.toml` the same
+ones. CI tests, builds, signs the launcher if none is committed, and makes a release with
+`wf2-servergui-<tag>-win.zip` and a wheel for Linux. The skill `release` does this and checks the result.
 
 Signing needs a `signing` environment in the repository's settings that allows only `v*` tags, with the
 secrets `CERTUM_EMAIL` and `CERTUM_OTP`. sr2-patcher's `docs/DEVELOPING.md`, *Setting up signing*, has the
@@ -120,6 +121,8 @@ Each of these has happened here.
 - A speed-up that was not measured on a real server.
 - Asking Qt where a row is, in a test for rows that jump. The question puts the row in its place. Compare pictures.
 - Sizes in pixels. Text can be larger, and can change while the app is open. Use `theme.px` and `theme.fit`.
+- Tests without fonts. Without a screen Qt finds none on Windows and measures each letter as a wide box. `usual_text` in
+  `tests/conftest.py` loads Segoe UI there.
 - A dialog in a test that nobody answers. The test hangs. `pytest -o faulthandler_timeout=30` shows where.
 - *Apply* without saving. The server reads the files, not the window.
 - A message that hides a newer one. The bottom bar has one place for all of them (`MainWindow.tell`).
@@ -133,8 +136,8 @@ Each of these has happened here.
 - `assets/`: the logo. `ui/logo.png` is `servergui-logo-min.png` with its empty edges cut off.
   `ui/icon.ico` is `servergui-logo-icon.png` on a slate blue tile (#2b5577), in seven sizes from 16 to 256. The
   window and the launcher use it. A new icon means a new launcher, which must be signed again.
-- `assets/readme/`: screenshots with made-up names and IDs. `try-live/screenshots.py` takes them.
-- `docs/reference/`: not in the repository. Bugbear's guide comes from the game's folder. The mockups that NOTES.md
-  names are only on the author's computer, and the text there is enough without them.
+- `assets/readme/`: screenshots with made-up names and IDs. `try-live/screenshots.py` takes them, in two kinds: over the
+  full width, or two of the same size beside each other.
+- `docs/reference/`: not in the repository. Bugbear's guide comes from the game's folder.
 - `CLAUDE.md`, `.claude/`: instructions, settings and skills for Claude Code.
 - `tests/`: pytest. `tests/fixtures/` holds server files with dummy values.
