@@ -450,6 +450,10 @@ Files changed while the server runs, on local servers without players (U, 2026-1
 race at once. The server left edited cup and loop files alone, also at shutdown, but wrote over an edited
 `server_config.scnf`. The guide says to stop the server before any edit. The app does that for all files but event loops and cups.
 
+During a race with players, `eventloop reload` read the event loop but loaded no level: the log had "Rules changed" and
+"Event loop 'default_loop' loaded.", and the race went on. After "Race Abandoned" the same command loaded the first race
+(U, 2026-12-29, one case). Not known: which race comes next if the race is driven to its end.
+
 During a race with a player, `eventloop select` changes nothing and is answered with "Level change not currently
 allowed!" (U, 2026-12-28).
 

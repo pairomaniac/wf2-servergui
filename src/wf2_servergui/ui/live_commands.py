@@ -142,6 +142,13 @@ class LiveCommands(QObject):
             text = ", ".join(self.describe(kept, track))
             self.changed.emit()
             text = f"The server did not take all of it. It has: {text}"
+            if "track" in kept and self.log.racing():
+                (stays,) = self.describe({"track": track}, "")
+                again = "Press Apply now again" if applied else "Try again"
+                text = (
+                    f"A race is being driven, so the server stays on {stays}. "
+                    f"{again} when the race is over."
+                )
             self.not_applied = text if applied else ""
             self.changed.emit()
             self.failed.emit(failed, text)

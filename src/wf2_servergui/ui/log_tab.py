@@ -116,6 +116,10 @@ class LogTab(QWidget):
         """Whether the running server takes commands, as far as the log tells."""
         return self.reader is None or bool(self.reader.started)
 
+    def racing(self) -> bool:
+        """Whether a race is being driven, as far as the log tells."""
+        return self.reader is not None and self.reader.racing
+
     def server_stopped(self) -> None:
         """The next start finds these out again."""
         if self.reader:

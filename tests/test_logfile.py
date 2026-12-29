@@ -196,3 +196,16 @@ def test_players_and_address(tmp_path, monkeypatch):
     reader = LogReader(path)
     reader.read()
     assert reader.players is None and reader.started
+
+
+def test_whether_a_race_is_driven(tmp_path):
+    path = tmp_path / "a.log"
+    reader = LogReader(path)
+    time = "29-12-2026 20:17:50.642: "
+    ends = ("Race Finished", "Race Abandoned", "Level loaded: A, B (track01_1)")
+    for end in (*ends, "--- Server log started ---"):
+        for line, racing in (("Race Started", True), ("Rules changed", True), (end, False)):
+            with path.open("a", encoding="utf-8") as file:
+                file.write(f"{time}{line}\n")
+            reader.read()
+            assert reader.racing == racing

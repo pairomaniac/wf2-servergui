@@ -23,6 +23,7 @@ WEATHER = re.compile(r"Weather changed to (.+) \(\S+\)")
 # not reachable.
 REACHABLE = re.compile(r"Server (?:(is reachable)|address set to: *(\S*))")
 PLAYER = re.compile(r"Player (joined|left): (\d+), .* \(id: \d+\)")  # bots have other lines
+RACE_LINES = ("Race Started", "Race Finished", "Race Abandoned")
 ERROR = re.compile(r"Server Error: (?:Validation Error: )?(.+)")
 # The server makes this one itself.
 NO_DEFAULT_LOOP = re.compile(r"Event loop '\S*default_loop\.becl' doesn't exist")
@@ -80,7 +81,8 @@ class LogReader:
     the current ones, as far as the log tells. `reachable` is what the server found out about
     being reached from the internet, or None, and `address` its address there. `players` has the
     ids of those who are on it, or None if the log does not tell. `started` is whether the server
-    takes commands: it drops what is typed before that. None if the log does not tell.
+    takes commands: it drops what is typed before that. None if the log does not tell. `racing` is
+    whether a race is being driven: the server does not change the track then.
     """
 
     def __init__(self, path: Path) -> None:
@@ -92,6 +94,7 @@ class LogReader:
         self.address = ""
         self.players: set[str] | None = None
         self.started: bool | None = None
+        self.racing = False
         self._starting = False
 
     def read(self) -> tuple[str, bool]:
@@ -133,6 +136,7 @@ class LogReader:
             line = whole[time.end() :].rstrip()
             if match := LEVEL.fullmatch(line):
                 self.track = match[1]
+                self.racing = False
             elif match := WEATHER.fullmatch(line):
                 self.weather = match[1]
             elif self._starting and (match := REACHABLE.match(line)):
@@ -140,13 +144,15 @@ class LogReader:
                 self.address = match[2] or self.address
             elif self.players is not None and (match := PLAYER.fullmatch(line)):
                 (self.players.add if match[1] == "joined" else self.players.discard)(match[2])
+            elif line in RACE_LINES:
+                self.racing = line == "Race Started"
             if line == STARTING:
                 self.errors = []
                 self.track = self.weather = ""
                 self.reachable = None
                 self.address = ""
                 self.players = set()
-                self.started = False
+                self.started = self.racing = False
                 self._starting = True
             elif line == STARTED:
                 self.started = True

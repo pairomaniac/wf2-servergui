@@ -549,6 +549,25 @@ def test_save_and_apply_an_event_loop(window, editing, console, save_dir, errors
     assert editing.loops_page.jump_button.isEnabled() and len(errors) == 1
 
 
+def test_apply_during_a_race_says_why(window, editing, console, save_dir, errors):
+    answers, _ = console
+    log_lines(window, save_dir, "Server Started", "Race Started")
+    window.poll()
+    editing.loops_page.editor.numbers["laps"].setValue(9)
+    window.save_button.click()
+    answers["event"] = '"eventId": "track77_7"'  # as on 29 December 2026: the track stays
+    answers["rules"] = '"laps": 9'
+    window.apply_button.click()
+    wait_until(lambda: errors)
+    assert "A race is being driven" in errors[0] and "track77_7" in errors[0]
+    assert not window.apply_button.isHidden()
+    with (save_dir / "server.log").open("a", encoding="utf-8") as file:
+        file.write("29-12-2026 20:19:18.370: Race Abandoned\n")
+    window.apply_button.click()
+    wait_until(lambda: len(errors) == 2)
+    assert "did not take all" in errors[1]
+
+
 def test_saved_changes_wait_for_the_end_of_a_cup(window, cups, console, save_dir, errors):
     answers, typed = console
     cups.cups_page.editor.lines["name"].textEdited.emit("Uno")
