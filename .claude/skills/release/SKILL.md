@@ -12,6 +12,10 @@ Only when the user asks for it. A yes to committing or pushing is not a yes to a
 2. Run ruff and pytest. If starting, saving, events or the console changed, run the `try-live` skill too.
    If the look changed, retake the screenshots. Before a new version run its `running.py`, `restore.py` and
    `protons.py` as well, and the `hard-test` skill with new seeds.
+   - Before every release run `.venv/bin/python tools/check_server.py`, outside the sandbox. The user's server must be
+     stopped: ask, do not stop it. If something does not fit or has changed, tell the user before going on
+     (`docs/DEVELOPING.md`, *After an update of the server*).
+   - Before a larger release run the `audit` skill too.
 3. Commit and push to `main`, if the user has approved that.
 4. Which version: ask. Suggest a new number, because the app's update notice does not notice a replaced release. The
    user decided this with 0.2. Three numbers, such as `v0.3.0`: the tag is in the file names and in the app. Put the
