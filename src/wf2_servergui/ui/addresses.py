@@ -78,8 +78,8 @@ class Addresses(QWidget):
         self.refresh()
 
     def forget(self) -> None:
-        """The next start may be on another day, with another address."""
-        self.found = ""
+        """The next start may be on another day, with another address. It is covered again."""
+        self.found, self.shown = "", False
 
     def address(self) -> str:
         """The public one, as far as it is known."""
@@ -87,6 +87,7 @@ class Addresses(QWidget):
 
     def refresh(self) -> None:
         self.local_text.setText(self.local or "not known")
+        self.shown = self.shown and bool(self.address())
         text = self.address() if self.shown else COVERED
         self.public_text.setToolTip(plain(text))
         room = self.public_text.width()
@@ -95,8 +96,6 @@ class Addresses(QWidget):
         self.public_text.setText("looking…" if self.looking else text)
         self.show_button.setText("Hide" if self.shown else "Show")
         self.copy_local.setEnabled(bool(self.local))
-        for button in (self.show_button, self.copy_public):
-            button.setEnabled(not self.looking)
         for widget in (self.local_text, self.public_text, self.show_button):
             widget.setVisible(self.wide)
 
@@ -118,6 +117,9 @@ class Addresses(QWidget):
             self.look_up("copy")
 
     def look_up(self, then: str) -> None:
+        """The buttons stay on meanwhile, or the focus would go to the next one."""
+        if self.looking:
+            return
         self.looking = True
         self.refresh()
         self.background.run(

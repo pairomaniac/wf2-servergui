@@ -392,6 +392,29 @@ def test_addresses_of_a_local_server(window, processes, save_dir, copied, monkey
     assert not bar.address() and bar.isHidden()
 
 
+def test_public_address_is_covered_again_after_a_restart(
+    window, processes, save_dir, copied, monkeypatch
+):
+    """It was empty then, beside a button that said Hide."""
+    monkeypatch.setattr(network, "public_address", lambda: "192.0.2.7")
+    window.resize(1200, 800)
+    bar = window.addresses
+    log_lines(window, save_dir, "Server Started")
+    for _ in range(2):
+        processes.append((5, [SERVER, "--local-server"]))
+        window.poll()
+        assert bar.public_text.text() == addresses.COVERED and bar.show_button.text() == "Show"
+        bar.show_button.setFocus()
+        bar.show_button.click()
+        assert bar.looking and window.focusWidget() is bar.show_button  # not the next button
+        bar.show_button.click()  # does nothing meanwhile
+        wait_until(lambda: not bar.looking)
+        assert bar.public_text.text() == "192.0.2.7:30100"
+        processes.clear()
+        window.poll()
+        log_lines(window, save_dir, "Server Started")
+
+
 def test_addresses_of_an_online_server(window, processes, save_dir, copied, monkeypatch):
     monkeypatch.setattr(network, "public_address", lambda: pytest.fail("the log tells it"))
     bar = window.addresses
