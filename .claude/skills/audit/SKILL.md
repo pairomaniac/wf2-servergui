@@ -31,14 +31,13 @@ It changes nothing in the repository. Each line begins with `ok` or `LOOK`. The 
   internet and MinGW.
 - **alone** (`alone.sh`): each test file by itself with the font of GitHub's Ubuntu.
 - **odd**: all tests in a folder with spaces, `'`, `&`, `#`, `%` and letters such as ä, on a Finnish system.
-- **conditions** (`test_conditions.py`):
-  - Settings, presets, config and backup made by the code of the newest release are opened with the code of today.
-  - The disk is full, or another program has the file open. The old file has to stay and nothing half may be left.
-  - Two windows of the app are open.
-  - The Tab key has to reach every field and button, and each of them needs a name for a screen reader.
 - **hard**: the skill `hard-test`, with damaged files.
 - **breaks** (`breaks.py`): breaks 24 places in copies, one at a time. Read each one that no test noticed, and say which
-  matter. Another seed breaks other places.
+  matter. Another seed breaks other places. `breaks.py all` breaks every place, which takes about 20 minutes with all
+  processors. It is not part of an audit: run it only if the user asks for it.
+
+`tests/test_conditions.py` runs with all tests, also in CI: files made by the newest release, a full disk, a locked file,
+two windows, and only a keyboard. Look at what a new feature needs there.
 
 At the same time or after it, with real servers: `smoke.py`, `running.py`, `restore.py` and `protons.py` of `try-live`,
 `every_race.py` of `hard-test`, `tools/check_server.py`, and `release.sh check TAG` for the newest release.

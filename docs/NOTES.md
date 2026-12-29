@@ -296,7 +296,7 @@ On Windows, use the full path of each process.
 - Always save the track id, never the display name.
 - If any name falls back to an id, or a list is empty, a notice says so. The Settings tab shows Steam's build id
   of the server and the last tested one, `TESTED_BUILD` in `core/steam.py`. Raise it after
-  `tools/check_server.py` finds no differences.
+  `tools/check_server.py` finds that the app fits, and save its snapshot (DEVELOPING.md, *After an update of the server*).
 - A track shows its map, drawn from the server's route files (FORMATS.md, *Track maps*): the main route, thinner
   lines for the other routes, or the outline of a derby arena. Without a readable route there is no map.
 

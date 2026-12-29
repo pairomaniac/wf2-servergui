@@ -1,6 +1,6 @@
-"""Run with the code of an older release: makes the files that a user of it has.
+"""Run by test_conditions.py with the code of an older release: makes the files of its user.
 
-old_files.py FOLDER, with a config of the server in FOLDER/save. Used by test_conditions.py.
+old_files.py FOLDER, with a config of the server in FOLDER/save.
 """
 
 import json

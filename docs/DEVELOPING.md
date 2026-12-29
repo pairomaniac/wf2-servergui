@@ -30,10 +30,22 @@ versions that `pyproject.toml` allows. When you raise those, change both. CI nev
 PySide6 older than 6.12.1 crashed in the tests when the lists of the Events tab were filled again after a save. The
 cause is not known.
 
-`check_server.py` starts four throwaway servers, one after the other, on UDP port 30390. It takes about 25
-seconds, lists what differs and ends with code 1 if anything does. It has been run on Linux only. It cannot
-find new flags or start orders. It finds new race types only in Bugbear's telemetry header and the server's own event
-loops, and tells when a guessed id of the four unused ones starts to work.
+## After an update of the server
+
+Run `check_server.py`. It starts five throwaway servers, one after the other, on UDP port 30390. It takes less than a
+minute and has been run on Linux only. The report has two parts:
+
+- **Does the app still fit?** Values, limits, roles and commands that the server no longer takes as the app expects. It
+  ends with code 1 if there are any.
+- **What is new, gone or changed?** Tracks, cars, weathers, bot cars, damage types, roles, console commands, settings and
+  their defaults, and Bugbear's guide. It compares with `tools/server_snapshot.json`, which is of the last tested build.
+  New texts in the server's program are listed too: a new flag or start order shows only there. The guide is compared if
+  the game is installed and `docs/reference/` has the old one.
+
+The part about files also works if the new server does not start.
+
+When the app is adapted, set `TESTED_BUILD` and run `check_server.py --save`. That replaces the snapshot and the copy of
+the guide. A test fails if the snapshot is of another build than `TESTED_BUILD`.
 
 ## The console helper
 
@@ -117,13 +129,14 @@ window. The window saves, and talks to the server.
 ## Tests and scripts
 
 - `tests/` runs without a server. The files named after a tab or page click the real window, and `test_window.py` has the
-  rest of it. `conftest.py` has the fixtures. `console` pretends to be a server. `helpers.py` has the common functions.
+  rest of it. `test_conditions.py` has files of the newest release, a full disk, two windows and only a keyboard.
+  `conftest.py` has the fixtures. `console` pretends to be a server. `helpers.py` has the common functions.
 - `.claude/skills/` has scripts that need no Claude. Each `SKILL.md` says how to run them:
   - `hard-test`: random plans and random clicks, and text that is cut off. Run it after larger changes.
   - `try-live`: the real window with a throwaway server, on Linux with Steam and Proton. Run it after changes to
     starting, stopping, saving or the console.
-  - `audit`: a review of the whole project. `run.sh` does all that needs no server in about a minute: old versions, secrets,
-    files of the last release, a full disk, two windows, only a keyboard, and code that is broken on purpose.
+  - `audit`: a review of the whole project. `run.sh` does all that needs no server in about a minute: old versions,
+    secrets, odd folder names, random use, and code that is broken on purpose.
   - `release`: the steps of a release and a check of what was published.
 
 ## Mistakes to avoid

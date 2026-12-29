@@ -1,12 +1,11 @@
-"""An older release's files, a full disk, a second window, and only a keyboard.
+"""An older release's files, a full disk, a second window, and only a keyboard."""
 
-Run by run.sh, with the fixtures of tests/.
-"""
-
+import io
 import json
 import os
 import subprocess
 import sys
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -30,20 +29,38 @@ from wf2_servergui.core.export import export
 from wf2_servergui.ui.main_window import MainWindow
 
 HERE = Path(__file__).parent
-OLD = os.environ.get("OLD_SOURCE")  # src/ of the newest release, from run.sh
+
+
+@pytest.fixture
+def old_source(tmp_path):
+    """The code of the newest release, from git."""
+
+    def git(*arguments):
+        run = subprocess.run(["git", *arguments], cwd=HERE.parent, check=True, capture_output=True)
+        return run.stdout
+
+    try:
+        tag = git("tag", "--list", "v*", "--sort=-v:refname").decode().split()[0]
+        packed = git("archive", "--format=tar", tag, "src")
+    except (OSError, subprocess.CalledProcessError, IndexError):
+        if os.environ.get("CI"):  # there it must not go unseen
+            raise
+        pytest.skip("git does not have the releases here")
+    with tarfile.open(fileobj=io.BytesIO(packed)) as archive:
+        archive.extractall(tmp_path / "old", filter="data")
+    return tmp_path / "old/src"
 
 
 # An older release
 
-@pytest.mark.skipif(not OLD, reason="run.sh gives the code of the newest release")
-def test_files_of_the_newest_release_still_open(tmp_path, monkeypatch):
+def test_files_of_the_newest_release_still_open(tmp_path, old_source):
     for name in ("server", "save"):
         (tmp_path / name).mkdir()
     (tmp_path / "server/Wreckfest2.exe").touch()
     (tmp_path / "save" / FIXTURE.name).write_bytes(FIXTURE.read_bytes())
     made = subprocess.run(
         [sys.executable, HERE / "old_files.py", tmp_path], check=True, capture_output=True,
-        env={**os.environ, "PYTHONPATH": OLD},
+        env={**os.environ, "PYTHONPATH": str(old_source)},
     )
     then = json.loads(made.stdout)
     now = {kind: presets.read(kind) for kind in then}

@@ -1,19 +1,24 @@
-"""Compare the installed server with what this program assumes about it. For after a server update.
+"""Compare the installed server with what this program assumes, and with the last tested build.
 
-    python tools/check_server.py
+    python tools/check_server.py          after a server update
+    python tools/check_server.py --save   once the app is adapted: this is the build to compare with
 
 Starts throwaway servers with save folders of their own (on Linux also a Proton prefix), gives
-them every value that the GUI can write and compares what they keep. Ends with code 1 if something
-differs. Your own server must be stopped.
+them every value that the GUI can write and compares what they keep. Then it lists what
+is new, gone or changed since server_snapshot.json (see server_snapshot.py). Ends with code 1 if
+something does not fit the app. Your own server must be stopped.
 """
 
 import json
 import re
+import shutil
 import subprocess
 import sys
 import tempfile
 import time
 from pathlib import Path
+
+import server_snapshot as snapshot
 
 from wf2_servergui.core import control, cups, events, platform, server_config, steam
 from wf2_servergui.core.logfile import STARTED, LogReader
@@ -31,10 +36,11 @@ from wf2_servergui.core.tracks import (
 )
 
 PORT = 30390
+REFERENCE = Path(__file__).parent.parent / "docs/reference" / snapshot.GUIDE  # not in git
 START_SECONDS = 60
 NOT_ENFORCED = ("bots",)  # the server keeps higher values in the file
 COMMANDS = ("cup", "damage", "eventloop", "level", "roles", "shutdown")  # what the GUI sends
-HEADER = "telemetry/TelemetryDataFormatPino.h"  # Bugbear numbers the game's race types in it
+# Bugbear numbers the game's race types in the telemetry header.
 LAST_IN_HEADER = 10  # team deathmatch. 255 is "other".
 NOT_YET = ("folkrace", "timetrial", "teamderby", "teamdeathmatch")  # guessed ids, not accepted
 NOT_GIVEN = ("invalid", "default")  # listed by the server, but not roles to give
@@ -142,6 +148,14 @@ class Server:
     def send(self, command):
         return control.send(self.folder, command) or ""
 
+    def save_loop(self):
+        """The server writes the event loop as it understood it, to out.becl."""
+        self.send("eventloop save out")
+        end = time.monotonic() + 10
+        while not (self.save / "out.becl").exists() and time.monotonic() < end:
+            time.sleep(0.2)
+        time.sleep(0.5)
+
     def stop(self):
         if self.process.poll() is None:
             try:
@@ -197,16 +211,43 @@ def make_cups():
     return result
 
 
-def check(root, folder, proton):
-    """Return (the differences as texts, the number of races compared)."""
-    found = []
+def read_defaults(root, folder, proton):
+    """What the server says and writes when it is told next to nothing."""
+    config = {
+        "net server config": [{"log file name": "server.log", "game port": PORT}],
+        "game server config": [{"event loop name": "check"}],
+    }
+    server = Server(root, "new", folder, proton, config)
+    server.write("check.becl", {"events": [{"level": [{"level id": "track10_1"}]}]})
+    with server:
+        roles = re.findall(r"^ - (\w+)$", server.send("roles"), re.M)
+        help_text = server.send("help")
+        server.save_loop()
+    ours = ("log file name", "game port", "event loop name")
+    written = snapshot.flat(server.read("server_config.scnf"))
+    return {
+        "roles": {role: "" for role in roles},
+        "commands": dict(commands_in(help_text)),
+        "config": {k: v for k, v in written.items() if not k.endswith(ours)},
+        "event": snapshot.flat(server.read("out.becl")["events"]),
+    }
+
+
+def commands_in(help_text):
+    """[(the command, what the help says about it)]"""
+    return [(name.strip(), " ".join(text.split()))
+            for name, text in re.findall(r"^ ~ (.+?)(?:  +(.*))?$", help_text, re.M)]
+
+
+def check(root, folder, proton, found):
+    """Add the differences to `found`, as texts. Returns the number of races compared."""
     tracks, problems = read_tracks(folder)
     found += [f"game data: {problem}" for problem in problems]
     found += [f"{track.id}: the kind of race is not known" for track in tracks if not track.modes]
     found += [f"{track.id}: no map" for track in tracks if not read_map(folder, track)]
     if not any(track.modes == MODES[1] for track in tracks):
         raise Failed("No racing track could be read, so nothing can be compared.")
-    header = (folder / HEADER).read_text("utf-8", "replace")
+    header = (folder / snapshot.HEADER).read_text("utf-8", "replace")
     found += [
         f"new race type in the telemetry header: {name}"
         for name, number in re.findall(r"GAME_MODE_(\w+) = (\d+)", header)
@@ -228,14 +269,10 @@ def check(root, folder, proton):
         listed = dict(re.findall(r"^[> ] (\w+): (\S.*)$", server.send("damage"), re.M))
         if listed != damage:
             found.append(f"damage types: {listed}, not {damage}")
-        commands = re.findall(r"^ ~ (.+?)(?:  |$)", server.send("help"), re.M)
-        names = {name.strip() for line in commands for name in line.split(",")}
+        commands = commands_in(server.send("help"))
+        names = {name.strip() for line, _ in commands for name in line.split(",")}
         found += [f"console command is gone: {name}" for name in COMMANDS if name not in names]
-        server.send("eventloop save out")
-        end = time.monotonic() + 10
-        while not (server.save / "out.becl").exists() and time.monotonic() < end:
-            time.sleep(0.2)
-        time.sleep(0.5)
+        server.save_loop()
     kept = server.read("out.becl")["events"]
     if len(kept) != len(races):
         raise Failed(f"The server kept {len(kept)} of {len(races)} races.")
@@ -284,7 +321,7 @@ def check(root, folder, proton):
     modes = {mode for track in tracks for mode in track.modes}
     new = {event.mode for event in shipped} - modes - {""}
     found += [f"race type in the server's own event loops is not known: {mode}" for mode in new]
-    return found, len(races)
+    return len(races)
 
 
 def main():
@@ -300,7 +337,12 @@ def main():
         if not proton:
             sys.exit("Proton was not found. Start the server once in Steam.")
     build = steam.server_build(folder)
-    print(f"Server build {build or 'not known'}, last tested {steam.TESTED_BUILD}")
+    old = json.loads(snapshot.FILE.read_text("utf-8")) if snapshot.FILE.exists() else {}
+    print(f"Server build {build or 'not known'}, last tested {steam.TESTED_BUILD}\n")
+    game = steam.find_install(steam.GAME_APP)
+    guide = game / snapshot.GUIDE if game and (game / snapshot.GUIDE).is_file() else None
+    new, found, stopped = {"build": build, **snapshot.from_files(folder, guide)}, [], ""
+    count = 0
     with tempfile.TemporaryDirectory(prefix="wf2-check-", ignore_cleanup_errors=True) as name:
         root = Path(name).resolve()
         if sys.platform != "win32":
@@ -308,13 +350,35 @@ def main():
 
             linux.compat_dir = lambda *_: root / "proton"  # not the prefix of your own server
         try:
-            found, count = check(root, folder, proton)
-        except Failed as error:
-            sys.exit(f"Not finished: {error}")
-    print("\n".join(found) or f"No differences ({count} races, cups, config, commands).")
-    if build != steam.TESTED_BUILD and not found:
-        print(f'Set TESTED_BUILD in core/steam.py to "{build}".')
-    sys.exit(1 if found else 0)
+            new |= read_defaults(root, folder, proton)
+            count = check(root, folder, proton, found)
+            new["cup"] = snapshot.flat(
+                json.loads((root / "defaults" / cups.FILE_NAME).read_text("utf-8-sig"))["cups"]
+            )
+        except (Failed, OSError, control.ControlError) as error:
+            stopped = str(error)
+
+    print("Does the app still fit?")
+    lines = [f"Not finished: {stopped}"] if stopped else []
+    lines += found or ([] if stopped else [f"Yes ({count} races, cups, config, commands)."])
+    print("\n".join(f"  {line}" for line in lines))
+    if "--save" in sys.argv:
+        if stopped:
+            sys.exit("Not saved, because not everything was read.")
+        snapshot.FILE.write_text(json.dumps(new, indent=1, ensure_ascii=False) + "\n", "utf-8")
+        if guide:
+            REFERENCE.parent.mkdir(exist_ok=True)
+            shutil.copyfile(guide, REFERENCE)
+        print(f"\nSaved as the build to compare with: {snapshot.FILE}")
+    elif old:
+        program = (folder / EXECUTABLE).read_bytes()
+        lines = snapshot.compare(old, new, program) + snapshot.guide_changes(REFERENCE, guide)
+        print(f"\nWhat is new, gone or changed since build {old['build']}?")
+        print("\n".join(f"  {line}" for line in lines or ["Nothing."]))
+    if build != steam.TESTED_BUILD and not found and not stopped:
+        print(f'\nWhen the app is adapted: set TESTED_BUILD in core/steam.py to "{build}" and run '
+              "this again with --save.")
+    sys.exit(1 if found or stopped else 0)
 
 
 if __name__ == "__main__":
