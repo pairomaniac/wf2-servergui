@@ -189,7 +189,7 @@ the next start, or can be closed.
 - The code is known only if this app started the server and has not been closed since. With code 0 there is no notice:
   someone stopped it elsewhere.
 - Tried with Proton: 0 after `shutdown` and `exit`, and 1 after the process was killed. The user tried it on
-  Windows on 29 December 2026 by ending the server in the Task Manager. Not tried with a real crash.
+  Windows on 29 December 2026 by ending the server in the Task Manager, and also saw it work with a real crash.
 
 ## Unexpected errors
 
@@ -203,9 +203,9 @@ An error that nothing catches is shown in a window with *Copy details* (`ui/erro
 
 ## App updates
 
-At start the app asks for `releases/latest` on GitHub, which forwards to the newest release. The tag at the end of the
-address is compared with the app's version. No answer means no message. A release that is replaced under the same
-version is not noticed.
+At start, and once a day while it stays open, the app asks for `releases/latest` on GitHub, which forwards to the
+newest release. The tag at the end of the address is compared with the app's version. No answer means no
+message. A release that is replaced under the same version is not noticed.
 
 ## Server updates
 
@@ -215,8 +215,8 @@ the installed one (`core/steamcmd.py`).
 - It is downloaded only after a question, to `~/.cache/wf2-servergui` or `%LOCALAPPDATA%\wf2-servergui`. If the server
   was installed without Steam, its own SteamCMD is used.
 - Measured on Linux (28 December 2026): 18 s the first time, when it updates itself, and 3 s after that. It takes 264 MB.
-- If it is there, the app checks at each start. The result, its time or an error is beside the button. If it is not there,
-  the text says to press the button once.
+- If it is there, the app checks at each start and once a day while it stays open. The result, its time or an error is
+  beside the button. If it is not there, the text says to press the button once.
 - It keeps its files in a home folder of its own, so nothing is written to `~/Steam`.
 - The app does not update a server that Steam installed. *Open Steam* opens `steam://open/downloads`. That link is from
   the Valve Developer Community's wiki. The user tried the button and an update on 29 December 2026, and both worked. Only that button opens Steam, never the app itself.
@@ -233,7 +233,8 @@ On Windows, use the full path of each process.
 - The folder on the disk is compared, not its name, so two servers in folders of the same name are told apart. On Linux
   the drive letters of the Proton prefix are followed (`real_folder` in `core/platform/`).
 - If the folder cannot be opened, its name decides. If only the file name is known, assume the server runs.
-- `console.exe` compares the folder in the same way before it types anything. Tried with Proton, not on Windows.
+- `console.exe` compares the folder in the same way before it types anything. Commands work with
+  Proton and on Windows. Two servers at once were not tried on Windows.
 
 ## Events tab
 
@@ -294,9 +295,11 @@ On Windows, use the full path of each process.
 - *Current race* reads the race with `event`, `rules` and `bots`, and sends a command for each changed value. It
   cannot do so when the server's console is visible, because the answers are only there.
 - The lists of roles and bans follow `server_privilege.sprv`, which is looked at each second. A ban that ends while it is
-  shown gets its *(over)* without a change to the file.
-- *Players* lists who is on the server, from `users`. It is read again when the log says that someone came or went. *Kick* reads the list again first, because the server gives a
-  player id to someone else later, and afterwards checks that the player is gone. *Ban* goes by Steam ID, and the
+  shown gets its *(over)* without a change to the file. The selected row stays selected, and nothing is selected when
+  it goes away.
+- *Players* lists who is on the server, from `users`. It is read again when the log says that someone came or
+  went. The user tried that with a real server on 29 December 2026. *Kick* reads the list again first, because the server
+  gives a player id to someone else later, and afterwards checks that the player is gone. *Ban* goes by Steam ID, and the
   server kicks a suspended player itself.
 - After a change the values are read back and compared with what was asked for, because the server says nothing
   about many commands that it ignores. The bottom bar shows the result for a few seconds.
@@ -465,6 +468,9 @@ Not tried yet: a full lobby, and a tunnel.
 
 Left as it is on purpose: creating or deleting an event loop and resetting the cups do not check again for a running
 server when they write. It matters only if the server is started elsewhere while the question is open.
+
+Also left as it is: *Reachable* is what the server found at its start, so a later change of the router does not show. A
+Proton that is installed while the app is open is listed after a save, a stop of the server or a restart of the app.
 
 Decided against: using the app without a server on the computer. The names of tracks, cars and weathers come from the
 server's files, so the app would have to ship its own list and keep it up to date.

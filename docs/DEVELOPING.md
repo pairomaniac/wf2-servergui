@@ -75,7 +75,7 @@ It is built like sr2-patcher and v-on-patcher, without PyInstaller, whose bootlo
 By hand, on Windows with Python 3.14 and a Visual Studio C++ toolset:
 
     py -m pip wheel --no-deps -w dist .
-    py tools\bundle.py dist\wf2_servergui-0.3.0-py3-none-any.whl dist\wf2-servergui
+    py tools\bundle.py dist\wf2_servergui-0.4.0-py3-none-any.whl dist\wf2-servergui
     launcher\build.bat %CD%\dist\wf2-servergui\wf2-servergui.exe
 
 CI does the same on every push to main and keeps the result as an unsigned artifact. It starts the exe
@@ -83,8 +83,8 @@ with `--selfcheck`, which opens the window and quits.
 
 ## Releasing
 
-    git tag -a v0.3.0 -m "v0.3.0"
-    git push origin v0.3.0
+    git tag -a v0.4.0 -m "v0.4.0"
+    git push origin v0.4.0
 
 The tag sets the version of what is released, also in the file names. Give it three numbers, and `pyproject.toml` the same
 ones. CI tests, builds, signs the launcher if none is committed, and makes a release with

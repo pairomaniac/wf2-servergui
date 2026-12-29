@@ -74,6 +74,9 @@ elsewhere meanwhile?
 - Does the text say what happened and what to do?
 - Can slow work be cancelled? Does a process or a temporary file stay behind?
 
+**Left open for days.** What is worked out once but can change while the app is open: times that pass, lists, versions,
+addresses, and what is selected when a list is filled again? What does each show after *Restart*?
+
 **Windows and Linux.** Do `windows.py` and `linux.py` have the same functions, and does each feature work or fall back?
 
 **What is shipped.** Read `ci.yml` and `tools/bundle.py`.
