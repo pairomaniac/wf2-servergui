@@ -188,6 +188,8 @@ def test_start_and_stop(window, processes, errors, monkeypatch):
     assert not window.start_button.isEnabled() and not window.mode.isEnabled()
     assert window.server.name.isReadOnly()
     processes.append((5, [SERVER, "--server"]))
+    log = window.log.reader.path
+    log.write_text(START + "20:13:14.874: Server Started\n", "utf-8")
     window.poll()
     assert "Running (online)" in window.state.text() and window.start_button.isHidden()
     window.stop_button.click()
@@ -1372,3 +1374,39 @@ def test_light_or_dark_like_the_system(window, styled, monkeypatch):
     size.font = None  # as after a change of the text size
     size.check()
     assert theme.current is theme.DARK
+
+
+def test_nothing_is_sent_before_the_server_has_started(window, processes, save_dir, monkeypatch):
+    """Online it asks the router first, for some seconds, and drops what is typed meanwhile."""
+    log = save_dir / "server.log"
+    done = "20:13:14.874: Server Started\n"
+    log.write_text(START + done, "utf-8")  # an earlier run
+    window.log.set_file(log)
+    monkeypatch.setattr(window.log, "set_file", lambda _: None)
+    window.poll()
+
+    def closed():
+        return (window.server.password.isReadOnly() and not window.log.button.isEnabled()
+                and window.players_button.isHidden() and "Starting" in window.state.text())
+
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert closed()  # the log still ends with the earlier run
+    with log.open("a", encoding="utf-8") as file:
+        file.write(START)
+    window.poll()
+    assert closed() and not window.stop_button.isHidden() and not window.kill_button.isHidden()
+    with log.open("a", encoding="utf-8") as file:
+        file.write(done)
+    window.poll()
+    assert not window.server.password.isReadOnly() and window.log.button.isEnabled()
+    assert not window.players_button.isHidden() and "Running" in window.state.text()
+
+    processes.clear()
+    window.poll()
+    processes.append((6, [SERVER]))
+    window.poll()
+    assert closed()
+    window.running_since -= 100  # a log that never says it must not lock the app
+    window.refresh()
+    assert not window.server.password.isReadOnly() and "Running" in window.state.text()

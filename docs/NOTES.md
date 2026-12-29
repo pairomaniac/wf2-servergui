@@ -344,6 +344,9 @@ On Windows, use the full path of each process.
 - The server's window is hidden when the app starts it. The helper then returns the answer to a command, and the
   Log tab shows it. If the window is visible, as when Steam started the server, its text is left alone.
 - The password is masked in the answers to `print_config` and `password`.
+- Until the log says `Server Started`, the top bar says *Starting…* and nothing can be sent or changed in the running
+  server: it drops what is typed before that. *Stop server* and *Force stop* work. After 30 seconds the app no longer waits
+  for the line. Without a log file it does not wait at all.
 - *Stop server* sends `shutdown` again, for up to 15 seconds, until the server answers that it is stopping: a server
   that is still starting drops it. Not if the server's window is visible, since the answer is then only there.
 - *Send* in the Log tab asks before `exit` and `quit`, which end the server at once.

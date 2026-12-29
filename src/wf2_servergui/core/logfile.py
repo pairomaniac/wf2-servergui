@@ -70,7 +70,8 @@ class LogReader:
 
     `errors` holds what the server rejected at its last start, `track` and `weather` the names of
     the current ones, as far as the log tells. `reachable` is what the server found out about
-    being reached from the internet, or None.
+    being reached from the internet, or None. `started` is whether the server takes commands: it
+    drops what is typed before that. None if the log does not tell.
     """
 
     def __init__(self, path: Path) -> None:
@@ -79,6 +80,7 @@ class LogReader:
         self.errors: list[str] = []
         self.track = self.weather = ""
         self.reachable: bool | None = None
+        self.started: bool | None = None
         self._starting = False
 
     def read(self) -> tuple[str, bool]:
@@ -94,6 +96,7 @@ class LogReader:
             start = data.find(b"\n") + 1
             position += start
             data = data[start:]
+            self.started = True  # its start is long ago, unless a later line says otherwise
         data = data[: data.rfind(b"\n") + 1]
         self.position = position + len(data)
         text = data.decode("utf-8", "replace").replace("\r\n", "\n")
@@ -116,8 +119,10 @@ class LogReader:
                 self.errors = []
                 self.track = self.weather = ""
                 self.reachable = None
+                self.started = False
                 self._starting = True
             elif line == STARTED:
+                self.started = True
                 self._starting = False
             elif self._starting and (match := ERROR.match(line)):
                 if NO_DEFAULT_LOOP.search(line):

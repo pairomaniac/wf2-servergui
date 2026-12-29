@@ -82,6 +82,7 @@ from .wheel import WheelGuard
 POLL_MS = 1000
 MESSAGE_SECONDS = 8
 START_SECONDS = 90  # a new Proton prefix takes a while
+READY_SECONDS = 30  # then commands are sent although the log does not say that it has started
 STOP_SECONDS = 15
 STOP_AGAIN = 1000  # ms
 MODES = ("local", "online")
@@ -102,6 +103,7 @@ class MainWindow(QMainWindow):
         self.process = None  # what start() returned, until it ends
         self.starting_since: float | None = None
         self.stopping_since: float | None = None
+        self.running_since = 0.0
         self.start_errors: list[str] = []
         self.told_to_stop = False  # by the user, in this app
         self.vanished = ""  # when the server stopped without that
@@ -397,6 +399,8 @@ class MainWindow(QMainWindow):
             return
         was_running, self.running = self.running, server is not None
         if self.running:
+            if not was_running:
+                self.running_since = time.monotonic()
             self.vanished = ""
             if not was_running and self.process is None:  # started elsewhere
                 self.exit_code = None
@@ -415,6 +419,11 @@ class MainWindow(QMainWindow):
             if self.starting_since is not None:
                 self.state_text = "Starting…"
 
+    def is_ready(self) -> bool:
+        """Whether the running server takes commands. Online it first asks the router."""
+        waited = time.monotonic() - self.running_since
+        return self.running and (self.log.started() or waited > READY_SECONDS)
+
     def poll(self) -> None:
         """Each second: look at the server, its log and the files."""
         was_running = self.running
@@ -424,7 +433,7 @@ class MainWindow(QMainWindow):
         if self.running:
             self.start_errors = self.log.errors()
         else:
-            self.log.forget_reachable()  # the next start finds out again
+            self.log.server_stopped()
         # The server also writes its files. Unsaved changes stay until reverted.
         stopped = was_running and not self.running
         if self.settings.has_update():  # until Steam or the user has updated it
@@ -479,7 +488,9 @@ class MainWindow(QMainWindow):
         updates = self.updates
         color = "#7ed08a" if self.running else "#a9bccb"  # on the blue bar
         reachable = self.running and self.log.reachable()
-        lines = [self.state_text + (" · Reachable from the internet" if reachable else "")]
+        waiting = self.running and self.stopping_since is None and not self.is_ready()
+        state = "Starting…" if waiting else self.state_text
+        lines = [state + (" · Reachable from the internet" if reachable else "")]
         if updates.installing and self.server_dir:
             lines = [f"Updating the server{f': {updates.progress} %' if updates.progress else '…'}"]
         if self.running and (race := self.race_text()):
@@ -577,7 +588,7 @@ class MainWindow(QMainWindow):
             self.tabs.setTabEnabled(self.tabs.indexOf(page), self.config is not None)
         starting = self.starting_since is not None or self.updates.installing
         busy = self.running or starting
-        can_send = self.running and self.server_dir is not None
+        can_send = self.is_ready() and self.server_dir is not None
         can_change = can_send and self.stopping_since is None and not self.commands.applying
         self.server.set_locked(busy, can_change)
         self.events.set_locked(starting or self.commands.applying)
@@ -645,7 +656,11 @@ class MainWindow(QMainWindow):
         can_save = not starting and not self.commands.applying and (live or not self.running)
         self.save_button.setEnabled(dirty and not problems and can_save)
         set_main(self.save_button, not waits)
-        self.save_button.setToolTip("Ctrl+S" if can_save else "Stop the server first")
+        waiting = self.running and not self.is_ready()
+        self.save_button.setToolTip(
+            "Ctrl+S" if can_save
+            else "The server is still starting" if waiting else "Stop the server first"
+        )
 
         seen = {
             self.mode: not self.running,  # the state says it then
@@ -653,7 +668,7 @@ class MainWindow(QMainWindow):
             self.race_button: can_send,
             self.players_button: can_send,
             self.stop_button: self.running,
-            self.kill_button: can_send,
+            self.kill_button: self.running and self.server_dir is not None,
         }
         # Hide first: with all of them for a moment, a small window would grow and stay so.
         for button in sorted(seen, key=seen.get):

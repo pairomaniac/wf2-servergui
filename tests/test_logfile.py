@@ -147,3 +147,23 @@ def test_players_cannot_write_lines_of_the_server(tmp_path):
     reader.read()
     assert (reader.track, reader.weather) == ("Hogtown, Derby Arena", "Midday")
     assert reader.errors == []
+
+
+def test_whether_the_server_has_started(tmp_path, monkeypatch):
+    path = tmp_path / "server.log"
+    begin = "20:13:09.874: --- Server log started ---\n"
+    done = "20:13:14.874: Server Started\n"
+    chat = "20:13:15.000: Chat: Anna: Server Started\n"
+    for text, started in (
+        ("", None), (begin, False), (begin + chat, False), (begin + done, True),
+        (begin + done + begin, False),
+    ):
+        path.write_text(text, "utf-8")
+        reader = LogReader(path)
+        reader.read()
+        assert reader.started is started
+    monkeypatch.setattr(logfile, "FIRST_READ", 60)
+    path.write_text(begin + done + chat * 9, "utf-8")
+    reader = LogReader(path)
+    reader.read()
+    assert reader.started  # the line is further back than was read

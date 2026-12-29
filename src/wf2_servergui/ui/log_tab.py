@@ -103,9 +103,14 @@ class LogTab(QWidget):
         """What the running server says about being reached from the internet."""
         return self.reader.reachable if self.reader else None
 
-    def forget_reachable(self) -> None:
+    def started(self) -> bool:
+        """Whether the running server takes commands, as far as the log tells."""
+        return self.reader is None or bool(self.reader.started)
+
+    def server_stopped(self) -> None:
+        """The next start finds these out again."""
         if self.reader:
-            self.reader.reachable = None
+            self.reader.reachable = self.reader.started = None
 
     def forget_errors(self) -> None:
         if self.reader:
