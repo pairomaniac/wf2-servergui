@@ -2,7 +2,6 @@
 
 import pytest
 from PySide6.QtWidgets import QApplication, QCheckBox, QLabel, QPushButton, QSizePolicy
-from test_window import cups, editing, processes, save_dir, styled, window  # noqa: F401
 
 from wf2_servergui.ui import theme
 from wf2_servergui.ui.title import Title

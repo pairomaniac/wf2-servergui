@@ -16,6 +16,8 @@ VISIBLE = (
     "The server's console window is open, so its answers cannot be read here. "
     "Type the commands there."
 )
+# A message has at most 128 characters, so it is one row. Rows of players begin with their id.
+CHAT = re.compile(r">?\d\d:\d\d:\d\d\.\d+: Chat: ")
 MODE_ARGUMENTS = {"local": "--local-server", "online": "--server"}
 
 
@@ -77,7 +79,8 @@ def send_all(server_dir: Path, commands: list[str]) -> list[str] | None:
     parts = split(commands, output)
     if parts is None:  # the server wrote something in between
         answers = [send(server_dir, command) for command in commands]
-        return None if None in answers else answers
+        heard = [text for text in answers if text is not None]
+        return heard if len(heard) == len(answers) else None
     return [answer(command, part) for command, part in zip(commands, parts, strict=True)]
 
 
@@ -99,7 +102,7 @@ def split(commands: list[str], output: str) -> list[str] | None:
 
 
 def _type(server_dir: Path, commands: list[str]) -> str | None:
-    """What the console then has. None if it is visible."""
+    """What the console then has, without the players' chat. None if it is visible."""
     for command in commands:
         if not command or not command.isprintable():
             raise ControlError("The command is empty or has characters that cannot be typed.")
@@ -110,15 +113,20 @@ def _type(server_dir: Path, commands: list[str]) -> str | None:
     try:
         with one_at_a_time:
             code, output = platform.run_helper(
-                HELPER, [server_dir.name, *commands], server_dir, steam.SERVER_APP
+                HELPER, [platform.windows_path(server_dir), *commands], server_dir, steam.SERVER_APP
             )
-    except (OSError, subprocess.SubprocessError) as error:
+    except subprocess.SubprocessError:  # its text has the command, perhaps with a password
+        raise ControlError("The server's console did not answer in time.") from None
+    except OSError as error:
         raise ControlError(f"The command was not sent: {error}") from error
     if code == 3:
         raise ControlError("The command was not sent: no running server was found.")
     if code not in (0, 1):
         raise ControlError(f"The command was not sent: its console did not open (code {code}).")
-    return output if code == 0 else None
+    if code != 0:
+        return None
+    # Not splitlines(): a message can have other line ends in it.
+    return "\n".join(row for row in output.split("\n") if not CHAT.match(row))
 
 
 def length(text: str) -> int:

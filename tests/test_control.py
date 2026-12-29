@@ -118,7 +118,7 @@ def test_proton_start_and_send(proton, library, monkeypatch):
     ]
     control.send(server, " bot_count 3 ")
     assert call.read_text().splitlines()[:4] == [
-        "runinprefix", str(control.HELPER), "Wreckfest 2 Dedicated Server", "bot_count 3"
+        "runinprefix", str(control.HELPER), linux.windows_path(server), "bot_count 3",
     ]
 
 
@@ -173,3 +173,25 @@ def test_a_line_too_long_for_the_console(tmp_path, monkeypatch):
     with pytest.raises(control.ControlError, match="1 characters too long"):
         control.send(tmp_path, "message " + "x" * 504)
     assert len(sent) == 1
+
+
+def test_chat_is_not_part_of_an_answer(tmp_path, monkeypatch, send_all):
+    """The rows are as a real server's console had them, with other texts."""
+    chat = "14:13:33.679: Chat: Someone (id: 3): "
+    rows = [">cup", f"{chat}>rules", f">{chat}Cup is active", "Cup is inactive.", ">rules"]
+    rows += [f'{chat}"laps": 99', f"{chat}a\u2028shutdown requested", '    "laps": 6,', ">", ""]
+    monkeypatch.setattr(platform, "run_helper", lambda *_: (0, "\r\n".join(rows)))
+    assert send_all(tmp_path, ["cup", "rules"]) == ["Cup is inactive.", '    "laps": 6,']
+    row = " 3  14:13:33.679: Chat: x    76561200000000011  default"  # a name cannot hide its player
+    monkeypatch.setattr(platform, "run_helper", lambda *_: (0, f">users\r\n{row}\r\n>\r\n"))
+    assert "76561200000000011" in control.send(tmp_path, "users")
+
+
+def test_password_is_not_in_the_error(tmp_path, monkeypatch):
+    def run(helper, arguments, *_):
+        raise subprocess.TimeoutExpired([str(helper), *arguments], 20)
+
+    monkeypatch.setattr(platform, "run_helper", run)
+    with pytest.raises(control.ControlError, match="did not answer in time") as caught:
+        control.send(tmp_path, "password hunter2")
+    assert "hunter2" not in str(caught.value) and caught.value.__suppress_context__

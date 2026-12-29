@@ -9,10 +9,11 @@ description = "GUI for configuring and running a Wreckfest 2 dedicated server"
 readme = "README.md"
 license = "MIT"
 requires-python = ">=3.11"
-dependencies = ["PySide6-Essentials>=6.7"]
+# 6.12.0 and older crash when the lists of the Events tab are filled again, as after Save.
+dependencies = ["PySide6-Essentials>=6.12.1"]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff"]
+dev = ["mypy", "pytest", "ruff"]
 
 [project.scripts]
 wf2-servergui = "wf2_servergui.__main__:main"
@@ -26,6 +27,12 @@ where = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+
+[tool.mypy]
+files = ["src/wf2_servergui/core"]
+# Each is checked on its own system. For the other one: mypy --platform win32
+exclude = 'core/platform/(linux|windows)\.py$'
+check_untyped_defs = true
 
 [tool.ruff]
 line-length = 100

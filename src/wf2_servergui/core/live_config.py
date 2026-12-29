@@ -3,6 +3,7 @@
 import time
 from collections.abc import Callable
 from pathlib import Path
+from typing import Any
 
 from . import control, live
 from .files import back_up
@@ -28,7 +29,7 @@ KEYS = (*TEXTS, COUNTDOWN)
 WRITE_SECONDS = 3
 
 
-def changes(config: ServerConfig) -> dict[str, object]:
+def changes(config: ServerConfig) -> dict[str, Any]:
     """The new values by key, and flags with whether they are set."""
     old = {name: section(config.loaded, name) for name in (NET, GAME)}
     new = {NET: config.net, GAME: config.game}
@@ -75,7 +76,7 @@ def text_problem(key: str, value: str) -> str:
     return f"at most {limit} characters" if control.length(value) > limit else ""
 
 
-def commands(changed: dict[str, object]) -> list[str]:
+def commands(changed: dict[str, Any]) -> list[str]:
     """The console commands that make these changes."""
     typed = []
     for key, value in changed.items():
@@ -92,7 +93,7 @@ def commands(changed: dict[str, object]) -> list[str]:
 def apply(
     server_dir: Path,
     path: Path,
-    changed: dict[str, object],
+    changed: dict[str, Any],
     answered: Callable[[str, str | None], None],
 ) -> None:
     """Back up the file, type the commands and check that the server has written the values.
@@ -115,7 +116,7 @@ def apply(
         time.sleep(0.1)
 
 
-def not_taken(path: Path, changed: dict[str, object]) -> list[str]:
+def not_taken(path: Path, changed: dict[str, Any]) -> list[str]:
     """The keys that have another value in the file. All of them if it cannot be read."""
     try:
         config = ServerConfig(path.parent)

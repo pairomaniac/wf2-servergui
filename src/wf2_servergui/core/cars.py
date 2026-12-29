@@ -19,6 +19,8 @@ class CarRules(ListFile):
             ids = {entry["allowed car type"] for entry in entries}
         except (TypeError, KeyError, AttributeError):
             return None
+        if not all(isinstance(car, str) for car in ids):
+            return None
         if rules == {""}:
             return ONLY, ids
         return (EXCEPT, ids) if rules == {BANNED} else None

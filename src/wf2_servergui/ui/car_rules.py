@@ -16,6 +16,7 @@ from wf2_servergui.core.cars import ALL, EXCEPT, ONLY
 from wf2_servergui.core.presets import CARS
 
 from . import theme
+from .plain import plain
 from .presets import PresetMenu, add_presets
 from .section import roomy
 from .wheel import WheelGuard
@@ -73,7 +74,7 @@ class CarRulesBox(QWidget):
             for car, name in {**names, **unknown}.items():
                 item = QListWidgetItem(name, self.cars)
                 item.setSizeHint(QSize(0, height))
-                item.setToolTip(car)
+                item.setToolTip(plain(car))
                 item.setData(Qt.ItemDataRole.UserRole, car)
                 item.setCheckState(
                     Qt.CheckState.Checked if car in chosen else Qt.CheckState.Unchecked

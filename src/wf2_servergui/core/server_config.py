@@ -47,7 +47,8 @@ class ServerConfig(JsonFile):
 
     def _check(self) -> tuple[list[str], list[str]]:
         """(errors, values outside the limits). Missing keys are left to the server."""
-        found, outside = [], []
+        found: list[str] = []
+        outside: list[str] = []
 
         def number(values: dict, key: str, low: int, high: int) -> None:
             value = values.get(key, low)

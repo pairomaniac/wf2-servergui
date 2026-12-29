@@ -32,7 +32,7 @@ from wf2_servergui.core.events import (
     loop_path,
     read_events,
 )
-from wf2_servergui.core.files import JsonFile, ListFile
+from wf2_servergui.core.files import JsonFile, ListFile, stays_inside
 from wf2_servergui.core.generator import Plan, choose, put
 from wf2_servergui.core.server_config import ServerConfig
 from wf2_servergui.core.tracks import Track, weathers
@@ -42,6 +42,7 @@ from .cups_page import CupsPage
 from .generator_dialog import GeneratorDialog
 from .keys import DELETE, ENTER, on_key
 from .loops_page import LoopsPage
+from .plain import plain
 from .presets import stored
 from .race_page import RacePage
 from .reorder import TIP, Reorder
@@ -228,7 +229,7 @@ class EventsTab(QWidget):
 
     def active_loop(self) -> str:
         name = self.config.game.get("event loop name") if self.config else None
-        return name if isinstance(name, str) else ""
+        return name if isinstance(name, str) and stays_inside(name) else ""
 
     def load(self, config: ServerConfig, save_dir: Path) -> None:
         """Read the save folder again. What was selected stays selected."""
@@ -384,7 +385,7 @@ class EventsTab(QWidget):
             text = self.cups.get(index, "name") or "(no name)"
             item, problem = self.cup_group.child(index), self.cup_problem(index)
             item.setText(0, text)
-            item.setToolTip(0, "\n".join(part for part in (text, problem, TIP) if part))
+            item.setToolTip(0, plain("\n".join(part for part in (text, problem, TIP) if part)))
             symbol = theme.symbols.get("warning", "") if problem else ""
             if item.data(0, SYMBOL) != symbol:  # else the list is painted at every refresh
                 item.setData(0, SYMBOL, symbol)
@@ -447,7 +448,7 @@ class EventsTab(QWidget):
             self.check_name(name.strip())
             create_loop(self.save_dir, name.strip(), source)
         except (OSError, ValueError) as error:
-            QMessageBox.critical(self, "Not created", str(error))
+            QMessageBox.critical(self, "Not created", plain(str(error)))
             return ""
         name = name.strip()
         self.show_new_loop(name)
@@ -493,7 +494,7 @@ class EventsTab(QWidget):
         if done:
             self.message.emit(f"Imported {', '.join(done)}.")
         if notes:
-            QMessageBox.information(self, "Import", "\n\n".join(notes))
+            QMessageBox.information(self, "Import", plain("\n\n".join(notes)))
 
     def import_loop(self, path: Path, notes: list[str]) -> str:
         """Returns its name here, or an empty text. Raises OSError or ValueError."""
@@ -552,6 +553,8 @@ class EventsTab(QWidget):
     def cup_races(self, cup: int) -> int | None:
         """How many races the cup has, also unsaved ones. None if that is not known."""
         path = cup_loop_path(self.cups.get(cup, "loop"), self.save_dir, self.server_dir)
+        if path is None:
+            return None
         if path.parent == self.save_dir and path.stem in self.loops:
             return len(self.loops[path.stem].items)
         try:
@@ -596,7 +599,7 @@ class EventsTab(QWidget):
         text = f"{name} has {count} cup{'' if count == 1 else 's'}, and you have {old}."
         if not fits:
             text += f" The server takes {MAX_CUPS} at most, so they cannot be added to yours."
-        box = QMessageBox(QMessageBox.Icon.Question, "Import cups", text, parent=self)
+        box = QMessageBox(QMessageBox.Icon.Question, "Import cups", plain(text), parent=self)
         role = QMessageBox.ButtonRole
         add = box.addButton("Add to mine", role.AcceptRole) if fits else None
         swap = box.addButton("Replace mine", role.DestructiveRole)
@@ -625,7 +628,7 @@ class EventsTab(QWidget):
                 loop = EventLoop(loop_path(self.save_dir, name), {"events": []})
                 loop.strict = self.config.strict
         except (OSError, ValueError) as error:
-            QMessageBox.critical(self, "Not generated", str(error))
+            QMessageBox.critical(self, "Not generated", plain(str(error)))
             return
         count = 0 if plan.replace else len(loop.items)
         before = loop.get(count - 1, "track") if count else ""
@@ -645,7 +648,7 @@ class EventsTab(QWidget):
     def confirmed(self, title: str, text: str) -> bool:
         button = QMessageBox.StandardButton
         choices = button.Yes | button.Cancel
-        return QMessageBox.question(self, title, text, choices, button.Cancel) == button.Yes
+        return QMessageBox.question(self, title, plain(text), choices, button.Cancel) == button.Yes
 
     def used_by(self, name: str) -> str:
         """Which cups use the event loop. Without its loop, one cup stops them all."""

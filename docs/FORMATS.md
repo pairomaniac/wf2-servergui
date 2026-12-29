@@ -396,7 +396,11 @@ Tested on a local server without players (U, build 385103, 2026-12-27):
 - `weather <id>` changes the weather at once, also when it is sent right after `level`. It lasts until the next
   track is loaded. The id is the name of a `.weat` file from the layout's list, without the extension.
 - `laps`, `bots`, `grid_size` and `damage` with a value change the current race. `event`, `rules` and `bots` print it.
-- `message TEXT` reached the server's chat, also with quotes and ä.
+- `message TEXT` reached the server's chat, also with quotes and ä. The log then has
+  `29-12-2026 13:36:22.866: Chat: ?? (id: 0): TEXT`. Lines of the server have the same time, followed by the text.
+  The console shows the chat too, with the time only, also between a command and its answer. A message can have 128
+  characters ("Message too long! (200/128)").
+- If the game port is in use, the log has `Server Error: Failed to start server!` (Proton, 29 December 2026).
 - These commands did not change the event loop file.
 
 Editing the event loop from the console, on a server without players (U, 2026-12-28):

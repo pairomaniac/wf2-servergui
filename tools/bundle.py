@@ -3,8 +3,8 @@
     python tools/bundle.py WHEEL OUT
 
 OUT gets _internal/: that Python as python.org ships it, with the standard library in one zip,
-PySide6 cut down to the parts the GUI uses, and the wheel. python3XY._pth makes it use nothing
-else. The launcher (launcher/) goes beside _internal/.
+PySide6 cut down to the parts the GUI uses, and the wheel. bundle-requirements.txt pins
+PySide6. python3XY._pth makes it use nothing else. The launcher (launcher/) goes beside _internal/.
 """
 
 import shutil
@@ -71,10 +71,10 @@ def main() -> None:
                 archive.writepy(str(path), filterfunc=keep_library)
     (internal / f"{tag}._pth").write_text(f"{tag}.zip\n.\nDLLs\nLib\\site-packages\n")
 
-    subprocess.run(
-        [sys.executable, "-m", "pip", "install", "-q", "--no-compile", "--target", packages, wheel],
-        check=True,
-    )
+    install = [sys.executable, "-m", "pip", "install", "-q", "--no-compile", "--no-deps"]
+    pinned = ROOT / "tools/bundle-requirements.txt"
+    for what in (["--require-hashes", "-r", pinned], [wheel]):
+        subprocess.run([*install, "--target", packages, *what], check=True)
     shutil.rmtree(packages / "bin", ignore_errors=True)
     qt = packages / "PySide6"
     for file in [path for path in qt.rglob("*") if path.is_file()]:

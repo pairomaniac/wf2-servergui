@@ -15,7 +15,7 @@ TESTED_BUILD = "27480574"  # Steam's id for the server that calls itself build 3
 
 def libraries() -> list[Path]:
     """Every Steam library, once each, although several paths can lead to one."""
-    found = {}
+    found: dict[str, Path] = {}
     for root in platform.steam_roots():
         try:
             text = (root / "steamapps/libraryfolders.vdf").read_text("utf-8", "replace")
@@ -62,9 +62,9 @@ def protons() -> dict[Path, str]:
             text = _read(script.parent / "compatibilitytool.vdf")
             name = re.search(r'^\s*"display_name"\s+"([^"]+)"', text, re.MULTILINE)
             found[script.parent] = name[1] if name else script.parent.name
-    unique = {}  # two of Steam's folders can be links to the same one
-    for folder, name in found.items():
-        unique.setdefault(os.path.realpath(folder), (folder, name))
+    unique: dict[str, tuple[Path, str]] = {}  # two of Steam's folders can be links to the same one
+    for proton, label in found.items():
+        unique.setdefault(os.path.realpath(proton), (proton, label))
     return dict(sorted(unique.values(), key=lambda entry: entry[1].lower()))
 
 

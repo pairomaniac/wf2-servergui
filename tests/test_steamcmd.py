@@ -2,6 +2,7 @@ import sys
 import time
 import zipfile
 from io import BytesIO
+from threading import Timer
 
 import pytest
 
@@ -11,7 +12,7 @@ from wf2_servergui.core.control import ControlError
 
 class Process:
     def __init__(self, text, code):
-        self.stdout, self.returncode = BytesIO(text.encode()), code
+        self.stdout, self.returncode, self.pid = BytesIO(text.encode()), code, 0
 
     __enter__ = lambda self: self  # noqa: E731
     __exit__ = lambda *_: None  # noqa: E731
@@ -61,6 +62,7 @@ def valve(tmp_path, monkeypatch):
     monkeypatch.setattr(platform, "cache_dir", lambda: tmp_path / "cache")
     monkeypatch.setattr(steamcmd, "urlopen", lambda url, timeout: BytesIO(data.getvalue()))
     monkeypatch.setattr(platform, "start_hidden", start)
+    monkeypatch.setattr(platform, "end_hidden", lambda process: None)
     monkeypatch.setattr(platform, "processes", lambda: iter(()))
     monkeypatch.setattr(steam, "libraries", lambda: [])
     return codes, runs
@@ -140,3 +142,25 @@ def test_a_hung_steamcmd_is_ended(tmp_path):
     start = time.monotonic()
     code, output = steamcmd.run([str(script)], limit=1)
     assert output == "one\n" and code != 0 and time.monotonic() - start < 10
+
+
+def test_cancel_ends_the_program_at_once(tmp_path):
+    """A real program that starts another, as SteamCMD does. Its output ends only with both."""
+    code = "import subprocess, sys; print('one', flush=True); "
+    code += "subprocess.run([sys.executable, '-c', 'import time; time.sleep(30)'])"
+    download = steamcmd.Download()
+    begin = time.monotonic()
+    Timer(1, download.cancel).start()
+    process = platform.start_hidden([sys.executable, "-c", code], tmp_path / "home")
+    download.follow(process)
+    assert process.stdout.read().split() == [b"one"]
+    assert process.wait(10) != 0 and time.monotonic() - begin < 15
+
+
+def test_cancelled_install(tmp_path, valve):
+    codes, runs = valve
+    codes += [8, 8, 8]
+    download = steamcmd.Download()
+    with pytest.raises(steamcmd.Cancelled, match="kept"):
+        steamcmd.install(tmp_path / steamcmd.FOLDER, lambda _: download.cancel(), download)
+    assert len(runs) == 1

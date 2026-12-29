@@ -54,3 +54,35 @@ def test_lists_this_process():
         pid == os.getpid() and "python" in arguments[0].lower()
         for pid, arguments in platform.processes()
     )
+
+
+def test_two_servers_with_the_same_folder_name(tmp_path, monkeypatch):
+    mine, other = (tmp_path / name / SERVER.name for name in ("a", "b"))
+    for folder in (mine, other):
+        folder.mkdir(parents=True)
+    program = str(other / "Wreckfest2.exe")
+    if os.name != "nt":
+        program = linux.windows_path(other / "Wreckfest2.exe")
+    monkeypatch.setattr(platform, "processes", lambda: iter([(1, [program])]))
+    assert process.find_server(other).pid == 1
+    assert process.find_server(mine) is None
+
+
+@pytest.mark.skipif(os.name == "nt", reason="the drives of a Proton prefix")
+def test_steams_drive_leads_to_the_folder(tmp_path, monkeypatch):
+    """Steam starts the server from S:, a link in the prefix to the library."""
+    steamapps = tmp_path / "library/steamapps"
+    mine = steamapps / "common" / SERVER.name
+    other = tmp_path / "x/common" / SERVER.name
+    for folder in (mine, other):
+        folder.mkdir(parents=True)
+    drives = steamapps / "compatdata/3519390/pfx/dosdevices"
+    drives.mkdir(parents=True)
+    path = rf"S:\common\{SERVER.name}\Wreckfest2.exe"
+    monkeypatch.setattr(platform, "processes", lambda: iter([(1, [path])]))
+    assert process.find_server(mine)  # without the link only the name is known
+    (drives / "s:").symlink_to(steamapps)
+    assert process.find_server(mine)
+    (drives / "s:").unlink()
+    (drives / "s:").symlink_to(tmp_path / "x")
+    assert process.find_server(mine) is None

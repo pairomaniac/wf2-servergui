@@ -11,14 +11,18 @@ KEPT = 5  # old logs
 
 STARTING = "--- Server log started ---"  # one log holds many starts
 STARTED = "Server Started"
-LEVEL = re.compile(r"Level loaded: (.+) \(\w+\)$")
-WEATHER = re.compile(r"Weather changed to (.+) \(\S+\)$")
+# Each line begins with the time. What the server says follows at once. In a chat message
+# "Chat: " and the player's name come first, so players cannot write such lines.
+TIME = re.compile(r"(?:[\d-]+ )?[\d:]+\.\d+: ")
+LEVEL = re.compile(r"Level loaded: (.+) \(\w+\)")
+WEATHER = re.compile(r"Weather changed to (.+) \(\S+\)")
 # Only online servers log these, at their start. The first is missing if the server found itself
-# not reachable. The time at the start of the line tells them from chat messages.
-REACHABLE = re.compile(r"[\d-]+ [\d:.]+: Server (?:(is reachable)|address set to:)")
+# not reachable.
+REACHABLE = re.compile(r"Server (?:(is reachable)|address set to:)")
 ERROR = re.compile(r"Server Error: (?:Validation Error: )?(.+)")
 # The server makes this one itself.
 NO_DEFAULT_LOOP = re.compile(r"Event loop '\S*default_loop\.becl' doesn't exist")
+NO_START = "Failed to start server!"  # also when another program has the port
 NOT_IN_PROTON = "(hr=0x80070078)"  # Windows' code for a function that is not implemented
 
 
@@ -83,37 +87,39 @@ class LogReader:
             size = file.seek(0, 2)
             restarted = self.position is not None and size < self.position
             first = self.position is None or restarted
-            if first:
-                self.position = max(0, size - FIRST_READ)
-            file.seek(self.position)
+            position = max(0, size - FIRST_READ) if first else self.position or 0
+            file.seek(position)
             data = file.read()
-        if first and self.position:  # the read began in the middle of a line
+        if first and position:  # the read began in the middle of a line
             start = data.find(b"\n") + 1
-            self.position += start
+            position += start
             data = data[start:]
         data = data[: data.rfind(b"\n") + 1]
-        self.position += len(data)
+        self.position = position + len(data)
         text = data.decode("utf-8", "replace").replace("\r\n", "\n")
         self._follow(text)
         return text, restarted
 
     def _follow(self, text: str) -> None:
         """Remember what the lines tell. A new start forgets what was before it."""
-        for line in text.splitlines():
-            if match := LEVEL.search(line):
+        for whole in text.split("\n"):
+            if not (time := TIME.match(whole)):
+                continue
+            line = whole[time.end() :].rstrip()
+            if match := LEVEL.fullmatch(line):
                 self.track = match[1]
-            elif match := WEATHER.search(line):
+            elif match := WEATHER.fullmatch(line):
                 self.weather = match[1]
             elif self._starting and (match := REACHABLE.match(line)):
                 self.reachable = bool(self.reachable or match[1])
-            if line.endswith(STARTING):
+            if line == STARTING:
                 self.errors = []
                 self.track = self.weather = ""
                 self.reachable = None
                 self._starting = True
-            elif line.endswith(STARTED):
+            elif line == STARTED:
                 self._starting = False
-            elif self._starting and (match := ERROR.search(line)):
+            elif self._starting and (match := ERROR.match(line)):
                 if NO_DEFAULT_LOOP.search(line):
                     continue
                 # The server counts races from 0.

@@ -13,8 +13,8 @@ from PySide6.QtWidgets import (
 from wf2_servergui.core.cups import POSITIONS
 from wf2_servergui.core.presets import POINTS_KIND
 
-from .event_editor import set_number
 from .presets import PresetMenu, add_presets
+from .race_fields import set_number
 from .section import roomy
 from .wheel import WheelGuard
 

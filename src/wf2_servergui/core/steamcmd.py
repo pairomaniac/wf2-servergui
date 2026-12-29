@@ -4,6 +4,7 @@ It needs no Steam and no account.
 """
 
 import re
+import subprocess
 import sys
 import tarfile
 import zipfile
@@ -22,6 +23,40 @@ FOLDER = "Wreckfest 2 Dedicated Server"
 ATTEMPTS = 3  # one can go to updating SteamCMD itself, one to "Missing configuration"
 CHECK_SECONDS = 120  # the first run also updates SteamCMD itself
 one_at_a_time = Lock()
+
+
+class Cancelled(ControlError):
+    """The user ended the download."""
+
+    def __init__(self) -> None:
+        super().__init__("Cancelled. What was downloaded so far is kept.")
+
+
+class Download:
+    """A download that another thread can end."""
+
+    def __init__(self) -> None:
+        self.cancelled = False
+        self._process: subprocess.Popen | None = None
+        self._lock = Lock()
+
+    def cancel(self) -> None:
+        with self._lock:
+            self.cancelled = True
+            if self._process:
+                platform.end_hidden(self._process)
+
+    def follow(self, process: subprocess.Popen | None) -> None:
+        """The program that downloads now, or None when it has ended."""
+        with self._lock:
+            self._process = process
+            if process and self.cancelled:  # meanwhile
+                platform.end_hidden(process)
+
+    def check(self) -> None:
+        """Raises Cancelled."""
+        if self.cancelled:
+            raise Cancelled
 
 
 def program(server_dir: Path) -> Path:
@@ -59,11 +94,17 @@ def is_newer(newest: str, installed: str) -> bool:
     return newest.isdigit() and installed.isdigit() and int(newest) > int(installed)
 
 
-def install(server_dir: Path, progress: Callable[[str], None] = lambda _: None) -> Path:
+def install(
+    server_dir: Path,
+    progress: Callable[[str], None] = lambda _: None,
+    download: Download | None = None,
+) -> Path:
     """Download the server or its update. Takes minutes. Returns the folder.
 
-    `progress` gets the percentage as text, if SteamCMD says it.
+    `progress` gets the percentage as text, if SteamCMD says it. `download` can end it.
+    Raises ControlError.
     """
+    download = download or Download()
     steamcmd = program(server_dir)
     libraries = [(library / "steamapps").resolve() for library in steam.libraries()]
     if any(library in server_dir.resolve().parents for library in libraries):
@@ -84,10 +125,14 @@ def install(server_dir: Path, progress: Callable[[str], None] = lambda _: None) 
             raise ControlError(str(error)) from error
         if running:
             raise ControlError("Stop the server first.")
+        download.check()
         prepare(steamcmd)
         for _ in range(ATTEMPTS):
-            if run(command, progress)[0] == 0 and (server_dir / EXECUTABLE).is_file():
+            download.check()
+            code, _output = run(command, progress, download=download)
+            if code == 0 and (server_dir / EXECUTABLE).is_file():
                 return server_dir
+        download.check()
     raise ControlError(
         f"SteamCMD did not finish. {see_log(steamcmd)} Trying again goes on from where it stopped."
     )
@@ -118,7 +163,10 @@ def prepare(steamcmd: Path) -> None:
 
 
 def run(
-    command: list[str], progress: Callable[[str], None] = lambda _: None, limit: int = 0
+    command: list[str],
+    progress: Callable[[str], None] = lambda _: None,
+    limit: int = 0,
+    download: Download | None = None,
 ) -> tuple[int, str]:
     """Returns the exit code and what it printed. Raises ControlError."""
     try:
@@ -128,14 +176,18 @@ def run(
     timer = Timer(limit, platform.end_hidden, (process,)) if limit else None
     if timer:
         timer.start()
+    if download:
+        download.follow(process)
     lines = []
     try:
         with process:
-            for raw in process.stdout:
+            for raw in process.stdout or ():
                 lines.append(raw.decode("utf-8", "replace"))
                 if match := re.search(r"downloading, progress: (\d+)", lines[-1]):
                     progress(match[1])
     finally:
+        if download:
+            download.follow(None)
         if timer:
             timer.cancel()
     return process.returncode, "".join(lines)

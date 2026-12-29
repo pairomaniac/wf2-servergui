@@ -19,7 +19,8 @@ from wf2_servergui.core.server_config import split_flags
 from wf2_servergui.core.tracks import DERBIES, Track
 
 from . import theme
-from .event_editor import CLASSES, MODES, OPTIONS
+from .plain import plain
+from .race_fields import CLASSES, MODES, OPTIONS
 
 NUMBER, TRACK, RACE, LAPS, TIME = range(5)
 HEADERS = ["", "Track and layout", "Race", "Laps", "Time"]
@@ -132,7 +133,7 @@ class RaceTable(QTableWidget):
             layout, rules = track.layout if track else missing, rules_text(event, car_names, own)
             if name := presets.name_of(presets.RACE, event.rules, own):
                 rules = f"{name}: {rules}" if rules else name
-            plain = rules_text(event, car_names)
+            own_rules = rules_text(event, car_names)
             texts = (
                 str(row + 1),
                 track.venue if track else event.track,
@@ -145,12 +146,12 @@ class RaceTable(QTableWidget):
                 item.setData(MODE, mode)
                 item.setData(LAYOUT, layout)
                 item.setData(RULES, rules)
-                item.setToolTip(event.track)
+                item.setToolTip(plain(event.track))
                 # The parts of a cell are painted one by one. This is for screen readers.
                 if column == TRACK:
                     spoken = ", ".join(filter(None, (text, layout, rules)))
                     item.setData(Qt.ItemDataRole.AccessibleTextRole, spoken)
-                    item.setToolTip("\n".join(filter(None, (event.track, plain))))
+                    item.setToolTip(plain("\n".join(filter(None, (event.track, own_rules)))))
                 self.setItem(row, column, item)
         self.fit_rows()
         self.fit_columns(True)

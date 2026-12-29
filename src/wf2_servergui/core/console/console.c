@@ -1,7 +1,7 @@
 /* console.exe FOLDER TEXT [TEXT...]
  *
- * Types each TEXT and Enter into the console of the running Wreckfest2.exe whose folder is named FOLDER.
- * The game client has the same file name, so the folder must match. If the console is hidden, it is
+ * Types each TEXT and Enter into the console of the running Wreckfest2.exe that is in FOLDER.
+ * The game client has the same file name, and there can be several servers, so the folder must match. If the console is hidden, it is
  * emptied first, and what the server answers is printed as UTF-8.
  * Exit codes: 0 sent, 1 sent but the console is visible, so its text was left alone, 2 usage,
  * 3 no such server, 4 no console, 5 console not opened, 6 not written.
@@ -20,6 +20,26 @@
 #define QUIET 6     /* steps without a change that mean the answer is complete */
 #define LIMIT 60    /* steps at most */
 
+/* The number that the file system gave the folder: a path can lead to it in several ways. */
+static BOOL folder_id(const wchar_t *path, ULONGLONG *id) {
+    BY_HANDLE_FILE_INFORMATION info;
+    HANDLE folder = CreateFileW(path, 0, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, NULL,
+                                OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, NULL);
+    if (folder == INVALID_HANDLE_VALUE) return FALSE;
+    BOOL ok = GetFileInformationByHandle(folder, &info);
+    CloseHandle(folder);
+    if (ok) *id = (ULONGLONG)info.nFileIndexHigh << 32 | info.nFileIndexLow;
+    return ok;
+}
+
+/* Under Proton the same folder can be on two drives. The names decide if a folder cannot be opened. */
+static BOOL same_folder(const wchar_t *one, const wchar_t *two) {
+    ULONGLONG first, second;
+    const wchar_t *name = wcsrchr(one, L'\\'), *other = wcsrchr(two, L'\\');
+    if (_wcsicmp(name ? name + 1 : one, other ? other + 1 : two)) return FALSE;
+    return !folder_id(one, &first) || !folder_id(two, &second) || first == second;
+}
+
 static BOOL is_server(DWORD pid, const wchar_t *folder) {
     static wchar_t path[32768];
     DWORD size = 32768;
@@ -30,8 +50,7 @@ static BOOL is_server(DWORD pid, const wchar_t *folder) {
         wchar_t *file = wcsrchr(path, L'\\');
         if (file) {
             *file = 0;
-            wchar_t *parent = wcsrchr(path, L'\\');
-            match = parent && !_wcsicmp(parent + 1, folder);
+            match = same_folder(path, folder);
         }
     }
     CloseHandle(process);

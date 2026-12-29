@@ -37,6 +37,7 @@ from wf2_servergui.core.server_config import BAN_DURATION
 
 from .duration import DAY, DurationBox
 from .keys import DELETE, on_key
+from .plain import plain
 from .row_button import RowButton, selected
 from .section import ROWS, Section, fit_rows, labelled, panel
 
@@ -58,6 +59,7 @@ class RolesTab(QWidget):
         self.locked = False
         self.can_send = False
         self.error = QLabel()
+        self.error.setTextFormat(Qt.TextFormat.PlainText)
         self.error.setWordWrap(True)
 
         self.roles = table(["Steam ID", "Role", ""])
@@ -246,7 +248,7 @@ class RolesTab(QWidget):
         try:
             return parse_steam_id(line.text())
         except ValueError as error:
-            QMessageBox.warning(self, "Steam ID", str(error))
+            QMessageBox.warning(self, "Steam ID", plain(str(error)))
             return None
 
     def set_can_send(self, can_send: bool) -> None:

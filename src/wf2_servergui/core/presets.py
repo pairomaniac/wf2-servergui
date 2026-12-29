@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+from typing import Any
 
 from . import platform
 from .cars import ALL, EXCEPT, ONLY
@@ -15,15 +16,16 @@ from .tracks import ALL_CARS
 DEFAULT = "Default"
 MAX_NAME = 64
 POINTS_KIND, CARS, RACE = "points", "cars", "race"
-RULES = {"laps": LAPS} | SETTINGS  # of a race: all but its track, race type and weather
-DEFAULTS = {POINTS_KIND: parse_points(POINTS), CARS: (ALL, set()), RACE: RULES}
+# Of a race: all but its track, race type and weather.
+RULES: dict[str, Any] = {"laps": LAPS} | SETTINGS
+DEFAULTS: dict[str, Any] = {POINTS_KIND: parse_points(POINTS), CARS: (ALL, set()), RACE: RULES}
 
 
 def path() -> Path:
     return platform.config_dir() / "presets.json"
 
 
-def read(kind: str) -> dict[str, object]:
+def read(kind: str) -> dict[str, Any]:
     """The saved ones by name. Those that do not fit are left out, and stay in the file."""
     try:
         stored = _load().get(kind)
@@ -38,7 +40,7 @@ def read(kind: str) -> dict[str, object]:
     return dict(sorted(found.items(), key=lambda entry: entry[0].lower()))
 
 
-def save(kind: str, name: str, value: object) -> None:
+def save(kind: str, name: str, value: Any) -> None:
     """Raises OSError, or ValueError if the name does not do or the file is damaged."""
     if not name or len(name) > MAX_NAME:
         raise ValueError(f"A name has 1-{MAX_NAME} characters.")
@@ -99,7 +101,7 @@ def bring(source: Path) -> list[str]:
     return new
 
 
-def same(kind: str, value: object, now: object, skip: tuple[str, ...] = ()) -> bool:
+def same(kind: str, value: Any, now: Any, skip: tuple[str, ...] = ()) -> bool:
     """Whether `now` has all that the preset sets. For a race, `skip` names what does not count."""
     if kind == RACE:
         names = value.keys() - set(skip)
@@ -109,13 +111,13 @@ def same(kind: str, value: object, now: object, skip: tuple[str, ...] = ()) -> b
     return _plain(kind, value) == _plain(kind, now)
 
 
-def saved() -> dict[str, dict[str, object]]:
+def saved() -> dict[str, dict[str, Any]]:
     """All that the user has saved, by kind."""
     return {kind: read(kind) for kind in DEFAULTS}
 
 
 def name_of(
-    kind: str, now: object, own: dict[str, dict[str, object]], skip: tuple[str, ...] = ()
+    kind: str, now: Any, own: dict[str, dict[str, Any]], skip: tuple[str, ...] = ()
 ) -> str:
     """The saved preset with these values. Nothing for the usual values, which need no name."""
     if now is None or same(kind, DEFAULTS[kind], now, skip):
@@ -123,7 +125,7 @@ def name_of(
     return next((name for name, value in own[kind].items() if same(kind, value, now, skip)), "")
 
 
-def _plain(name: str, value: object) -> object:
+def _plain(name: str, value: Any) -> Any:
     """The same for all ways to write one thing."""
     if name == POINTS_KIND:  # positions without points can be left out
         used = [place for place, points in enumerate(value, 1) if points]
@@ -158,7 +160,7 @@ def _write(data: dict) -> None:
     write_atomic(path(), (json.dumps(data, indent=4, ensure_ascii=False) + "\n").encode())
 
 
-def _encode(kind: str, value: object) -> object:
+def _encode(kind: str, value: Any) -> Any:
     if kind == CARS:
         return {"rule": value[0], "cars": sorted(value[1])}
     if kind == RACE:
@@ -169,7 +171,7 @@ def _encode(kind: str, value: object) -> object:
     return value
 
 
-def _decode(kind: str, value: object) -> object:
+def _decode(kind: str, value: Any) -> Any:
     """Raises TypeError, ValueError or AttributeError for something else than was saved."""
     if kind == CARS:
         rule, cars = value.get("rule"), value.get("cars")

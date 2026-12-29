@@ -14,8 +14,10 @@ from wf2_servergui.core.cups import (
     race_warning,
     reset_cups,
 )
+from wf2_servergui.core.files import stays_inside
 
 from .cup_editor import CupEditor
+from .plain import plain
 from .race_page import RacePage, more_button
 
 if TYPE_CHECKING:
@@ -111,13 +113,17 @@ class CupsPage(RacePage):
         name = tab.cups.get(self.shown_cup, "name")
         loop = tab.cups.get(self.shown_cup, "loop")
         path = cup_loop_path(loop, tab.save_dir, tab.server_dir)
-        if path.parent == tab.save_dir and path.stem in tab.loops:  # with unsaved changes
+        if loop and path is None:
+            text = "Its event loop is not in the save folder. Choose another under Races from."
+            self.show_text(name, text)
+        elif path and path.parent == tab.save_dir and path.stem in tab.loops:
+            # With unsaved changes.
             events = tab.loops[path.stem].rows()
             self.show_rows(name, race_warning(len(events)), events)
-        elif loop and not path.exists():
+        elif path and not path.exists():
             text = "No cup can be started until this one gets other races."
             self.show_text(name, f"{path.name} is missing. {text}")
-        elif loop:
+        elif path:
             self.show_events(name, "", path)
             shown = not self.table.isHidden()  # else the file cannot be read
             if shown and (text := race_warning(self.table.rowCount())):
@@ -152,6 +158,8 @@ class CupsPage(RacePage):
         tab = self.tab
         cup, loop = self.shown_cup, tab.cups.get(self.shown_cup, "loop")
         path = cup_loop_path(loop, tab.save_dir, tab.server_dir)
+        if path is None:
+            return
         if path.stem in tab.loop_items and path.parent == tab.save_dir:
             tab.tree.setCurrentItem(tab.loop_items[path.stem])
             return
@@ -173,7 +181,7 @@ class CupsPage(RacePage):
             reset_cups(self.tab.save_dir)
             self.tab.open_cups()
         except (OSError, ValueError) as error:
-            QMessageBox.critical(self, "Not reset", str(error))
+            QMessageBox.critical(self, "Not reset", plain(str(error)))
             return
         self.tab.fill_cups()
         self.tab.show_item(self.tab.cup_group)
@@ -206,7 +214,7 @@ class CupsPage(RacePage):
         self.import_button.setEnabled(not tab.locked)
         self.end_button.setVisible(tab.can_send)
         self.end_button.setEnabled(ready)
-        self.edit_races_button.setVisible(cup >= 0 and bool(cups.get(cup, "loop")))
+        self.edit_races_button.setVisible(cup >= 0 and stays_inside(cups.get(cup, "loop")))
         self.edit_races_button.setEnabled(not tab.locked)
         self.show_side(cup >= 0)
         self.settings_button.setVisible(cup >= 0 and self.compact)

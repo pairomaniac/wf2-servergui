@@ -1,0 +1,284 @@
+import json
+import time
+
+from helpers import ID, SERVER, key, set_build, wait_until
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (
+    QMessageBox,
+)
+
+from wf2_servergui.core import (
+    control,
+    players,
+)
+
+
+def test_untested_build_may_have_other_roles(window, library, save_dir):
+    entry = {"platform id": ID, "role": "boss"}
+    path = save_dir / "server_privilege.sprv"
+    path.write_text(json.dumps({"roles": [entry], "bans": []}), "utf-8")
+    window.reload()
+    assert "will not start: role boss" in window.notice.text()
+    set_build(library, "5")
+    window.reload()
+    assert "will not start" not in window.notice.text() and "role boss" in window.news.text()
+    window.roles.ban_id.setText(str(ID))
+    window.roles.ban_add.click()
+    window.save_button.click()
+    assert json.loads(path.read_text("utf-8"))["roles"][0]["role"] == "boss"
+
+
+def privileges(save_dir):
+    return json.loads((save_dir / "server_privilege.sprv").read_text("utf-8"))
+
+
+def test_roles_and_bans(window, save_dir):
+    roles = window.roles
+    roles.role_id.setText(f" {ID} ")
+    roles.role_add.click()
+    roles.ban_id.setText(str(ID + 2))
+    roles.permanent.setChecked(True)
+    roles.ban_add.click()
+    roles.permanent.setChecked(False)
+    roles.ban_id.setText(str(ID + 3))
+    roles.minutes.setValue(60)
+    roles.ban_type.setCurrentText("Censored")
+    roles.ban_add.click()
+    window.save_button.click()
+    data = privileges(save_dir)
+    assert data["bbmeta"] == "sprv v0 n1"
+    assert data["roles"] == [{"bbmeta": "ssrl v0 n1", "platform id": ID, "role": "admin"}]
+    first, second = data["bans"]
+    assert first == {
+        "bbmeta": "sban v0 n2",
+        "banned id": ID + 2,
+        "last moderator id": 0,
+        "unban time point": 18446744073709551615,
+        "times banned": 1,
+        "ban type": "suspended",
+    }
+    assert second["ban type"] == "censored"
+    assert abs(second["unban time point"] / 1000 - time.time() - 3600) < 60
+    assert roles.roles.item(0, 0).text() == str(ID)
+    assert roles.bans.item(0, 2).text() == "Permanent"
+
+    roles.roles.selectRow(0)
+    roles.role.setCurrentText("Moderator")
+    roles.role_add.click()
+    roles.bans.selectRow(0)
+    roles.ban_remove.click()
+    window.save_button.click()
+    data = privileges(save_dir)
+    assert data["roles"] == [{"bbmeta": "ssrl v0 n1", "platform id": ID, "role": "moderator"}]
+    assert data["bans"] == [{"bbmeta": "sban v0 n1", **second}]
+
+
+def test_unknown_role_blocks_saving(window, save_dir):
+    """The server does not start with one. Version 0.1 of the GUI offered Leader."""
+    entry = {"bbmeta": "ssrl v0 n1", "platform id": ID, "role": "leader"}
+    path = save_dir / "server_privilege.sprv"
+    path.write_text(json.dumps({"roles": [entry], "bans": []}), "utf-8")
+    window.reload()
+    roles = window.roles
+    assert roles.role.findText("Leader") < 0
+    assert "will not start: role leader" in window.notice.text()
+    roles.ban_id.setText(str(ID))
+    roles.ban_add.click()
+    assert "role leader" in window.changes.text() and not window.save_button.isEnabled()
+    roles.role_id.setText(str(ID))
+    roles.role.setCurrentText("VIP")
+    roles.role_add.click()
+    assert window.save_button.isEnabled()
+
+
+def test_tag_version_is_kept(window, save_dir):
+    data = {"roles": [{"bbmeta": "ssrl v3 n1", "platform id": ID, "role": "vip"}], "bans": []}
+    (save_dir / "server_privilege.sprv").write_text(json.dumps(data), "utf-8")
+    window.reload()
+    window.roles.role_id.setText(str(ID + 1))
+    window.roles.role_add.click()
+    window.save_button.click()
+    assert [entry.get("bbmeta") for entry in privileges(save_dir)["roles"]] == ["ssrl v3 n2", None]
+
+
+def test_bad_steam_id(window, monkeypatch):
+    shown = []
+    monkeypatch.setattr(QMessageBox, "warning", lambda *args: shown.append(args[2]))
+    for text in ("", "abc", "123", "76561190000000001"):
+        window.roles.role_id.setText(text)
+        window.roles.role_add.click()
+    assert len(shown) == 4 and not window.dirty
+
+
+def test_damaged_roles_file(window, save_dir):
+    (save_dir / "server_privilege.sprv").write_text("{", "utf-8")
+    window.reload()
+    assert "cannot be read" in window.roles.error.text()
+    assert not window.roles.role_add.isEnabled()
+    assert window.server.name.text() == "Test Server"
+
+
+def test_picked_ban_keeps_its_duration(window):
+    roles = window.roles
+    roles.file.set_ban(ID, "suspended", None)
+    roles.file.set_ban(ID + 1, "suspended", 60)
+    roles.show_file()
+    for row in (0, 1):
+        roles.bans.selectRow(row)
+        roles.ban_type.setCurrentText("Silenced")
+        roles.ban_add.click()
+    first, second = roles.file.bans
+    assert first["ban type"] == second["ban type"] == "silenced"
+    assert first["unban time point"] == 2**64 - 1
+    assert abs(second["unban time point"] / 1000 - time.time() - 3600) < 90
+
+
+def test_changing_a_role_adds_missing_tags(window, save_dir):
+    """The server hangs at start without them."""
+    ban = {"banned id": ID, "unban time point": 2**64 - 1, "ban type": "censored"}
+    data = {"roles": [{"platform id": ID, "role": "vip"}], "bans": [ban]}
+    (save_dir / "server_privilege.sprv").write_text(json.dumps(data), "utf-8")
+    window.reload()
+    window.roles.role_id.setText(str(ID))
+    window.roles.role_add.click()
+    window.save_button.click()
+    data = privileges(save_dir)
+    assert data["roles"][0]["bbmeta"] == "ssrl v0 n1"
+    assert data["bans"][0]["bbmeta"] == "sban v0 n1"
+
+
+def test_players(window, processes, errors, monkeypatch):
+    anna = players.Player(3, "<b>Anna</b>", 76561200000000021, "admin", "Connected")
+    ben = players.Player(4, "Ben", 76561200000000022, "default", "Connected")
+    done, asked = [], []
+    monkeypatch.setattr(players, "read", lambda folder: [anna, ben])
+
+    def ban(folder, player, *values):
+        done.append((player, *values[:2]))
+        return [ben]
+
+    def kick(folder, player, answered):
+        raise control.ControlError("still on it")
+
+    def answer(box):
+        asked.append((box.text(), box.textFormat()))
+        return QMessageBox.StandardButton.Yes
+
+    monkeypatch.setattr(players, "ban", ban)
+    monkeypatch.setattr(players, "kick", kick)
+    monkeypatch.setattr(QMessageBox, "exec", answer)
+    assert window.players_button.isHidden()
+    processes.append((5, [SERVER]))
+    window.poll()
+    window.players_button.click()
+    dialog = window.commands.players_dialog
+    assert "Reading" in dialog.note.text() and not dialog.refresh_button.isEnabled()
+    wait_until(lambda: dialog.ready)
+    assert dialog.table.rowCount() == 2 and "2 players" in dialog.note.text()
+    assert not dialog.kick_button.isEnabled() and not dialog.ban_button.isEnabled()
+    dialog.table.selectRow(0)
+    dialog.minutes.setValue(30)
+    dialog.ban_button.click()
+    assert "<b>Anna</b>" in asked[0][0] and "for 30 min?" in asked[0][0]
+    assert "stops being Admin" in asked[0][0] and asked[0][1] == Qt.TextFormat.PlainText
+    wait_until(lambda: dialog.ready)
+    assert done == [(anna, "suspended", 30)]
+    assert dialog.table.rowCount() == 1 and "1 player," in dialog.note.text()
+    assert not dialog.kick_button.isEnabled()  # nobody is chosen now
+    typed = []
+    monkeypatch.setattr(control, "send", lambda _, text: typed.append(text) or "role set to vip")
+    monkeypatch.setattr(players, "read", lambda folder: [ben])
+    dialog.table.selectRow(0)
+    assert dialog.role.currentText() == "No role"
+    dialog.role.setCurrentText("VIP")
+    dialog.role_button.click()
+    wait_until(lambda: dialog.ready)
+    assert typed == [f"role {ben.steam_id},vip"]
+    dialog.table.selectRow(0)
+    dialog.kick_button.click()
+    wait_until(lambda: dialog.ready)
+    assert errors == ["still on it"]
+    assert dialog.player() == ben  # the list and the choice stay
+    dialog.reject()
+    window.commands.show_players(dialog, [anna], "")
+    assert dialog.table.rowCount() == 1
+
+
+def test_unban_while_running(window, processes, save_dir, errors, monkeypatch):
+    roles, typed = window.roles, []
+    for number, permanent in ((1, True), (2, False)):
+        roles.ban_id.setText(str(ID + number))
+        roles.permanent.setChecked(permanent)
+        roles.ban_add.click()
+    roles.file.bans[1]["unban time point"] = 1000  # over
+    window.save_button.click()
+    before = (save_dir / "server_privilege.sprv").read_bytes()
+    monkeypatch.setattr(control, "send", lambda _, text: typed.append(text) or "")
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert roles.ban_remove.text() == "Unban" and not roles.ban_remove.isEnabled()
+    roles.bans.selectRow(1)
+    assert not roles.ban_remove.isEnabled()
+    roles.bans.selectRow(0)
+    assert roles.ban_remove.isEnabled()
+    roles.ban_remove.click()
+    wait_until(lambda: errors)
+    assert typed == [f"pardon {ID + 1}"] and "did not unban" in errors[0]
+    assert (save_dir / "server_privilege.sprv").read_bytes() == before  # the server writes it
+    processes.clear()
+    window.poll()
+    assert roles.ban_remove.text() == "Remove"
+
+
+def test_roles_and_bans_while_running(window, processes, save_dir, errors, monkeypatch):
+    roles, typed = window.roles, []
+    roles.role_id.setText(str(ID))
+    roles.role_add.click()
+    window.save_button.click()
+    before = (save_dir / "server_privilege.sprv").read_bytes()
+
+    def send(folder, text):
+        typed.append(text)
+        return "x role set to y" if text.startswith("role") else "Ban ignored."
+
+    monkeypatch.setattr(control, "send", send)
+    processes.append((5, [SERVER]))
+    window.poll()
+    roles.role_id.setText(str(ID + 1))
+    roles.role.setCurrentText("Moderator")
+    roles.role_add.click()
+    wait_until(lambda: typed == [f"role {ID + 1},moderator"])
+    roles.roles.selectRow(0)
+    roles.role_remove.click()
+    wait_until(lambda: typed[1:] == [f"role {ID},default"])
+    roles.ban_id.setText(str(ID + 2))
+    roles.minutes.setValue(30)
+    roles.ban_add.click()
+    wait_until(lambda: errors)
+    assert typed[2:] == [f"ban {ID + 2},30"] and "stricter ban" in errors[0]
+    assert not window.dirty  # the server writes the file
+    assert (save_dir / "server_privilege.sprv").read_bytes() == before
+
+
+def test_enter_adds_a_role(window, save_dir):
+    roles = window.roles
+    window.tabs.setCurrentWidget(window.roles_page)
+    roles.role_id.setText(str(ID))
+    key(roles.role_id, Qt.Key.Key_Return)
+    assert roles.roles.rowCount() == 1
+    roles.roles.selectRow(0)
+    key(roles.roles, Qt.Key.Key_Delete)
+    assert roles.roles.rowCount() == 0
+
+
+def test_list_follows_the_server_while_something_else_is_unsaved(window, console, save_dir):
+    window.server.name.setText("Other")
+    window.server.name.textEdited.emit("Other")
+    assert window.dirty
+    path = save_dir / "server_privilege.sprv"
+    path.write_text(json.dumps({"roles": [{"platform id": ID, "role": "admin"}], "bans": []}))
+    window.roles_changed("")
+    assert window.roles.roles.rowCount() == 1
+    assert window.dirty and window.server.name.text() == "Other"
+    window.roles_changed("")  # nothing new
+    assert window.roles.roles.rowCount() == 1

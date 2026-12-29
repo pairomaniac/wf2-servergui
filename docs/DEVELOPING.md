@@ -18,10 +18,17 @@ On Windows use `py -m venv .venv` and `.venv\Scripts\` instead of `.venv/bin/`.
 
     .venv/bin/wf2-servergui                     # run the app
     .venv/bin/ruff check .                      # lint
+    .venv/bin/mypy                              # types, of core/ only
     .venv/bin/pytest                            # tests
     .venv/bin/python tools/check_server.py      # compare the server with the code, after a server update
 
-CI runs lint and tests on Ubuntu and Windows. They never start a Wreckfest 2 server.
+CI runs all three on Ubuntu and Windows with Python 3.14 and the newest PySide6. A second Ubuntu job has the oldest
+versions that `pyproject.toml` allows. When you raise those, change both. CI never starts a Wreckfest 2 server.
+
+`mypy` checks the platform code of the system it runs on. For the other one: `mypy --platform win32`.
+
+PySide6 older than 6.12.1 crashed in the tests when the lists of the Events tab were filled again after a save. The
+cause is not known.
 
 `check_server.py` starts four throwaway servers, one after the other, on UDP port 30390. It takes about 25
 seconds, lists what differs and ends with code 1 if anything does. It has been run on Linux only. It cannot
@@ -45,11 +52,13 @@ It is built like sr2-patcher and v-on-patcher, without PyInstaller, whose bootlo
 
 - `_internal/` is Python as python.org ships it, with the app and the parts of PySide6 it uses.
   `tools/bundle.py` puts it together. If the app starts to use another Qt module, add it there.
+- Python's version is pinned in `ci.yml` and PySide6 in `tools/bundle-requirements.txt`, with hashes. Raise them before a
+  release: Python has fixes for OpenSSL too.
 - `wf2-servergui.exe` is a small launcher, `launcher/launcher.c`. It runs
   `_internal\pythonw.exe -m wf2_servergui` and shows Python's error in a message box if that fails.
 - `licenses/` goes along, because the build includes Qt (LGPL).
 
-By hand, on Windows with Python 3.12 and a Visual Studio C++ toolset:
+By hand, on Windows with Python 3.14 and a Visual Studio C++ toolset:
 
     py -m pip wheel --no-deps -w dist .
     py tools\bundle.py dist\wf2_servergui-0.3.0-py3-none-any.whl dist\wf2-servergui
@@ -98,14 +107,17 @@ window. The window saves, and talks to the server.
   sets all buttons and texts from the current state. Change the state and call it, instead of changing a button.
 - **Running server:** `core/control.py` runs `console.exe`, which types into the server's console and reads the answer.
   `core/live.py` changes the race, `core/live_config.py` the settings and `core/players.py` the players.
-- **Slow work** goes through `MainWindow.in_background`, so that the window does not freeze.
+- **Slow work** goes through `Background.run` (`ui/background.py`), so that the window does not freeze.
+- **What the window hands on:** `ui/live_commands.py` has the commands to a running server, and `ui/updates.py` the
+  versions, the installation and the update. They tell the window through signals.
 - **Events tab:** `ui/events_tab.py` has the list on the left and the opened files. `loops_page.py`, `cups_page.py` and
-  `tracks_page.py` are its pages, and `race_page.py` is what they share.
+  `tracks_page.py` are its pages, and `race_page.py` is what they share. `race_fields.py` has the names and fields of a race.
 - **Look:** `ui/theme.py` has the colours and sizes, `ui/section.py` the common parts.
 
 ## Tests and scripts
 
-- `tests/` runs without a server. `test_window.py` clicks the real window. Its `console` fixture pretends to be a server.
+- `tests/` runs without a server. The files named after a tab or page click the real window, and `test_window.py` has the
+  rest of it. `conftest.py` has the fixtures. `console` pretends to be a server. `helpers.py` has the common functions.
 - `.claude/skills/` has scripts that need no Claude. Each `SKILL.md` says how to run them:
   - `hard-test`: random plans and random clicks, and text that is cut off. Run it after larger changes.
   - `try-live`: the real window with a throwaway server, on Linux with Steam and Proton. Run it after changes to

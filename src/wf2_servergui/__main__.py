@@ -32,8 +32,8 @@ def main() -> int:
         return 0 if HELPER.is_file() and LOGO.is_file() and icon else 1
     reporter = ErrorReporter(window.about)
     reporter.install()
-    window.check_update()
-    window.check_server_build()
+    window.updates.check_release()
+    window.updates.check_build(window.server_dir, window.build)
     return app.exec()
 
 

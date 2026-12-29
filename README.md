@@ -70,8 +70,8 @@ app has a button for it. Then start the server once from Steam so that it writes
 its files.
 
 **Without Steam**, on Windows only - press **Install without Steam** in the app
-and choose a folder. The download is about 2.5 GB and needs no account. Then
-press **Start server** once.
+and choose a folder. The download is about 2.5 GB, needs no account and
+can be cancelled. Then press **Start server** once.
 
 The app finds the server through Steam. If yours is somewhere else, set the
 folders under **Settings**. The Proton version on Linux is there too.

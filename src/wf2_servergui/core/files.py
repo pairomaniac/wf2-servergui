@@ -8,7 +8,8 @@ import shutil
 import tempfile
 from collections.abc import Callable
 from datetime import datetime
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+from typing import Any
 
 BOM = b"\xef\xbb\xbf"
 STAMP = "%Y%m%d-%H%M%S-%f"
@@ -20,6 +21,18 @@ UNTESTED_LIMIT = 99999  # how far a number can go when the server's build is not
 
 class SaveRefused(Exception):
     """Nothing was written."""
+
+
+def stays_inside(path: str) -> bool:
+    """Whether a path from a file stays in the folder that it is put after.
+
+    Event loops and cups can come from others. On Windows a look at `//host/share` alone tells
+    that host who the user is.
+    """
+    parts = PureWindowsPath(path)  # takes / and \ on every system
+    return bool(parts.parts) and not parts.anchor and ".." not in parts.parts and (
+        ":" not in path and "\0" not in path
+    )
 
 
 def back_up(path: Path, move: bool = False) -> Path:
@@ -168,12 +181,13 @@ class ListFile(JsonFile):
 
     def __init__(self, path: Path, default: dict | None = None) -> None:
         super().__init__(path, default)
-        self.items = self.data.get(self.LIST)
-        if not isinstance(self.items, list) or not all(isinstance(i, dict) for i in self.items):
+        items = self.data.get(self.LIST)
+        if not isinstance(items, list) or not all(isinstance(i, dict) for i in items):
             raise ValueError(f"no list of {self.LIST}")
+        self.items: list[dict] = items
 
-    def get(self, index: int, field: str) -> str | int:
-        """The default stands in for a value that is missing or has the wrong type."""
+    def get(self, index: int, field: str) -> Any:
+        """The text or number. The default stands in for one that is missing or of another type."""
         section, key, default = self.FIELDS[field]
         value = (self._part(index, section) or {}).get(key)
         return value if type(value) is type(default) else default
@@ -183,7 +197,7 @@ class ListFile(JsonFile):
         section, key, _ = self.FIELDS[field]
         return str((self._part(index, section) or {}).get(key, ""))
 
-    def set(self, index: int, field: str, value: str | int) -> None:
+    def set(self, index: int, field: str, value: Any) -> None:
         section, key, _ = self.FIELDS[field]
         values = self._part(index, section)
         if values is None:

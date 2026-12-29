@@ -1,5 +1,6 @@
-"""This computer's address in the local network."""
+"""This computer's address in the local network, and its ports."""
 
+import errno
 import socket
 
 
@@ -15,3 +16,15 @@ def local_address() -> str:
     except OSError:
         return ""
     return "" if address.startswith(("127.", "0.")) else address
+
+
+def port_in_use(port: int) -> bool:
+    """Whether a program on this computer has the UDP port. The server cannot start then."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
+            probe.bind(("", port))
+    except OSError as error:
+        return error.errno == errno.EADDRINUSE
+    except OverflowError:  # not a port at all
+        return False
+    return False

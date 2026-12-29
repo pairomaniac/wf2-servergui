@@ -36,18 +36,19 @@ from wf2_servergui.core.generator import DERBY, LAPS, ORDERS, SETTINGS, Plan, us
 from wf2_servergui.core.tracks import DERBIES
 
 from . import theme
-from .event_editor import (
+from .event_editor import EventEditor
+from .keys import on_key
+from .plain import plain
+from .presets import add_presets, stored
+from .race_fields import (
     MODES,
     NUMBERS,
     ORDER_NAMES,
-    EventEditor,
     fill,
     mode_name,
     set_number,
     short_types,
 )
-from .keys import on_key
-from .presets import add_presets, stored
 from .race_table import COLORS, rules_text
 from .row_button import RowButton, selected
 from .section import (
@@ -90,8 +91,8 @@ class GeneratorDialog(QDialog):
         self.setWindowTitle("Generate an event loop")
         resize_to(self, 1200, 800)
         self.strict = tab.config.strict
-        paths = [cup_loop_path(loop, tab.save_dir, tab.server_dir)
-                 for loop in cup_loops(tab.save_dir, tab.server_dir)]
+        paths = [path for loop in cup_loops(tab.save_dir, tab.server_dir)
+                 if (path := cup_loop_path(loop, tab.save_dir, tab.server_dir))]
         self.laps = usual_laps([loop_path(tab.save_dir, DEFAULT_LOOP), *paths])
 
         self.into = Dropdown()
@@ -223,6 +224,7 @@ class GeneratorDialog(QDialog):
         self.fill_table()
 
         self.problem = QLabel()
+        self.problem.setTextFormat(Qt.TextFormat.PlainText)
         self.problem.setWordWrap(True)
         button = QDialogButtonBox.StandardButton
         buttons = QDialogButtonBox(button.Cancel)
@@ -369,7 +371,7 @@ class GeneratorDialog(QDialog):
                                      (GOOD_FOR, types), (OWN, ""), (EDIT, "")):
                     item = QTableWidgetItem(text)
                     item.setFlags(item.flags() & ~Qt.ItemFlag.ItemIsEditable)
-                    item.setToolTip(text)
+                    item.setToolTip(plain(text))
                     self.table.setItem(row, column, item)
                 laps = QTableWidgetItem()
                 if set(track.modes) <= set(DERBIES):
@@ -406,7 +408,7 @@ class GeneratorDialog(QDialog):
             for row, track in enumerate(self.tracks):
                 text = self.own_text(self.plan.own.get(track.id, {}))
                 self.table.item(row, OWN).setText(text)
-                self.table.item(row, OWN).setToolTip(text)
+                self.table.item(row, OWN).setToolTip(plain(text))
         self.table.viewport().update()
 
     def own_text(self, own: dict[str, object]) -> str:
@@ -443,7 +445,7 @@ class GeneratorDialog(QDialog):
         text = self.rules_of(common) or ("Changed" if changed else "Usual")
         name = presets.name_of(presets.RACE, common, presets.saved(), APART)
         self.rules.setText(f"{name.replace('&', '&&') or text}…")
-        self.rules.setToolTip(f"{name}: {text}" if name else text)
+        self.rules.setToolTip(plain(f"{name}: {text}" if name else text))
 
     def check(self) -> None:
         """The total, the types that no track allows, and whether races can be made."""

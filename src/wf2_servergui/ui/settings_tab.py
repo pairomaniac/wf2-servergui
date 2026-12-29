@@ -96,9 +96,12 @@ class SettingsTab(QWidget):
         self.found_build = ""
         self.update_text = QLabel()
         self.update_text.setWordWrap(True)
+        self.update_text.setTextFormat(Qt.TextFormat.PlainText)
         self.steam_button = QPushButton("Open Steam")
         self.steam_button.setToolTip("Shows Steam's downloads. The app never opens it by itself.")
         self.steam_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(DOWNLOADS_LINK)))
+        self.cancel_button = QPushButton("Cancel")
+        self.cancel_button.setToolTip("Stop the download")
         self.check_button = QPushButton("Check for updates")
         self.check_button.setToolTip("Ask Steam for the newest build, with SteamCMD")
         self.check_button.clicked.connect(self.check_server)
@@ -109,7 +112,9 @@ class SettingsTab(QWidget):
         texts.addWidget(self.build)
         texts.addWidget(self.update_text)
         row.addLayout(texts, 1)
-        for button in (self.steam_button, self.update_button, self.check_button):
+        for button in (
+            self.steam_button, self.update_button, self.cancel_button, self.check_button
+        ):
             row.addWidget(button)
 
         launch = Section("Launch")
@@ -272,7 +277,8 @@ class SettingsTab(QWidget):
         tone = "bad" if error else "warn" if new else "good" if newest else "quiet"
         set_tone(self.update_text, "quiet" if busy else tone)
         self.steam_button.setVisible(new and self.by_steam)
-        self.update_button.setVisible(self.by_steamcmd)
+        self.update_button.setVisible(self.by_steamcmd and progress is None)
+        self.cancel_button.setVisible(progress is not None)
 
     def show_release(self, version: str | None, checked: bool) -> None:
         """A newer version of the app. Empty if there is none, None if that is not known."""

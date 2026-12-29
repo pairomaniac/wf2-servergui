@@ -18,6 +18,7 @@ from wf2_servergui.core.backups import Backup, contents, find
 from wf2_servergui.core.files import KEEP
 
 from . import theme
+from .plain import plain
 from .section import roomy
 
 GAP = 10  # in a row, above and below the text together
@@ -54,7 +55,7 @@ class BackupsDialog(QDialog):
             for backup in backups:
                 item = QTreeWidgetItem([when(backup), ""])
                 item.setData(0, BACKUP, backup)
-                item.setToolTip(0, backup.path.name)
+                item.setToolTip(0, plain(backup.path.name))
                 item.setSizeHint(0, row)
                 top.addChild(item)
         self.tree.itemExpanded.connect(self.read)

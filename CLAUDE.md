@@ -10,7 +10,7 @@ what is planned or decided against, and the open questions. Ask about an open qu
 
 ## Checks
 
-- Run `.venv/bin/ruff check .` and `.venv/bin/pytest` before proposing a commit.
+- Run `.venv/bin/ruff check .`, `.venv/bin/mypy` and `.venv/bin/pytest` before proposing a commit.
   A skipped test tested nothing; say which skipped.
 - The checks do not prove that the app works with a real server. Say what was not tried.
 

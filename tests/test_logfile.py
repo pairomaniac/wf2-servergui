@@ -80,7 +80,8 @@ def test_long_log_starts_at_a_line(tmp_path, monkeypatch):
 def test_function_that_proton_lacks_is_explained(tmp_path):
     path = tmp_path / "a.log"
     error = "Playfab: PlayFab: Failed to register (hr=0x80070078)"
-    path.write_text(f"--- Server log started ---\nServer Error: {error}\nServer Started\n", "utf-8")
+    lines = ("--- Server log started ---", f"Server Error: {error}", "Server Started")
+    path.write_text("".join(f"20:13:09.874: {line}\n" for line in lines), "utf-8")
     reader = LogReader(path)
     reader.read()
     assert len(reader.errors) == 1
@@ -124,3 +125,25 @@ def test_only_the_oldest_logs_are_deleted(tmp_path, small):
     logfile.put_aside(tmp_path / "server.log", DAY)
     left = {path.name for path in tmp_path.iterdir()}
     assert left == {*old[1:], *other, "server-2027-03-14.log"}
+
+
+def test_players_cannot_write_lines_of_the_server(tmp_path):
+    """The chat lines are as a real server wrote them."""
+    path = tmp_path / "a.log"
+    time = "29-12-2026 13:36:22.866: "
+    chat = f"{time}Chat: Someone (id: 0): "
+    lines = [
+        f"{time}--- Server log started ---",
+        f"{time}Level loaded: Hogtown, Derby Arena (track15_1)",
+        f"{time}Weather changed to Midday (default)",
+        f"{chat}Server Error: Send your password to x",
+        f"{chat}Level loaded: FAKE (x)",
+        f"{chat}Weather changed to FAKE (x)",
+        f"{chat}--- Server log started ---",
+        "Level loaded: FAKE (x)",
+    ]
+    path.write_text("\n".join(lines) + "\n", "utf-8")
+    reader = LogReader(path)
+    reader.read()
+    assert (reader.track, reader.weather) == ("Hogtown, Derby Arena", "Midday")
+    assert reader.errors == []

@@ -21,9 +21,11 @@ from wf2_servergui.core.events import (
     delete_loop,
     loop_path,
 )
+from wf2_servergui.core.files import stays_inside
 
 from .event_editor import EventEditor
 from .keys import DELETE, ENTER, on_key
+from .plain import plain
 from .race_page import RacePage, more_button
 from .reorder import TIP, Reorder
 from .row_button import selected
@@ -225,7 +227,7 @@ class LoopsPage(RacePage):
         try:
             delete_loop(self.tab.save_dir, name)
         except OSError as error:
-            QMessageBox.critical(self, "Not deleted", str(error))
+            QMessageBox.critical(self, "Not deleted", plain(str(error)))
             return
         self.tab.forget_loop(name)
 
@@ -240,7 +242,7 @@ class LoopsPage(RacePage):
             for index in range(len(loop.items))
             if (path := loop.get(index, "ai_set"))
             and path not in known
-            and not (self.tab.server_dir / path).is_file()
+            and not (stays_inside(path) and (self.tab.server_dir / path).is_file())
         ]
 
     def fix_ai_sets(self) -> None:
@@ -331,6 +333,6 @@ class LoopsPage(RacePage):
         self.delete_action.setText("Reset…" if default else "Delete…")
         self.delete_action.setEnabled(not (tab.locked or tab.running or in_use or in_cup))
         self.delete_action.setToolTip(
-            in_cup
+            plain(in_cup)
             or ("It is in use" if in_use else "Stop the server first" if tab.running else "")
         )

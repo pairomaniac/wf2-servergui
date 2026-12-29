@@ -12,6 +12,7 @@ from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWi
 from wf2_servergui.core.events import Event, read_events
 
 from . import theme
+from .plain import plain
 from .race_table import RaceTable
 from .row_button import selected
 from .section import SidePanel, link
@@ -168,9 +169,9 @@ class RacePage(QWidget):
 
     def show_heading(self, title: str, text: str) -> None:
         self.title.setText(title)
-        self.title.setToolTip(title)
+        self.title.setToolTip(plain(title))
         self.fit_chooser()
-        self.chooser.setToolTip(title)
+        self.chooser.setToolTip(plain(title))
         self.text.setText(text)
         self.text.setVisible(bool(text))
 

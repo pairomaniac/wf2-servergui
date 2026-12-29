@@ -23,7 +23,7 @@ and extra launch parameters.
 - `--save-dir` only when it differs from the default. Under Proton convert it to `Z:\...`.
   Warn about spaces.
 - Stored in `settings.json`. Windows: `%APPDATA%\wf2-servergui`. Linux: `~/.config/wf2-servergui`
-  or under `XDG_CONFIG_HOME`.
+  or under `XDG_CONFIG_HOME`. A file that cannot be read is renamed to `settings.damaged-1.json`, and a notice says so.
 
 A server folder counts only if `Wreckfest2.exe` is in it. A chosen folder without it cannot be saved. If Steam has
 the server elsewhere, the notice says to clear the field.
@@ -36,7 +36,7 @@ There is no Linux version of the server. Asked for one, SteamCMD answers `Invali
 
 *Install without Steam* is for Windows only: on Linux the server needs Steam's Proton. `core/steamcmd.py`
 downloads Valve's SteamCMD to `steamcmd/` beside the server's folder and runs it without a window. The notice shows
-the percentage. *Update server* runs the same command again. The user tried
+the percentage and has *Cancel*. *Update server* runs the same command again. The user tried
 the installation on Windows on 29 December 2026, and it worked.
 
 - The login is anonymous. Tried on Windows without an account: the server installs, and starts both with
@@ -46,6 +46,8 @@ the installation on Windows on 29 December 2026, and it worked.
 - The folder is saved in Settings, because Steam does not know this server.
 - *Update server* shows when `steamcmd/steamcmd.exe` is beside the server's folder. Otherwise the Settings tab
   says who updates the server: Steam, or the user's own SteamCMD.
+- *Cancel* ends SteamCMD and what it started. What was downloaded stays. Tested with a stand-in program, not
+  with a real download, so it is not known that the next try goes on from there. Closing the app during a download asks first.
 - Steam's own `steamapps` folders are refused, so that two programs do not manage one copy.
 
 ## Colours
@@ -69,9 +71,10 @@ wordmark and key art. No other game images are shipped.
 
 The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only for the command, files and repository.
 
-- Notices are one row each with its own buttons (`ui/notice.py`). Problems have a red edge. Two can
-  be closed: names that could not be read, and a server that is not reachable. That one comes back at the server's next
-  start, the other when the app opens.
+- Notices are one row each with its own buttons (`ui/notice.py`). Problems have a red edge. Four can
+  be closed: names that could not be read, damaged settings, a server that stopped by itself, and one that is not
+  reachable.
+- *Revert* covers all tabs. It asks first and names the files with changes.
 - The notice about reachability names this computer's local address (`core/network.py`). Nothing is sent to find it.
 - Nothing that the user works on moves when something comes or goes. `test_nothing_moves` checks this at two window sizes.
   - Problems and the first steps are under the top bar. All other notices are above the bottom bar, because they can come
@@ -147,6 +150,29 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
 - *Current race…* has *End race…*, which sends `race_end` after a question. The user tried it during a race on
   29 December 2026, and it worked. Without a race the server refuses and the app shows its reason.
 
+## Files and names from others
+
+Event loops, cups, chat and player names can come from anyone.
+
+- A path in a file must stay inside its folder (`stays_inside` in `core/files.py`). One with a drive, `..` or the name of
+  another computer is not looked at: on Windows a look alone would tell that computer the user's name.
+- Such text is shown as it is written, never as HTML. Labels have the format `PlainText`. Tooltips and message boxes get
+  it through `plain()` in `ui/plain.py`.
+- The app takes no commands from the chat.
+- A line of the log counts only from its time on, so a chat message cannot pass for a line of the server.
+- Chat that comes while a command is answered is in the console too. Those rows are dropped from the answer
+  (`core/control.py`).
+
+## A server that stops by itself
+
+If the server stops and nobody pressed *Stop server*, a notice at the bottom has the time and the exit code. It goes at
+the next start, or can be closed.
+
+- The code is known only if this app started the server and has not been closed since. With code 0 there is no notice:
+  someone stopped it elsewhere.
+- Tried with Proton: 0 after `shutdown` and `exit`, and 1 after the process was killed. Not tried with a real crash or on
+  Windows.
+
 ## Unexpected errors
 
 An error that nothing catches is shown in a window with *Copy details* (`ui/error_window.py`), and the app goes on.
@@ -184,7 +210,12 @@ the installed one (`core/steamcmd.py`).
 
 On Linux, match on argv[0] in `/proc/<pid>/cmdline`. The server and the game client are both named
 `Wreckfest2.exe` and differ by folder. Steam and Proton wrapper processes also contain the path.
-On Windows, compare the full path of each process. If only the file name is known, assume the server runs.
+On Windows, use the full path of each process.
+
+- The folder on the disk is compared, not its name, so two servers in folders of the same name are told apart. On Linux
+  the drive letters of the Proton prefix are followed (`real_folder` in `core/platform/`).
+- If the folder cannot be opened, its name decides. If only the file name is known, assume the server runs.
+- `console.exe` compares the folder in the same way before it types anything. Tried with Proton, not on Windows.
 
 ## Events tab
 
@@ -297,6 +328,8 @@ On Windows, compare the full path of each process. If only the file name is know
   warning and can be saved.
 - What the server rejected at its last start is shown as a notice until the next save (`core/logfile.py`). It
   needs a log file name.
+- "Failed to start server!" can mean that the port is taken. If it is, the notice names the port. The app checks by
+  opening it for a moment (`core/network.py`), only while the server is stopped.
 - With the tested build, a role that the server does not know blocks saving, and a notice says so: the server would not start.
 - Any change to roles or bans gives the first role and the first ban a `bbmeta` tag: the server hangs without it (FORMATS.md).
 
@@ -313,6 +346,8 @@ On Windows, compare the full path of each process. If only the file name is know
 - The password is masked in the answers to `print_config` and `password`.
 - *Stop server* sends `shutdown` again, for up to 15 seconds, until the server answers that it is stopping: a server
   that is still starting drops it. Not if the server's window is visible, since the answer is then only there.
+- *Send* in the Log tab asks before `exit` and `quit`, which end the server at once.
+- An error about a command does not name the command, because it can hold the password.
 - If sending fails, say so. Do not silently kill the server; offer a forced stop as a separate action.
 
 ## Layout

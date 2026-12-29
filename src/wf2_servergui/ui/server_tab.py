@@ -2,7 +2,7 @@
 
 from collections.abc import Callable
 
-from PySide6.QtCore import QSignalBlocker, QSize, Signal
+from PySide6.QtCore import QSignalBlocker, QSize, Qt, Signal
 from PySide6.QtGui import QResizeEvent
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
@@ -38,7 +38,7 @@ from wf2_servergui.core.server_config import (
 
 from . import theme
 from .duration import DurationBox
-from .event_editor import set_number
+from .race_fields import set_number
 from .section import ROWS, Section, labelled, link, panel
 
 OPTIONS = {  # flag: (label, whether a tick means that the flag is not set, tooltip)
@@ -206,6 +206,7 @@ class ServerTab(QWidget):
             self.flags[flag] = check
             layout.addWidget(check)
         self.flag_note = QLabel()
+        self.flag_note.setTextFormat(Qt.TextFormat.PlainText)
         self.flag_note.setWordWrap(True)
         layout.addWidget(self.flag_note)
         layout.addStretch()

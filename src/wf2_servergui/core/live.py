@@ -4,6 +4,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from . import control
 from .events import read_events
@@ -46,7 +47,7 @@ ANSWERS = {
 NUMBERS = ("laps", "cars", "bots", "runners")
 
 
-def read_values(server_dir: Path, fields: list[str]) -> dict[str, str | int] | None:
+def read_values(server_dir: Path, fields: list[str]) -> dict[str, Any] | None:
     """The current race's values. Takes about half a second.
 
     None if the server's console is visible: then the answers are only there. Raises ControlError.

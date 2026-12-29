@@ -40,7 +40,7 @@ def change_settings(lab):
     page.flags["leader enabled"].toggle()
     wanted, levels = {**window.config.net, **window.config.game}, len(lab.levels)
     window.save_button.click()
-    lab.until(lambda: not window.applying, 20)
+    lab.until(lambda: not window.commands.applying, 20)
     now = config(lab)
     for key in ("name", "password", "countdown time", "flags"):
         check(f"{key} is in the file", now[key] == wanted[key], (now[key], wanted[key]))
@@ -56,7 +56,7 @@ def change_loop(lab):
     window.save_button.click()
     check("the server has the old race until Apply now", "Laps: 9" not in lab.say("eventloop list"))
     window.apply_button.click()
-    lab.until(lambda: not window.changing, 20)
+    lab.until(lambda: not window.commands.changing, 20)
     check("and then the new one", "Laps: 9" in lab.say("eventloop list"))
     check("Apply now is gone", window.apply_button.isHidden())
 
@@ -72,7 +72,7 @@ def import_cup(lab, folder):
     number = len(events.cups.items)
     window.save_button.click()
     window.apply_button.click()
-    lab.until(lambda: not window.changing, 20)
+    lab.until(lambda: not window.commands.changing, 20)
     lab.say(f"cup start {number}")
     lab.wait(5)
     check("the imported cup has its races", "Laps: 7" in lab.say("eventloop list"))

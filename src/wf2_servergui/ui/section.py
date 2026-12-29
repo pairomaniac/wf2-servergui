@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 )
 
 from . import theme
+from .plain import plain
 
 GAP = 8  # between the heading and its line
 SIDE_WIDTH = 344
@@ -69,7 +70,7 @@ class Dropdown(QComboBox):
 
     def event(self, event: QEvent) -> bool:
         if event.type() == QEvent.Type.ToolTip and self.shown_text() != self.currentText():
-            QToolTip.showText(event.globalPos(), self.currentText(), self)
+            QToolTip.showText(event.globalPos(), plain(self.currentText()), self)
             return True
         return super().event(event)
 

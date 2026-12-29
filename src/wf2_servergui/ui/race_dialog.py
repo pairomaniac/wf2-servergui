@@ -2,7 +2,7 @@
 
 from dataclasses import replace
 
-from PySide6.QtCore import Signal
+from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QShowEvent
 from PySide6.QtWidgets import (
     QComboBox,
@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (
 from wf2_servergui.core.events import EventLoop
 from wf2_servergui.core.live import Race
 
-from .event_editor import CHASE, NUMBERS, RUNNERS_TIP, fill, name_auto, set_number
+from .race_fields import CHASE, NUMBERS, RUNNERS_TIP, fill, name_auto, set_number
 from .section import roomy
 from .wheel import WheelGuard
 
@@ -35,6 +35,7 @@ class RaceDialog(QDialog):
         form = QFormLayout(self)
         roomy(form)
         self.title = QLabel("Reading the current race…")
+        self.title.setTextFormat(Qt.TextFormat.PlainText)
         form.addRow(self.title)
         self.combos = {"weather": QComboBox(), "damage": QComboBox()}
         for name, combo in self.combos.items():

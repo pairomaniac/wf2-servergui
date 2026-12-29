@@ -6,7 +6,7 @@ import signal
 import subprocess
 from collections.abc import Iterator
 from contextlib import suppress
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 
 STEAMCMD = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz", "steamcmd.sh"
 
@@ -65,6 +65,24 @@ def split_arguments(text: str) -> list[str]:
 
 def windows_path(path: Path) -> str:
     return "Z:" + str(path).replace("/", "\\")
+
+
+def real_folder(program: str, server_dir: Path, app_id: str) -> Path | None:
+    """The folder of a running Windows program. None if its drive is not known.
+
+    Steam starts the server from S:, this app from Z:. The prefix has a link for each drive.
+    """
+    path = PureWindowsPath(program)
+    if not path.drive:
+        return Path(program).parent if program.startswith("/") else None
+    compat = compat_dir(server_dir, app_id)
+    if path.drive.upper() == "Z:":
+        root = Path("/")
+    elif compat:
+        root = compat / "pfx/dosdevices" / path.drive.lower()
+    else:
+        return None
+    return root.joinpath(*path.parts[1:-1])
 
 
 def last_proton(server_dir: Path, app_id: str) -> Path | None:

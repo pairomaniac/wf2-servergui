@@ -6,6 +6,7 @@ import shlex
 import signal
 import subprocess
 from collections.abc import Iterator
+from contextlib import suppress
 from ctypes import wintypes
 from pathlib import Path
 
@@ -128,6 +129,12 @@ def windows_path(path: Path) -> str:
     return str(path)
 
 
+def real_folder(program: str, server_dir: Path, app_id: str) -> Path | None:
+    """The folder of a running program. None without access to its path."""
+    path = Path(program)
+    return path.parent if path.is_absolute() else None
+
+
 def last_proton(server_dir: Path, app_id: str) -> Path | None:
     return None
 
@@ -177,7 +184,17 @@ def start_hidden(command: list[str], home: Path) -> subprocess.Popen:
 
 
 def end_hidden(process: subprocess.Popen) -> None:
-    process.kill()
+    """End what start_hidden() started, with the programs that it started itself."""
+    program = Path(os.environ.get("SYSTEMROOT") or r"C:\Windows") / "System32/taskkill.exe"
+    with suppress(OSError, subprocess.SubprocessError):
+        subprocess.run(
+            [str(program), "/T", "/F", "/PID", str(process.pid)],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=subprocess.CREATE_NO_WINDOW,
+            timeout=10,
+        )
+    process.kill()  # does nothing if it has ended
 
 
 def kill(pid: int) -> None:

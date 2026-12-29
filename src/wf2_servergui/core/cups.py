@@ -5,7 +5,7 @@ from pathlib import Path
 
 from .cars import CarRules
 from .events import SHIPPED
-from .files import back_up
+from .files import back_up, stays_inside
 
 FILE_NAME = "server_cup_config.ccnl"
 MAX_CUPS = 9
@@ -124,6 +124,11 @@ def cup_loops(save_dir: Path, server_dir: Path | None) -> dict[str, str]:
     return loops
 
 
-def cup_loop_path(loop: str, save_dir: Path, server_dir: Path | None) -> Path:
-    """Shipped loops are under the server's data/, custom ones in the save folder."""
+def cup_loop_path(loop: str, save_dir: Path, server_dir: Path | None) -> Path | None:
+    """Shipped loops are under the server's data/, custom ones in the save folder.
+
+    None if there is no name, or if it leads out of these folders.
+    """
+    if not stays_inside(loop):
+        return None
     return (server_dir if loop.startswith("data/") and server_dir else save_dir) / loop

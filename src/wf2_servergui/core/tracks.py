@@ -120,7 +120,8 @@ class Track:
 
 def read_tracks(install: Path) -> tuple[list[Track], list[str]]:
     """Return (tracks in the game's own order, problems)."""
-    tracks, problems = [], []
+    tracks: list[Track] = []
+    problems: list[str] = []
     events = install / "data/property/event"
     order = _venue_order(events / "order.evol")
     folders = {file.parent for file in events.glob("*/*.evse")}

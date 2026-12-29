@@ -20,8 +20,9 @@ from wf2_servergui.core.events import Event
 from wf2_servergui.core.track_map import read_map
 from wf2_servergui.core.tracks import Track
 
-from .event_editor import MODES, mode_name, short_types
 from .keys import ENTER, on_key
+from .plain import plain
+from .race_fields import MODES, mode_name, short_types
 from .race_page import RacePage, text_label
 from .race_table import HEADERS, MODE, RACE, TRACK
 from .section import PADDING
@@ -113,7 +114,7 @@ class TracksPage(RacePage):
         for row, track in enumerate(self.shown_tracks):
             item = self.table.item(row, RACE)
             item.setText(short_types(track.modes))
-            item.setToolTip(", ".join(map(mode_name, track.modes)))
+            item.setToolTip(plain(", ".join(map(mode_name, track.modes))))
             if len(track.modes) > 1:
                 item.setData(MODE, "")  # no colour for several types
         self.table.setColumnHidden(RACE, bool(mode))

@@ -24,7 +24,8 @@ virtual screen and stops after 100 seconds:
 - `join.py FOLDER [PORT] [ADMIN_ID]` keeps a server up that the user can join. Run it in the background with `LIMIT=3h`.
   Port 30100 only if the user asks for it and their own server is stopped. Never write their Steam ID to the repository.
 
-These can run at the same time: each has ports of its own.
+These can run at the same time, also with those of `hard-test`. Each has ports of its own: 30391-30399, `protons.py`
+30401 and up, `every_race.py` 30410 and up. Two servers on one port do not both start.
 
 ## Your own check
 

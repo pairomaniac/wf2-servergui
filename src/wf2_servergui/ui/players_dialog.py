@@ -38,6 +38,7 @@ class PlayersDialog(QDialog):
         self.players: list[Player] = []
         self.ready = False
         self.note = QLabel()
+        self.note.setTextFormat(Qt.TextFormat.PlainText)
         self.refresh_button = QPushButton("Refresh")
         self.refresh_button.clicked.connect(self.refresh)
         self.table = table(["Name", "Role", "Steam ID"])

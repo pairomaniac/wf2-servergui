@@ -5,8 +5,10 @@ import random
 import re
 import struct
 from collections.abc import Iterator
+from collections.abc import Set as AbstractSet
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from .cars import ALL, CarRules
 from .files import back_up, drop_count
@@ -44,8 +46,8 @@ class Event:
     minutes: str
     bots: str
     flags: str = ""
-    cars: tuple[str, set[str]] | None = (ALL, frozenset())  # as CarRules.cars()
-    rules: dict[str, object] | None = None  # as EventLoop.rules(), of a race that has them
+    cars: tuple[str, AbstractSet[str]] | None = (ALL, frozenset())  # as CarRules.cars()
+    rules: dict[str, Any] | None = None  # as EventLoop.rules(), of a race that has them
 
 
 class EventLoop(CarRules):
@@ -142,12 +144,14 @@ class EventLoop(CarRules):
         fields = ("track", "mode", "laps", "minutes", "bots", "flags")
         return [
             Event(
-                *(self.text(index, field) for field in fields), self.cars(index), self.rules(index)
+                **{field: self.text(index, field) for field in fields},
+                cars=self.cars(index),
+                rules=self.rules(index),
             )
             for index in range(len(self.items))
         ]
 
-    def rules(self, index: int) -> dict[str, object]:
+    def rules(self, index: int) -> dict[str, Any]:
         """Everything but the track, the race type and the weather."""
         names = self.FIELDS.keys() - {"track", "mode", "weather"}
         cars = self.cars(index)
@@ -185,7 +189,7 @@ def create_loop(save_dir: Path, name: str, source: Path | None = None) -> None:
     """An empty event loop, or a copy. Raises ValueError for a bad or used name, or OSError."""
     check_new_name(save_dir, name)
     data = source.read_bytes() if source else b""
-    if data.startswith(BINARY):
+    if source and data.startswith(BINARY):
         data = json.dumps({"events": shipped_events(source)}, indent=4).encode() + b"\n"
     data = data or b'{\n    "events": []\n}\n'
     with loop_path(save_dir, name).open("xb") as file:

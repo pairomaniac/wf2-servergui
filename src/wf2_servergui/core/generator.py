@@ -6,13 +6,14 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, field
 from itertools import pairwise
 from pathlib import Path
+from typing import Any
 
 from .cars import ALL
 from .events import SEQUENTIAL, EventLoop, read_events
 from .tracks import DERBIES, Track
 
 # What all races share, and what a track can have of its own. "cars_allowed" is CarRules.cars().
-SETTINGS = {
+SETTINGS: dict[str, Any] = {
     "bots": 8,
     "minutes": 5,
     "damage": "",
@@ -42,10 +43,10 @@ class Plan:
     counts: dict[str, int] = field(default_factory=dict)  # by race type, or DERBY
     derbies: set[str] = field(default_factory=lambda: set(DERBIES))
     order: str = "mixed"  # one of ORDERS
-    common: dict[str, object] = field(default_factory=lambda: dict(SETTINGS))
+    common: dict[str, Any] = field(default_factory=lambda: dict(SETTINGS))
     unticked: set[str] = field(default_factory=set)  # track ids
     laps: dict[str, int] = field(default_factory=dict)  # by track id
-    own: dict[str, dict[str, object]] = field(default_factory=dict)  # by track id
+    own: dict[str, dict[str, Any]] = field(default_factory=dict)  # by track id
     target: str = ""  # an existing event loop, or empty for a new one
     replace: bool = False  # the races of the existing one
 

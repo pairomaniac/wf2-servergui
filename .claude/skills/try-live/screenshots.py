@@ -142,12 +142,12 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     window.tabs.setCurrentWidget(window.settings_page)
     about = window.settings.about
     about.setText(about.text().replace(VERSION, "0.3.0"))  # an installed copy can say another one
-    window.show_update("0.4.0", "")
-    window.show_newest_build("27500000", "")
+    window.updates.show_release("0.4.0", "")
+    window.updates.show_newest_build("27500000", "")
     section_picture(lab, window.settings.release_text, out / "app-update.png")
     section_picture(lab, window.settings.update_text, out / "server-update.png")
-    window.show_update("", "")
-    window.show_newest_build("", "")
+    window.updates.show_release("", "")
+    window.updates.show_newest_build("", "")
 
     window.resize(WINDOW)
     counts = {"bangerrace": 12, "gauntlet": 2, "suiciderace": 2, "waypointrace": 1, "derby": 3}
@@ -163,9 +163,9 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     tracks.table.selectRow(ids.index("track12_1"))  # Dalsbanen: its map has two routes
     window.message = ""
     half_picture(lab, tracks.side, out / "play-now.png", 448)
-    window.read_race()
-    assert lab.until(lambda: window.race_dialog.old, 15), "the server did not answer"
-    dialog_picture(lab, window.race_dialog, out / "current-race.png", HALF, 448)
+    window.commands.read_race()
+    assert lab.until(lambda: window.commands.race_dialog.old, 15), "the server did not answer"
+    dialog_picture(lab, window.commands.race_dialog, out / "current-race.png", HALF, 448)
     tracks.type_filter.setCurrentIndex(tracks.type_filter.findData("bangerrace"))
     for row in (1, 2, 4):
         flag = QItemSelectionModel.SelectionFlag

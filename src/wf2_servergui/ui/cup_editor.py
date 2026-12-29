@@ -20,9 +20,10 @@ from wf2_servergui.core.server_config import set_flag, split_flags
 
 from . import theme
 from .car_rules import CarsDialog
-from .event_editor import fill, set_number
+from .plain import plain
 from .points_bars import PointsBars
 from .points_dialog import PointsDialog
+from .race_fields import fill, set_number
 from .section import (
     PADDING,
     ROWS,
@@ -139,7 +140,7 @@ class CupEditor(QWidget):
             line.setCursorPosition(0)
         self.show_points()
         fill(self.loop, loops, cups.get(index, "loop"))
-        self.loop.setToolTip(self.loop.currentText())
+        self.loop.setToolTip(plain(self.loop.currentText()))
         orders = {order: order.capitalize() for order in START_ORDERS}
         fill(self.order, orders, cups.get(index, "start_order"))
         for name, box in self.numbers.items():
@@ -164,7 +165,7 @@ class CupEditor(QWidget):
         room = theme.px(NAME)
         short = self.fontMetrics().elidedText(name, Qt.TextElideMode.ElideRight, room)
         part.button.setText(f"{short.replace('&', '&&').removesuffix('…') or 'Edit'}…")
-        part.button.setToolTip(name)
+        part.button.setToolTip(plain(name))
         part.place_button()
 
     def show_names(self) -> None:
@@ -197,7 +198,7 @@ class CupEditor(QWidget):
         names = {car: self.car_names.get(car, car) for car in cars}
         for place, car in enumerate(sorted(names, key=lambda car: names[car].lower())):
             button = link(f"{names[car]} ×", danger=rule == EXCEPT)
-            button.setToolTip(f"Take {names[car]} off the list")
+            button.setToolTip(plain(f"Take {names[car]} off the list"))
             button.setAccessibleName(f"Take {names[car]} off the list")
             button.clicked.connect(lambda _=False, car=car: self.write_cars(rule, cars - {car}))
             self.car_grid.addWidget(button, place // 2, place % 2)

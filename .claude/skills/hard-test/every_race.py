@@ -72,7 +72,7 @@ def differences(loop, index, server_dir):
 part, of = int(sys.argv[1]), int(sys.argv[2])
 end = time.monotonic() + SECONDS
 random.seed(SEED)
-with Lab(30400 + part) as lab:
+with Lab(30410 + part) as lab:
     window, events = lab.window, lab.window.events
     GeneratorDialog.exec = fill_in
     events.generate()

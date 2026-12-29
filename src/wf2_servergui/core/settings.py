@@ -45,14 +45,36 @@ def settings_path() -> Path:
     return platform.config_dir() / "settings.json"
 
 
+def _stored() -> dict | None:
+    """None if the file is damaged. Raises OSError."""
+    try:
+        stored = json.loads(settings_path().read_text("utf-8"))
+    except ValueError:
+        return None
+    return stored if isinstance(stored, dict) else None
+
+
+def put_aside_damaged() -> Path | None:
+    """Rename a file that cannot be read, or the next save would replace it.
+
+    Returns its new path, or None if it is not damaged. Raises OSError.
+    """
+    path = settings_path()
+    if not path.is_file() or _stored() is not None:
+        return None
+    number = 1
+    while (new := path.with_name(f"{path.stem}.damaged-{number}{path.suffix}")).exists():
+        number += 1
+    path.rename(new)
+    return new
+
+
 def load_settings() -> Settings:
     """Missing or damaged settings give the defaults."""
     try:
-        stored = json.loads(settings_path().read_text("utf-8"))
-    except (OSError, ValueError):
-        return Settings()
-    if not isinstance(stored, dict):
-        return Settings()
+        stored = _stored() or {}
+    except OSError:
+        stored = {}
     names = [field.name for field in fields(Settings)]
     return Settings(**{name: stored[name] for name in names if isinstance(stored.get(name), str)})
 

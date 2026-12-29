@@ -19,7 +19,7 @@ otherwise. Take a new first seed each time, such as 5000: the same seeds do the 
   often, or a track follows itself although some order avoids that.
 - `test_spam.py` clicks, types, drags, resizes, saves, and starts and stops a pretended server at random. After each step
   it fails on any error in a button's code, if the list and the settings are about different races, or if a file could
-  not be saved as JSON. It uses the fixtures of `tests/test_window.py`, so all files are in a temporary folder.
+  not be saved as JSON. It uses the fixtures of `tests/conftest.py`, so all files are in a temporary folder.
 - It also imports good and broken files at random.
 - `test_text.py` opens every page at three window sizes and four font sizes and names text that does not fit.
 
@@ -40,7 +40,7 @@ That nothing moves when the server starts, a notice comes or a change is saved i
 
 Outside the sandbox, as in the skill `try-live`. `every_race.py PART OF` generates a loop of every layout with random
 settings, goes to each race of its part and compares the server's `event`, `rules` and `bots` with the file. It takes
-about 90 seconds and ports 30400 and up. Allowed cars and bot cars are in the file, but are not compared.
+about 90 seconds and ports 30410 and up. Allowed cars and bot cars are in the file, but are not compared.
 
 ## Rules
 

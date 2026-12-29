@@ -15,6 +15,7 @@ from PySide6.QtWidgets import (
 from wf2_servergui.core import presets
 
 from . import theme
+from .plain import plain
 from .section import ShortButton
 
 ROOM = 72  # beside the text of the button: its padding and the arrow
@@ -63,7 +64,7 @@ class PresetMenu(QMenu):
             action = self.addAction(name.replace("&", "&&"), partial(self.use, name, value))
             action.setCheckable(True)
             action.setChecked(name == now)
-            action.setToolTip(self.describe(value))
+            action.setToolTip(plain(self.describe(value)))
         for name in saved:
             self.remove_menu.addAction(name.replace("&", "&&"), partial(self.delete, name))
         self.addSeparator()
@@ -118,7 +119,7 @@ class PresetMenu(QMenu):
     def sure(self, text: str) -> bool:
         button = QMessageBox.StandardButton
         answer = QMessageBox.question(
-            self.parentWidget(), "Presets", text, button.Yes | button.Cancel, button.Cancel
+            self.parentWidget(), "Presets", plain(text), button.Yes | button.Cancel, button.Cancel
         )
         return answer == button.Yes
 
@@ -126,7 +127,7 @@ class PresetMenu(QMenu):
         try:
             action()
         except (OSError, ValueError) as error:
-            QMessageBox.critical(self.parentWidget(), "Presets", str(error))
+            QMessageBox.critical(self.parentWidget(), "Presets", plain(str(error)))
             return False
         stored.changed.emit()
         return True
@@ -144,7 +145,7 @@ def add_presets(buttons: QDialogButtonBox, menu: PresetMenu) -> None:
 
     def show_name(name: str) -> None:
         button.setText(menu.title())
-        button.setToolTip(name)
+        button.setToolTip(plain(name))
 
     button.setAutoDefault(False)
     button.setProperty("opensMenu", True)

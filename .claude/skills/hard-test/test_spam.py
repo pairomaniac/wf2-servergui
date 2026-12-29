@@ -7,6 +7,7 @@ import sys
 import traceback
 
 import pytest
+from helpers import DAMAGE, SERVER, drag, press
 from PySide6.QtCore import QPoint, Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
@@ -19,7 +20,6 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSpinBox,
 )
-from test_window import DAMAGE, SERVER, drag, editing, press, processes, save_dir, window  # noqa: F401
 
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.generator_dialog import GeneratorDialog, RulesDialog
@@ -190,7 +190,9 @@ def test_spam(window, editing, save_dir, processes, monkeypatch, seed):  # noqa:
     monkeypatch.setattr(QMessageBox, "critical", lambda *_: None)
     monkeypatch.setattr(QMessageBox, "warning", lambda *_: None)
     monkeypatch.setattr(
-        QMessageBox, "question", lambda *_: user.random.choice([button.Yes, button.Cancel])
+        QMessageBox, "question", lambda *_: user.random.choice(
+            [button.Yes, button.Cancel, button.Discard]
+        )
     )
     monkeypatch.setattr(
         QInputDialog,
