@@ -396,11 +396,13 @@ and console.
 
 ## AI disclaimer
 
-LLMs are part of the toolchain here: most of the code, the tests and the
-documentation was written with one. How the server behaves comes from
-Bugbear's guide, the server's own files and scripted tests against a real
-server. The scope, the design choices and the playing on real servers are
-human.
+Most of the code, the tests and the documentation was written with an LLM.
+What the app does and how it works is decided by a person, who tries it by hand
+on Windows and Linux and hosts real races with it. Much of it was changed or
+rebuilt after that.
+
+How the server behaves is not taken from the LLM either. It comes from Bugbear's
+guide, the server's own files and tests against a real server.
 
 ## Credits
 

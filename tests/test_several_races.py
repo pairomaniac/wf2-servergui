@@ -140,6 +140,11 @@ def test_the_right_click_menu_has_the_event_loops(window, editing):
 
 
 def test_what_is_shown_for_missing_values(tmp_path):
+    """The same as the server uses: docs/FORMATS.md, Limits. SplutBot leaves out the time limit."""
     loop = EventLoop(tmp_path / "x.becl", {"events": [{}]})
-    wanted = {"laps": 3, "minutes": 5, "cars": 24, "reset_delay": 2, "bots": 0}
+    wanted = {"laps": 3, "minutes": 3, "cars": 24, "reset_delay": 2, "bots": 0}
     assert {field: loop.get(0, field) for field in wanted} == wanted
+    loop.save(lambda: False)
+    loop.set(0, "minutes", 5)
+    assert loop.changed  # the server would play 3
+    assert loop.get(loop.append_default(), "minutes") == 5  # a new race, as in the preset Default

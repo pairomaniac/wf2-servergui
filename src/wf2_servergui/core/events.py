@@ -51,6 +51,9 @@ class Event:
     rules: dict[str, Any] | None = None  # as EventLoop.rules(), of a race that has them
 
 
+NEW_MINUTES = 5  # of a new race. The server's own is 3
+
+
 class EventLoop(CarRules):
     """A custom event loop."""
 
@@ -63,7 +66,7 @@ class EventLoop(CarRules):
         "weather": ("level", "weather path", ""),
         "ai_set": ("level", "ai set path", ""),
         "laps": ("rules", "laps", 3),
-        "minutes": ("rules", "time limit", 5),
+        "minutes": ("rules", "time limit", 3),
         "cars": ("rules", "max number of participants", 24),
         "reset_delay": ("rules", "car reset delay (seconds)", 2),
         "runners": ("rules", "team split (%)", 0),
@@ -80,6 +83,11 @@ class EventLoop(CarRules):
         "reset_delay": (0, 20),
         "runners": (0, 100),  # 0 is the race type's own split
     }
+
+    def append_default(self) -> int:
+        index = super().append_default()
+        self.set(index, "minutes", NEW_MINUTES)
+        return index
 
     def value_meaning(self, field: str, value: Any) -> Any:
         """The server has a value of its own for an empty one."""

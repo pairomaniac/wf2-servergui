@@ -9,13 +9,13 @@ from pathlib import Path
 from typing import Any
 
 from .cars import ALL
-from .events import SEQUENTIAL, EventLoop, read_events
+from .events import NEW_MINUTES, SEQUENTIAL, EventLoop, read_events
 from .tracks import DERBIES, Track
 
 # What all races share, and what a track can have of its own. "cars_allowed" is CarRules.cars().
 SETTINGS: dict[str, Any] = {
     "bots": 8,
-    "minutes": 5,
+    "minutes": NEW_MINUTES,
     "damage": "",
     "cars": 24,
     "reset_delay": 2,

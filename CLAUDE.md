@@ -50,4 +50,5 @@ what is planned or decided against, and the open questions. Ask about an open qu
 - No emojis in the README and release notes.
 - The README is for people running a server: no project history, no session details.
 - NOTES.md says how the app is now. When a plan is built, turn it into a description or remove it.
+- Docs have a heading for each topic, and a table for what is looked up. No list of more than about ten points.
 - Docs state only what has been seen, tested or read, with its source. Mark anything untested as such.
