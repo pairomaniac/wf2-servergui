@@ -4,11 +4,25 @@ import os
 import shlex
 import signal
 import subprocess
+import sys
 from collections.abc import Iterator
 from contextlib import suppress
 from pathlib import Path, PureWindowsPath
 
 STEAMCMD = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd_linux.tar.gz", "steamcmd.sh"
+COMMAND = "wf2-servergui"  # also the window's id, which must be the name of the shortcut
+SHORTCUT = """[Desktop Entry]
+Type=Application
+Version=1.0
+Name={name}
+Comment=Set up and run a Wreckfest 2 dedicated server
+Exec="{command}"
+TryExec={command}
+Icon={icon}
+Terminal=false
+Categories=Game;
+Keywords=wreckfest;wf2;server;
+"""
 
 
 def config_dir() -> Path:
@@ -17,6 +31,50 @@ def config_dir() -> Path:
 
 def cache_dir() -> Path:
     return Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "wf2-servergui"
+
+
+def _data_dir() -> Path:
+    return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")
+
+
+def _picture() -> Path:
+    return _data_dir() / f"icons/hicolor/256x256/apps/{COMMAND}.png"
+
+
+def shortcut() -> Path | None:
+    """Where the app's shortcut in the application menu is, or would be.
+
+    None if this copy should have none. pipx installs only the command.
+    """
+    command = Path(sys.argv[0]).absolute()
+    if (
+        not (Path(sys.prefix) / "pipx_metadata.json").is_file()
+        or command.name != COMMAND
+        or command.is_relative_to(sys.prefix)  # `pipx run` deletes it later
+        or any(letter in f"{command}{_picture()}" for letter in '"`$\\%\n')  # special in the file
+    ):
+        return None
+    return _data_dir() / f"applications/{COMMAND}.desktop"
+
+
+def add_shortcut(name: str, icon: Path) -> None:
+    """Raises OSError."""
+    if not (path := shortcut()):
+        return
+    picture = _picture()
+    for file in (picture, path):
+        file.parent.mkdir(parents=True, exist_ok=True)
+    ico = icon.read_bytes()
+    picture.write_bytes(ico[ico.rfind(b"\x89PNG") :])  # the last and largest one in it
+    command = Path(sys.argv[0]).absolute()
+    path.write_text(SHORTCUT.format(name=name, command=command, icon=picture), "utf-8")
+
+
+def remove_shortcut() -> None:
+    """Raises OSError."""
+    if path := shortcut():
+        path.unlink(missing_ok=True)
+        _picture().unlink(missing_ok=True)
 
 
 def set_app_id() -> None:

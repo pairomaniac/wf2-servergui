@@ -12,16 +12,17 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QLineEdit,
+    QMessageBox,
     QPushButton,
     QVBoxLayout,
     QWidget,
 )
 
-from wf2_servergui.core import steamcmd
+from wf2_servergui.core import platform, steamcmd
 from wf2_servergui.core.control import command_line
 from wf2_servergui.core.files import BACKUPS, KEEP
 from wf2_servergui.core.process import EXECUTABLE
-from wf2_servergui.core.settings import Settings
+from wf2_servergui.core.settings import Settings, ask_for_shortcut
 from wf2_servergui.core.steam import (
     DOWNLOADS_LINK,
     TESTED_BUILD,
@@ -32,8 +33,10 @@ from wf2_servergui.core.steam import (
 from wf2_servergui.core.steamcmd import is_newer
 from wf2_servergui.core.update import LATEST, NAME, PROJECT, VERSION
 
+from .plain import headed
 from .section import ROWS, Section, labelled, panel, set_tone
 
+ICON = Path(__file__).parent / "icon.ico"
 FOLDERS = [
     ("server_dir", "Server", Settings.find_server, "Show the server's program folder"),
     (
@@ -188,6 +191,10 @@ class SettingsTab(QWidget):
         self.release_button = QPushButton("Open download page")
         self.release_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(LATEST)))
         row.addWidget(self.about, 1)
+        self.menu_button = QPushButton()
+        self.menu_button.clicked.connect(self.change_shortcut)
+        row.addWidget(self.menu_button)
+        self.show_shortcut()
         self.keys_button = QPushButton("Keyboard shortcuts")
         self.keys_button.setToolTip("F1")
         row.addWidget(self.keys_button)
@@ -200,6 +207,44 @@ class SettingsTab(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(12, 12, 12, 12)
         layout.addWidget(panel(folders, version, launch, files, about), 1)
+
+    def show_shortcut(self) -> None:
+        """The button does the one that is possible. Hidden if this copy cannot have a shortcut."""
+        path = platform.shortcut()
+        self.menu_button.setVisible(path is not None)
+        there = path is not None and path.exists()
+        self.menu_button.setText(
+            "Remove from application menu" if there else "Add to application menu"
+        )
+        self.menu_button.setToolTip("Do this before you uninstall the app" if there else "")
+
+    def change_shortcut(self) -> None:
+        path = platform.shortcut()
+        there = path is not None and path.exists()
+        try:
+            if there:
+                platform.remove_shortcut()
+            else:
+                platform.add_shortcut(NAME, ICON)
+        except OSError as error:
+            title = "Not removed" if there else "Not added"
+            QMessageBox.critical(self, title, headed(title, str(error)))
+        self.show_shortcut()
+
+    def offer_shortcut(self) -> None:
+        """At the first start."""
+        try:
+            if not ask_for_shortcut():
+                return
+        except OSError:  # it could not be remembered, and would ask at each start
+            return
+        button = QMessageBox.StandardButton
+        text = (
+            f"Add {NAME} to your application menu?\n\n"
+            "You can add or remove it later under Settings."
+        )
+        if QMessageBox.question(self, "Application menu", text) == button.Yes:
+            self.change_shortcut()
 
     def load(self, settings: Settings) -> None:
         self.settings = settings

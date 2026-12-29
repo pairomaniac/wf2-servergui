@@ -5,6 +5,7 @@ import sys
 if sys.platform == "win32":
     from .windows import (
         STEAMCMD,
+        add_shortcut,
         cache_dir,
         config_dir,
         end_hidden,
@@ -14,8 +15,10 @@ if sys.platform == "win32":
         process_arguments,
         processes,
         real_folder,
+        remove_shortcut,
         run_helper,
         set_app_id,
+        shortcut,
         split_arguments,
         start,
         start_hidden,
@@ -25,6 +28,7 @@ if sys.platform == "win32":
 else:
     from .linux import (
         STEAMCMD,
+        add_shortcut,
         cache_dir,
         config_dir,
         end_hidden,
@@ -34,8 +38,10 @@ else:
         process_arguments,
         processes,
         real_folder,
+        remove_shortcut,
         run_helper,
         set_app_id,
+        shortcut,
         split_arguments,
         start,
         start_hidden,
@@ -45,6 +51,7 @@ else:
 
 __all__ = [
     "STEAMCMD",
+    "add_shortcut",
     "cache_dir",
     "config_dir",
     "end_hidden",
@@ -54,8 +61,10 @@ __all__ = [
     "process_arguments",
     "processes",
     "real_folder",
+    "remove_shortcut",
     "run_helper",
     "set_app_id",
+    "shortcut",
     "split_arguments",
     "start",
     "start_hidden",

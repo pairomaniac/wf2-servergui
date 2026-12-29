@@ -45,6 +45,17 @@ def settings_path() -> Path:
     return platform.config_dir() / "settings.json"
 
 
+def ask_for_shortcut() -> bool:
+    """Whether to offer a shortcut in the application menu. True only once. Raises OSError."""
+    path = platform.shortcut()
+    asked = platform.config_dir() / "shortcut-asked"
+    if not path or path.exists() or asked.exists():
+        return False
+    asked.parent.mkdir(parents=True, exist_ok=True)
+    asked.touch()
+    return True
+
+
 def _stored() -> dict | None:
     """None if the file is damaged. Raises OSError."""
     try:

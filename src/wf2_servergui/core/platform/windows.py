@@ -53,6 +53,19 @@ def cache_dir() -> Path:
     return Path(base) / "wf2-servergui"
 
 
+def shortcut() -> Path | None:
+    """Only Linux has it: there the app is installed as a command."""
+    return None
+
+
+def add_shortcut(name: str, icon: Path) -> None:
+    """Only on Linux."""
+
+
+def remove_shortcut() -> None:
+    """Only on Linux."""
+
+
 def set_app_id() -> None:
     """Otherwise the taskbar shows Python's icon and groups the window with Python's."""
     ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("pairomaniac.wf2-servergui")

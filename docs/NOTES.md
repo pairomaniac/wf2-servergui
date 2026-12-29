@@ -50,6 +50,17 @@ the installation on Windows on 29 December 2026, and it worked.
   with a real download, so it is not known that the next try goes on from there. Closing the app during a download asks first.
 - Steam's own `steamapps` folders are refused, so that two programs do not manage one copy.
 
+## The shortcut on Linux
+
+pipx installs only the command, so the app asks at its first start whether to add itself to the application menu.
+
+- It writes `applications/wf2-servergui.desktop` and an icon under `~/.local/share` or `XDG_DATA_HOME`.
+- Only a copy that pipx installed offers it, not `pipx run` or the source folder.
+- `shortcut-asked` beside `settings.json` remembers the question. It does not ask if a shortcut is there already.
+- *Settings* has a button that adds or removes it.
+- pipx runs nothing of the app when it uninstalls, so the shortcut has to be removed in the app before. KDE went on showing one
+  whose command was gone, although it has `TryExec`: its menu is only read again when a shortcut changes (29 December 2026).
+
 ## Colours
 
 `ui/theme.py` holds them, in a light and a dark set that follow the system. They are picked from the game's

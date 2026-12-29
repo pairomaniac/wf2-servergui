@@ -61,6 +61,12 @@ pipx install ./wf2_servergui-*.whl
 wf2-servergui
 ```
 
+The first start asks whether to add the app to your application menu.
+
+To uninstall, first press **Remove from application menu** under **Settings**,
+because pipx leaves the shortcut behind. Then run
+`pipx uninstall wf2-servergui`.
+
 Do not use plain `pip install`. It can mix the app with your distribution's own
 Qt for Python, and then the app does not start.
 

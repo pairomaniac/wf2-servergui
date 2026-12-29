@@ -1,7 +1,6 @@
 """Starts the app: `wf2-servergui`, or `python -m wf2_servergui`."""
 
 import sys
-from pathlib import Path
 
 from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import QApplication
@@ -11,9 +10,8 @@ from wf2_servergui.core.control import HELPER
 from wf2_servergui.core.update import VERSION
 from wf2_servergui.ui.error_window import ErrorReporter
 from wf2_servergui.ui.main_window import LOGO, MainWindow
+from wf2_servergui.ui.settings_tab import ICON
 from wf2_servergui.ui.theme import follow_system
-
-ICON = Path(__file__).parent / "ui/icon.ico"
 
 
 def main() -> int:
@@ -34,6 +32,7 @@ def main() -> int:
     reporter = ErrorReporter(window.about)
     reporter.install()
     window.updates.check(window.server_dir, window.build)
+    window.settings.offer_shortcut()
     return app.exec()
 
 
