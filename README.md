@@ -100,8 +100,8 @@ or a notice tells you what to forward.
 
 The top bar also has the server's two addresses, with a button to copy each.
 
-- **Local** - for players in your own network.
-- **Public** - for everyone else. It is covered until you press **Show**. The
+- **Local IP** - for players in your own network.
+- **Public IP** - for everyone else. It is covered until you press **Show**. The
   **Log** tab can show it too.
 
 A **Local** server does not know its public address. The app then asks

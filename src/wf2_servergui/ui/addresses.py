@@ -43,8 +43,8 @@ class Addresses(QWidget):
         grid.setHorizontalSpacing(6)
         grid.setVerticalSpacing(0)
         for row, (name, text, copy) in enumerate(
-            (("Local", self.local_text, self.copy_local),
-             ("Public", self.public_text, self.copy_public))
+            (("Local IP", self.local_text, self.copy_local),
+             ("Public IP", self.public_text, self.copy_public))
         ):
             grid.addWidget(QLabel(name), row, 0)
             grid.addWidget(text, row, 1)
