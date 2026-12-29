@@ -13,3 +13,9 @@ def plain(text: str) -> str:
     if not Qt.mightBeRichText(text):
         return text
     return f'<span style="white-space: pre-wrap">{escape(text)}</span>'
+
+
+def headed(title: str, text: str) -> str:
+    """For a message box: what happened in bold, and the details below."""
+    details = escape(text)
+    return f'<p><b>{escape(title)}</b></p><p style="white-space: pre-wrap">{details}</p>'

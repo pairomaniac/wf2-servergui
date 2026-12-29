@@ -17,7 +17,7 @@ from wf2_servergui.core.cups import (
 from wf2_servergui.core.files import stays_inside
 
 from .cup_editor import CupEditor
-from .plain import plain
+from .plain import headed
 from .race_page import RacePage, more_button
 
 if TYPE_CHECKING:
@@ -181,7 +181,7 @@ class CupsPage(RacePage):
             reset_cups(self.tab.save_dir)
             self.tab.open_cups()
         except (OSError, ValueError) as error:
-            QMessageBox.critical(self, "Not reset", plain(str(error)))
+            QMessageBox.critical(self, "Not reset", headed("Not reset", str(error)))
             return
         self.tab.fill_cups()
         self.tab.show_item(self.tab.cup_group)

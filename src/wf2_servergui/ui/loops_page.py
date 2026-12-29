@@ -25,7 +25,7 @@ from wf2_servergui.core.files import stays_inside
 
 from .event_editor import EventEditor
 from .keys import DELETE, ENTER, on_key
-from .plain import plain
+from .plain import headed, plain
 from .race_page import RacePage, more_button
 from .reorder import TIP, Reorder
 from .row_button import selected
@@ -227,7 +227,7 @@ class LoopsPage(RacePage):
         try:
             delete_loop(self.tab.save_dir, name)
         except OSError as error:
-            QMessageBox.critical(self, "Not deleted", plain(str(error)))
+            QMessageBox.critical(self, "Not deleted", headed("Not deleted", str(error)))
             return
         self.tab.forget_loop(name)
 

@@ -103,6 +103,15 @@ class LogTab(QWidget):
         """What the running server says about being reached from the internet."""
         return self.reader.reachable if self.reader else None
 
+    def address(self) -> str:
+        """The running server's own address on the internet. Only online servers log it."""
+        return self.reader.address if self.reader else ""
+
+    def players(self) -> int | None:
+        """How many are on the running server, without the bots. None if the log does not tell."""
+        found = self.reader.players if self.reader else None
+        return None if found is None else len(found)
+
     def started(self) -> bool:
         """Whether the running server takes commands, as far as the log tells."""
         return self.reader is None or bool(self.reader.started)
@@ -110,7 +119,8 @@ class LogTab(QWidget):
     def server_stopped(self) -> None:
         """The next start finds these out again."""
         if self.reader:
-            self.reader.reachable = self.reader.started = None
+            self.reader.reachable = self.reader.started = self.reader.players = None
+            self.reader.address = ""
 
     def forget_errors(self) -> None:
         if self.reader:

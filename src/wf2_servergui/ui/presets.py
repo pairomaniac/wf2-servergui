@@ -15,7 +15,7 @@ from PySide6.QtWidgets import (
 from wf2_servergui.core import presets
 
 from . import theme
-from .plain import plain
+from .plain import headed, plain
 from .section import ShortButton
 
 ROOM = 72  # beside the text of the button: its padding and the arrow
@@ -127,7 +127,7 @@ class PresetMenu(QMenu):
         try:
             action()
         except (OSError, ValueError) as error:
-            QMessageBox.critical(self.parentWidget(), "Presets", plain(str(error)))
+            QMessageBox.critical(self.parentWidget(), "Presets", headed("Presets", str(error)))
             return False
         stored.changed.emit()
         return True

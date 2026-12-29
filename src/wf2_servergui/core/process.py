@@ -37,7 +37,7 @@ def find_server(server_dir: Path | None) -> Server | None:
             continue
         # Without a folder it cannot be told apart from the game: assume it is the server.
         if not folders or not server_dir or _is_in(arguments[0], folders[-1], server_dir):
-            return Server(pid, arguments)
+            return Server(pid, [*arguments, *platform.process_arguments(pid)])
     return None
 
 

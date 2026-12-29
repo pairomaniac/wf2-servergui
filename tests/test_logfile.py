@@ -167,3 +167,32 @@ def test_whether_the_server_has_started(tmp_path, monkeypatch):
     reader = LogReader(path)
     reader.read()
     assert reader.started  # the line is further back than was read
+
+
+def test_players_and_address(tmp_path, monkeypatch):
+    """Also in a long log, whose start is further back than what is shown."""
+    path = tmp_path / "a.log"
+    time = "28-12-2026 01:11:13.462: "
+    lines = (
+        "Player joined: 1, Before (id: 76561200000000001)",
+        "--- Server log started ---",
+        "Server address set to: 192.0.2.1:30100",
+        "Server Started",
+        "Player joined: 9, A, b (id: 76561200000000009)",
+        "Player joined: 4, C (id: 76561200000000004)",
+        "Bot added, player id: 5",
+        "Chat: C: Player joined: 6, D (id: 76561200000000006)",
+        "Chat: C: --- Server log started ---",
+        "Player left: 4, C (id: 76561200000000004)",
+    )
+    path.write_text("".join(f"{time}{line}\n" for line in lines) + f"{time}x\n" * 50, "utf-8")
+    for size in (logfile.FIRST_READ, 200):
+        monkeypatch.setattr(logfile, "FIRST_READ", size)
+        reader = LogReader(path)
+        text, _ = reader.read()
+        assert len(text) <= size and text.endswith("x\n")
+        assert reader.players == {"9"} and reader.address == "192.0.2.1:30100" and reader.started
+    monkeypatch.setattr(logfile, "FIRST_LOOK", 100)
+    reader = LogReader(path)
+    reader.read()
+    assert reader.players is None and reader.started

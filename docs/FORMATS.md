@@ -86,7 +86,9 @@ From the guide (G):
   `admin ban durations`, `default ban durations`. `net server config` also has `public address`: the
   host:port players use through a tunnel (G). A local server also took one without a port, without an error (U).
 - `log file name` is a filename only, written to the save directory. Empty disables logging.
-- `event loop name` has no extension or path. A cup's `event loop` does include `.becl`.
+- `event loop name` has no extension. G says that it has no path either, but `sub/mine` and `sub\mine` load
+  `sub/mine.becl` in the save directory, and so does `eventloop load sub/mine` (T, 29 December 2026). With `.becl` it does not
+  load. A cup's `event loop` does include `.becl`.
 
 ## Event (`.becl`)
 
@@ -147,7 +149,8 @@ A race as the server saves it with `eventloop save` (U, build 385103):
 - An empty loop loads, and the event loop is then disabled. If `default_loop.becl` or `server_cup_config.ccnl`
   is missing, the server writes its own at start: 44 races and 6 cups (U). It also makes a missing
   `server_config.scnf`, with its defaults and no log file name. It does not make an event loop with another name:
-  the log says that it "doesn't exist!", and the server starts without it.
+  the log says that it "doesn't exist!", and the server starts without it. **It then writes its own `default_loop.becl`,
+  also over one that is there** (T, 29 December 2026, three starts).
 - The server leaves an edited, shortened or empty cup file as it is. A damaged one is left too, and no cup can
   then be started (U).
 - `ai_sets/*.aist` have a display name under `VEHICLE_AI_SET_NAME` (U).
@@ -228,8 +231,12 @@ A race as the server saves it with `eventloop save` (U, build 385103):
 - The last number of `point distribution` also counts for all positions after it: `3;2;1` is `3;2;1;1;1`. At most
   128 characters (G).
 - Start orders: `random`, `points`, `points reversed`, `last race`, `last race reversed`.
-- `cup list` in the server config can point to another cup file (G). Not tried, and the app always edits
-  `server_cup_config.ccnl`.
+- `cup list` in the server config can point to another cup file (G). Tried at the start of local servers (T, 29 December 2026):
+  - `save/other.ccnl`, `save/sub/other.ccnl` and a full path with a drive letter load.
+  - `other`, `other.ccnl`, `sub/other` and `save/other` do not. The log says "Cup config list '…' doesn't exist!", and the
+    server has no cups then.
+  - The app always edits `server_cup_config.ccnl`.
+  - With another file in use the server still logs that it saved `server_cup_config.ccnl`.
 - G says not to use `data/property/...` event loops for community cups. The cups that the server makes itself use them (U).
 - `event loop`: shipped cups use `data/property/settings/cup/<name>.becl`. Custom ones are relative to the
   save directory (`my.becl`, `sub/my.becl`). A `save/` prefix is rejected (T).
@@ -462,6 +469,9 @@ Tested on 2026-12-27 with build 385103 and Proton-CachyOS 11.0-100, `--local-ser
   server takes it, it answers "Requesting shutdown..." and logs "Shutdown requested".
 - While the server runs, its log can be read and copied, but not renamed or emptied by a Windows program (U, under
   Proton). Emptied from Linux, the server went on writing to it. Renamed from Linux, it went on in the renamed file.
+- When a player comes or goes the log has `Player joined: 9, NAME (id: STEAM_ID)` and `Player left: 9, …`. The number is
+  the player id. Each join had its leave in 52 starts of the author's servers, also after a kick and a lost connection
+  (U, December 2026). Bots have other lines.
 - Loading a track with 24 bots added about 2 KB to the log (U).
 - An online server logged "Server is reachable from public network." within 2.5 s of its start, and then "Server address set
   to:" (U, three starts). With a port that was not forwarded, the first line was missing and the second was there (U,

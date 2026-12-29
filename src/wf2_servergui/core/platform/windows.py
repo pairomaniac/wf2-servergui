@@ -12,6 +12,7 @@ from pathlib import Path
 
 TH32CS_SNAPPROCESS = 2
 PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+COMMAND_LINE = 60  # ProcessCommandLineInformation, since Windows 8.1
 STEAMCMD = "https://steamcdn-a.akamaihd.net/client/installer/steamcmd.zip", "steamcmd.exe"
 INVALID_HANDLE = ctypes.c_void_p(-1).value
 
@@ -30,6 +31,16 @@ class ProcessEntry(ctypes.Structure):
         ("pcPriClassBase", wintypes.LONG),
         ("dwFlags", wintypes.DWORD),
         ("szExeFile", wintypes.WCHAR * 260),
+    ]
+
+
+class UnicodeString(ctypes.Structure):
+    """UNICODE_STRING from winternl.h."""
+
+    _fields_ = [
+        ("Length", wintypes.USHORT),  # in bytes
+        ("MaximumLength", wintypes.USHORT),
+        ("Buffer", ctypes.c_void_p),
     ]
 
 
@@ -70,7 +81,7 @@ def local_appdata(server_dir: Path, app_id: str) -> Path | None:
 def processes() -> Iterator[tuple[int, list[str]]]:
     """The id and full path of every process. Without access to the path, only its file name.
 
-    Arguments are not included: Windows has no simple way to read them.
+    process_arguments() gives the rest.
     """
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
@@ -113,6 +124,48 @@ def processes() -> Iterator[tuple[int, list[str]]]:
             more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
     finally:
         kernel32.CloseHandle(snapshot)
+
+
+def process_arguments(pid: int) -> list[str]:
+    """What a program was started with, without its own name. Empty if Windows does not tell.
+
+    Wine and Proton do not have this query (tried on 29 December 2026).
+    """
+    kernel32, shell32 = ctypes.WinDLL("kernel32"), ctypes.WinDLL("shell32")
+    query = ctypes.WinDLL("ntdll").NtQueryInformationProcess
+    query.argtypes = [
+        wintypes.HANDLE, wintypes.ULONG, wintypes.LPVOID, wintypes.ULONG, wintypes.PULONG
+    ]
+    query.restype = wintypes.LONG
+    kernel32.OpenProcess.restype = wintypes.HANDLE
+    kernel32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.LocalFree.argtypes = [wintypes.LPVOID]
+    shell32.CommandLineToArgvW.restype = ctypes.POINTER(wintypes.LPWSTR)
+    shell32.CommandLineToArgvW.argtypes = [wintypes.LPCWSTR, ctypes.POINTER(ctypes.c_int)]
+
+    handle = kernel32.OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
+    if not handle:
+        return []
+    try:
+        # The text follows the structure. It has at most 65534 bytes.
+        buffer = ctypes.create_string_buffer(ctypes.sizeof(UnicodeString) + 65536)
+        if query(handle, COMMAND_LINE, buffer, len(buffer), None) != 0:
+            return []
+        found = UnicodeString.from_buffer(buffer)
+        line = ctypes.wstring_at(found.Buffer, found.Length // 2) if found.Buffer else ""
+    finally:
+        kernel32.CloseHandle(handle)
+    if not line.strip():
+        return []
+    count = ctypes.c_int()
+    parts = shell32.CommandLineToArgvW(line, ctypes.byref(count))
+    if not parts:
+        return []
+    try:
+        return [parts[index] for index in range(1, count.value)]
+    finally:
+        kernel32.LocalFree(parts)
 
 
 def split_arguments(text: str) -> list[str]:

@@ -21,7 +21,7 @@ def test_untested_build_may_have_other_roles(window, library, save_dir):
     path = save_dir / "server_privilege.sprv"
     path.write_text(json.dumps({"roles": [entry], "bans": []}), "utf-8")
     window.reload()
-    assert "will not start: role boss" in window.notice.text()
+    assert "will not start. Role boss" in window.notice.text()
     set_build(library, "5")
     window.reload()
     assert "will not start" not in window.notice.text() and "role boss" in window.news.text()
@@ -84,7 +84,7 @@ def test_unknown_role_blocks_saving(window, save_dir):
     window.reload()
     roles = window.roles
     assert roles.role.findText("Leader") < 0
-    assert "will not start: role leader" in window.notice.text()
+    assert "will not start. Role leader" in window.notice.text()
     roles.ban_id.setText(str(ID))
     roles.ban_add.click()
     assert "role leader" in window.changes.text() and not window.save_button.isEnabled()

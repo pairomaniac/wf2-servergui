@@ -1,4 +1,6 @@
 import os
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -54,6 +56,23 @@ def test_lists_this_process():
         pid == os.getpid() and "python" in arguments[0].lower()
         for pid, arguments in platform.processes()
     )
+
+
+def test_how_a_program_was_started():
+    """Also from the real list. The top bar says from it whether the server is online."""
+    given = ["--server", "--save-dir=a b\\ä"]
+    code = "import sys; print(flush=True); sys.stdin.read()"
+    child = subprocess.Popen(
+        [sys.executable, "-c", code, *given], stdin=subprocess.PIPE, stdout=subprocess.PIPE
+    )
+    try:
+        child.stdout.readline()  # it runs
+        (listed,) = [arguments for pid, arguments in platform.processes() if pid == child.pid]
+        found = [*listed, *platform.process_arguments(child.pid)]
+        assert [each for each in found[1:] if each] == ["-c", code, *given]
+        assert process.Server(child.pid, found).mode == "online"
+    finally:
+        child.communicate(b"", 10)
 
 
 def test_two_servers_with_the_same_folder_name(tmp_path, monkeypatch):

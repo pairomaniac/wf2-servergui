@@ -71,7 +71,8 @@ wordmark and key art. No other game images are shipped.
 
 The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only for the command, files and repository.
 
-- Notices are one row each with its own buttons (`ui/notice.py`). Problems have a red edge. Four can
+- Notices are one row each with its own buttons (`ui/notice.py`). What is the matter is in bold, and then comes what to
+  do. Message boxes for errors have the same two parts (`headed`). Problems have a red edge. Four can
   be closed: names that could not be read, damaged settings, a server that stopped by itself, and one that is not
   reachable.
 - *Revert* covers all tabs. It asks first and names the files with changes.
@@ -84,7 +85,19 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   - Columns are as wide as their longest usual text, and the scroll bar of a page always has its room.
   - In the top bar buttons are hidden before others are shown. Else a small window grew when the server stopped.
 - Each kind of message has one place:
-  - The top bar says what the server does.
+  - The top bar says what the server does, and whether it is local or online. That comes from the options that it was
+    started with, so it is right for a server that was started elsewhere too.
+  - It also counts the players, without the bots. The count comes from the log, from the lines `Player joined` and
+    `Player left` since the last start. Without a log there is no count.
+    The server is not asked: a question took 0.55 s with Proton, starts a program each time, and other commands wait for
+    it. In a visible window of the server it would be typed there without an answer for the app.
+  - It has two addresses of the running server, each with a button to copy it (`ui/addresses.py`).
+    - The local one is this computer's own.
+    - The public one is the public address in the settings, or else the one that an online server logs. A local server logs
+      none. Then the app asks `checkip.amazonaws.com`, but only when the user presses *Show* or copies it.
+    - The public one is covered until *Show* is pressed. What the app says after copying does not have it either. The *Log*
+      tab does show it, because the server writes it there.
+    - A window below 1100 px has only the buttons to copy them. One below 900 px has no logo, so that the state has room.
   - The bottom bar says what the app did, for 8 seconds, and else whether there are unsaved changes. A reason why
     saving is not possible is never covered.
   - Updates are on the *Settings* tab, beside their buttons. The tab is then named *Settings (update)*.
@@ -106,6 +119,10 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
 
 ## Loading and saving
 
+- Only the event loops and the cup file directly in the save folder are shown. The server can use others (FORMATS.md).
+  Decided against: the save folder is the server's own already.
+- If the event loop in use does not exist, a notice says so, and *Start server* first makes a backup of `default_loop`:
+  the server writes over it (FORMATS.md).
 - Refuse to save while the server runs, except event loops and cups. The settings then go through console commands, see
   *Server settings while it runs*.
 - Preserve `bbmeta`, every unknown key and key order.
@@ -347,6 +364,10 @@ On Windows, use the full path of each process.
 - Until the log says `Server Started`, the top bar says *Starting…* and nothing can be sent or changed in the running
   server: it drops what is typed before that. *Stop server* and *Force stop* work. After 30 seconds the app no longer waits
   for the line. Without a log file it does not wait at all.
+- *Stop server* and *Restart* ask first when players are on the server, as far as the log tells.
+- *Restart* is a stop and a start in the mode that the server ran in. It needs saved changes. The server's own command
+  `restart` is not used and was not tried. Tried with Proton: four restarts, each in less than 6 seconds. Not tried on Windows.
+- *Force stop…* takes the place of *Restart* after a stop was sent, when sending it failed, and while no commands can be sent.
 - *Stop server* sends `shutdown` again, for up to 15 seconds, until the server answers that it is stopping: a server
   that is still starting drops it. Not if the server's window is visible, since the answer is then only there.
 - *Send* in the Log tab asks before `exit` and `quit`, which end the server at once.

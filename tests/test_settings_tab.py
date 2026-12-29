@@ -3,6 +3,7 @@ import shutil
 import sys
 import time
 import zipfile
+from pathlib import Path
 
 import pytest
 from helpers import (
@@ -500,3 +501,20 @@ def test_an_update_from_outside_shows_at_once(window, library):
     window.poll()
     assert "Build 250 (" in window.settings.build.text()
     assert window.settings.update_text.text().startswith("Up to date.")
+
+
+def test_open_the_folders(window, save_dir, tmp_path, monkeypatch):
+    """The one in the field, before it is saved too. Also while the server runs."""
+    opened = []
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toLocalFile()))
+    settings = window.settings
+    settings.set_locked(True)
+    settings.open_buttons["server_dir"].click()
+    settings.open_buttons["save_dir"].click()
+    assert [Path(each) for each in opened] == [window.server_dir, save_dir]
+    settings.set_locked(False)
+    settings.edits["save_dir"].setText(str(tmp_path))
+    settings.open_buttons["save_dir"].click()
+    assert Path(opened[-1]) == tmp_path
+    settings.edits["save_dir"].setText(str(tmp_path / "none"))
+    assert not settings.open_buttons["save_dir"].isEnabled()

@@ -95,8 +95,17 @@ people can still join them over the internet.
 - **Windows firewall** - it asks when the server first starts. Allow both private
   and public networks if you are not sure which one yours is.
 
-An **Online** server tests this when it starts. The top bar then says **Reachable
-from the internet**, or a notice tells you what to forward.
+An **Online** server tests this when it starts. The top bar then says **Reachable**,
+or a notice tells you what to forward.
+
+The top bar also has the server's two addresses, with a button to copy each.
+
+- **Local** - for players in your own network.
+- **Public** - for everyone else. It is covered until you press **Show**. The
+  **Log** tab can show it too.
+
+A **Local** server does not know its public address. The app then asks
+`checkip.amazonaws.com`, but only when you press **Show** or copy it.
 
 ## Updates
 
@@ -218,9 +227,17 @@ role. It can be permanent or end after a set time:
 
 ## Running the server
 
-The top bar shows the current track and weather. **Stop server** shuts the
-server down properly. Closing the app does not stop it, and the app finds it
-again when you open it.
+<img src="assets/readme/running.png" alt="The top bar of a running server with the number of players, the track, the two addresses and the buttons Restart and Stop server" width="100%" />
+
+The top bar shows the number of players, the track and the weather.
+
+- **Stop server** shuts the server down properly. It asks first if somebody is
+  on it.
+- **Restart** stops the server and starts it again.
+- **Force stop** ends a server that does not react. It appears after
+  **Stop server**.
+
+Closing the app does not stop the server. The app finds it again when you open it.
 
 ### Change the race
 
@@ -258,6 +275,9 @@ start the server from Steam, the answers show up only in its own window.
 A warning sign on a cup means that the server may refuse all cups because of it.
 
 ## Your files
+
+The settings, event loops, cups, roles, log and backups are all in the save
+folder. **Open** under **Settings** shows it, and the server's own folder too.
 
 - **Passwords** - the settings file and its backups hold the server password in
   plain text. Remember that before you send them to anyone.

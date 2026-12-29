@@ -175,6 +175,18 @@ def loop_path(save_dir: Path, name: str) -> Path:
     return save_dir / f"{name}.becl"
 
 
+def replaces_default(save_dir: Path, name: str) -> bool:
+    """Whether the next start costs the user default_loop.
+
+    When the event loop in use does not exist, the server writes its own default_loop.becl, also
+    over one that is there.
+    """
+    return (
+        bool(name) and not loop_path(save_dir, name).exists()
+        and loop_path(save_dir, DEFAULT_LOOP).exists()
+    )
+
+
 def check_new_name(save_dir: Path, name: str) -> None:
     """Raises ValueError if a new event loop cannot have the name."""
     if not re.fullmatch(r"[A-Za-z0-9_-]{1,64}", name):

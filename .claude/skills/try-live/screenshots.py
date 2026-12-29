@@ -156,6 +156,22 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     dialog_picture(lab, generator, out / "generator.png", WINDOW.width(), WINDOW.height())
 
     lab.start()
+    # As if it were online with players on it. The addresses are made up.
+    window.timer.stop()
+    window.resize(1200, WINDOW.height())
+    log = window.log.reader
+    log.address, log.reachable, log.players = "203.0.113.5:30100", True, {"1", "2", "3", "4", "5"}
+    window.state_text = "Running (online)"
+    window.refresh()
+    lab.wait(0.3)
+    window.refresh()
+    window.addresses.local_text.setText("192.168.1.20:30100")
+    bar = window.stop_button.parentWidget()
+    save(lab, Part(window, [], QRect(bar.mapTo(window, QPoint(0, 0)), bar.size())),
+         out / "running.png")
+    log.address, log.reachable, log.players = "", None, set()
+    window.resize(WINDOW)
+    window.timer.start()
     window.tabs.setCurrentWidget(events)
     events.tree.setCurrentItem(events.find("group Tracks"))
     tracks = events.tracks_page

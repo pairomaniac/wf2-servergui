@@ -35,8 +35,11 @@ from wf2_servergui.core.update import LATEST, NAME, PROJECT, VERSION
 from .section import ROWS, Section, labelled, panel, set_tone
 
 FOLDERS = [
-    ("server_dir", "Server", Settings.find_server),
-    ("save_dir", "Save folder", Settings.find_save_dir),
+    ("server_dir", "Server", Settings.find_server, "Show the server's program folder"),
+    (
+        "save_dir", "Save folder", Settings.find_save_dir,
+        "Show the folder with the settings, event loops, cups, roles, log and backups",
+    ),
 ]
 
 
@@ -55,10 +58,11 @@ class SettingsTab(QWidget):
         super().__init__()
         self.edits: dict[str, QLineEdit] = {}
         self.buttons = []
+        self.open_buttons: dict[str, QPushButton] = {}
         folders = Section("Folders")
         fields = QVBoxLayout(folders)
         fields.setSpacing(ROWS)
-        for key, label, _ in FOLDERS:
+        for key, label, _, tip in FOLDERS:
             edit = QLineEdit()
             edit.setClearButtonEnabled(True)
             edit.setToolTip("Leave it empty to let the app find the folder")
@@ -71,6 +75,10 @@ class SettingsTab(QWidget):
             row.setSpacing(8)
             row.addWidget(edit)
             row.addWidget(button)
+            opens = self.open_buttons[key] = QPushButton("Open")
+            opens.setToolTip(tip)
+            opens.clicked.connect(lambda _, key=key: self.open_folder(key))
+            row.addWidget(opens)
             fields.addWidget(labelled(label, place))
             edit.setAccessibleName(label)
             self.edits[key] = edit
@@ -196,13 +204,19 @@ class SettingsTab(QWidget):
     def load(self, settings: Settings) -> None:
         self.settings = settings
         for edit, text in (
-            *((self.edits[key], getattr(settings, key)) for key, _, _ in FOLDERS),
+            *((self.edits[key], getattr(settings, key)) for key, *_ in FOLDERS),
             (self.extra, settings.extra_arguments),
         ):
             with QSignalBlocker(edit):
                 edit.setText(text)
         self.fill_protons()
         self.show_found()
+
+    def open_folder(self, key: str) -> None:
+        """The one in the field, or else the one that the app found."""
+        (find,) = (find for name, _, find, _ in FOLDERS if name == key)
+        if folder := find(self.edited()):
+            QDesktopServices.openUrl(QUrl.fromLocalFile(str(folder)))
 
     def fill_protons(self) -> None:
         self.protons = protons() if sys.platform != "win32" else {}
@@ -219,9 +233,12 @@ class SettingsTab(QWidget):
     def show_found(self) -> None:
         """What the entered folders lead to, also before they are saved."""
         settings = self.edited()
-        for key, _, find in FOLDERS:
+        for key, _, find, _ in FOLDERS:
             found = find(replace(settings, **{key: ""}))
             self.edits[key].setPlaceholderText(f"Automatic: {found or 'not found'}")
+            self.open_buttons[key].setEnabled(
+                (folder := find(settings)) is not None and folder.is_dir()
+            )
         proton = replace(settings, proton_dir="").find_proton()
         name = self.protons.get(proton, proton.name) if proton else "not found"
         self.proton.setItemText(0, f"Automatic: {name}")
@@ -313,7 +330,7 @@ class SettingsTab(QWidget):
     def problems(self) -> list[str]:
         found = [
             f"{label}: not a folder"
-            for key, label, _ in FOLDERS
+            for key, label, *_ in FOLDERS
             if self.edits[key].text() and not Path(self.edits[key].text()).is_dir()
         ]
         server = self.edits["server_dir"].text()

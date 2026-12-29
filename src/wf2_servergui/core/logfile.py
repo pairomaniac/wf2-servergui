@@ -4,8 +4,10 @@ import re
 from collections import Counter
 from datetime import date
 from pathlib import Path
+from typing import BinaryIO
 
 FIRST_READ = 256 * 1024
+FIRST_LOOK = 20 * 1024 * 1024  # how far back the last start is looked for
 MAX_SIZE = 10 * 1024 * 1024  # a larger log is put aside at the next start
 KEPT = 5  # old logs
 
@@ -14,11 +16,13 @@ STARTED = "Server Started"
 # Each line begins with the time. What the server says follows at once. In a chat message
 # "Chat: " and the player's name come first, so players cannot write such lines.
 TIME = re.compile(r"(?:[\d-]+ )?[\d:]+\.\d+: ")
+LAST_START = re.compile(rb"^(?:[\d-]+ )?[\d:]+\.\d+: " + re.escape(STARTING.encode()), re.M)
 LEVEL = re.compile(r"Level loaded: (.+) \(\w+\)")
 WEATHER = re.compile(r"Weather changed to (.+) \(\S+\)")
 # Only online servers log these, at their start. The first is missing if the server found itself
 # not reachable.
-REACHABLE = re.compile(r"Server (?:(is reachable)|address set to:)")
+REACHABLE = re.compile(r"Server (?:(is reachable)|address set to: *(\S*))")
+PLAYER = re.compile(r"Player (joined|left): (\d+), .* \(id: \d+\)")  # bots have other lines
 ERROR = re.compile(r"Server Error: (?:Validation Error: )?(.+)")
 # The server makes this one itself.
 NO_DEFAULT_LOOP = re.compile(r"Event loop '\S*default_loop\.becl' doesn't exist")
@@ -65,13 +69,18 @@ def _old_log(path: Path, today: date, number: int) -> Path:
     return path.with_name(f"{path.stem}-{today.isoformat()}{extra}{path.suffix}")
 
 
+def as_text(data: bytes) -> str:
+    return data.decode("utf-8", "replace").replace("\r\n", "\n")
+
+
 class LogReader:
     """Reads what has been added to the server's log since the last time.
 
     `errors` holds what the server rejected at its last start, `track` and `weather` the names of
     the current ones, as far as the log tells. `reachable` is what the server found out about
-    being reached from the internet, or None. `started` is whether the server takes commands: it
-    drops what is typed before that. None if the log does not tell.
+    being reached from the internet, or None, and `address` its address there. `players` has the
+    ids of those who are on it, or None if the log does not tell. `started` is whether the server
+    takes commands: it drops what is typed before that. None if the log does not tell.
     """
 
     def __init__(self, path: Path) -> None:
@@ -80,6 +89,8 @@ class LogReader:
         self.errors: list[str] = []
         self.track = self.weather = ""
         self.reachable: bool | None = None
+        self.address = ""
+        self.players: set[str] | None = None
         self.started: bool | None = None
         self._starting = False
 
@@ -90,18 +101,29 @@ class LogReader:
             restarted = self.position is not None and size < self.position
             first = self.position is None or restarted
             position = max(0, size - FIRST_READ) if first else self.position or 0
+            if first and position:
+                self._look_back(file, position)
             file.seek(position)
             data = file.read()
         if first and position:  # the read began in the middle of a line
             start = data.find(b"\n") + 1
             position += start
             data = data[start:]
-            self.started = True  # its start is long ago, unless a later line says otherwise
         data = data[: data.rfind(b"\n") + 1]
         self.position = position + len(data)
-        text = data.decode("utf-8", "replace").replace("\r\n", "\n")
+        text = as_text(data)
         self._follow(text)
         return text, restarted
+
+    def _look_back(self, file: BinaryIO, end: int) -> None:
+        """Follow the last start up to the line that `end` is in. The text is not shown."""
+        file.seek(max(0, end - FIRST_LOOK))
+        before = file.read(end - file.tell()) + file.readline()
+        starts = list(LAST_START.finditer(before))
+        if starts:
+            self._follow(as_text(before[starts[-1].start() :]))
+        else:
+            self.started = True  # its start is long ago, unless a later line says otherwise
 
     def _follow(self, text: str) -> None:
         """Remember what the lines tell. A new start forgets what was before it."""
@@ -115,10 +137,15 @@ class LogReader:
                 self.weather = match[1]
             elif self._starting and (match := REACHABLE.match(line)):
                 self.reachable = bool(self.reachable or match[1])
+                self.address = match[2] or self.address
+            elif self.players is not None and (match := PLAYER.fullmatch(line)):
+                (self.players.add if match[1] == "joined" else self.players.discard)(match[2])
             if line == STARTING:
                 self.errors = []
                 self.track = self.weather = ""
                 self.reachable = None
+                self.address = ""
+                self.players = set()
                 self.started = False
                 self._starting = True
             elif line == STARTED:

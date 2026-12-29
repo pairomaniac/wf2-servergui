@@ -1,7 +1,12 @@
-"""This computer's address in the local network, and its ports."""
+"""This computer's addresses, and its ports."""
 
 import errno
 import socket
+from http.client import HTTPException
+from ipaddress import IPv4Address
+from urllib.request import urlopen
+
+ASKED = "checkip.amazonaws.com"  # answers with the address that the question came from
 
 
 def local_address() -> str:
@@ -16,6 +21,15 @@ def local_address() -> str:
     except OSError:
         return ""
     return "" if address.startswith(("127.", "0.")) else address
+
+
+def public_address() -> str:
+    """The one that others on the internet see. Empty if the service does not answer."""
+    try:
+        with urlopen(f"https://{ASKED}", timeout=10) as answer:
+            return str(IPv4Address(answer.read(64).decode("ascii").strip()))
+    except (OSError, HTTPException, ValueError):
+        return ""
 
 
 def port_in_use(port: int) -> bool:

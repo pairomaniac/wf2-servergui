@@ -59,7 +59,7 @@ def test_generate_a_new_event_loop(window, editing, save_dir, monkeypatch):
     errors = []
     monkeypatch.setattr(QMessageBox, "critical", lambda *text: errors.append(text[-1]))
     editing.create(None)  # the unsaved one has the name already
-    assert errors == ["mix exists already."] and not (save_dir / "mix.becl").exists()
+    assert "mix exists already." in errors[0] and not (save_dir / "mix.becl").exists()
     page.use_button.click()
     window.save_button.click()
     saved = json.loads((save_dir / "mix.becl").read_text())["events"]
@@ -135,7 +135,7 @@ def test_changes_while_the_generator_is_open(window, editing, save_dir, processe
     window.reload()
 
     generate(lambda: (save_dir / "mix.becl").write_text('{"events": []}'))
-    assert errors.pop() == "mix exists already." and not window.dirty
+    assert "mix exists already." in errors.pop() and not window.dirty
     (save_dir / "mix.becl").unlink()
     window.reload()
 

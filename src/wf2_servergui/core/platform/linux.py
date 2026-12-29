@@ -59,6 +59,11 @@ def processes(proc: Path = Path("/proc")) -> Iterator[tuple[int, list[str]]]:
             yield int(entry.name), command.decode("utf-8", "replace").split("\0")
 
 
+def process_arguments(pid: int) -> list[str]:
+    """processes() has them already."""
+    return []
+
+
 def split_arguments(text: str) -> list[str]:
     return shlex.split(text)
 

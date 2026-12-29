@@ -42,7 +42,7 @@ from .cups_page import CupsPage
 from .generator_dialog import GeneratorDialog
 from .keys import DELETE, ENTER, on_key
 from .loops_page import LoopsPage
-from .plain import plain
+from .plain import headed, plain
 from .presets import stored
 from .race_page import RacePage
 from .reorder import TIP, Reorder
@@ -448,7 +448,7 @@ class EventsTab(QWidget):
             self.check_name(name.strip())
             create_loop(self.save_dir, name.strip(), source)
         except (OSError, ValueError) as error:
-            QMessageBox.critical(self, "Not created", plain(str(error)))
+            QMessageBox.critical(self, "Not created", headed("Not created", str(error)))
             return ""
         name = name.strip()
         self.show_new_loop(name)
@@ -628,7 +628,7 @@ class EventsTab(QWidget):
                 loop = EventLoop(loop_path(self.save_dir, name), {"events": []})
                 loop.strict = self.config.strict
         except (OSError, ValueError) as error:
-            QMessageBox.critical(self, "Not generated", plain(str(error)))
+            QMessageBox.critical(self, "Not generated", headed("Not generated", str(error)))
             return
         count = 0 if plan.replace else len(loop.items)
         before = loop.get(count - 1, "track") if count else ""

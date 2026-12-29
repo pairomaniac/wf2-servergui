@@ -4,6 +4,7 @@ import shutil
 import sys
 import threading
 import time
+from io import BytesIO
 
 import pytest
 from helpers import (
@@ -54,7 +55,7 @@ from wf2_servergui.core import (
 from wf2_servergui.core.cars import ALL
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, SINGLES
-from wf2_servergui.ui import main_window, theme
+from wf2_servergui.ui import addresses, main_window, theme
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.error_window import ErrorReporter
 from wf2_servergui.ui.main_window import MainWindow
@@ -265,6 +266,171 @@ def test_force_stop_asks_first(window, processes, monkeypatch):
     assert killed == [5]
 
 
+def log_lines(window, save_dir, *lines):
+    """What a server has logged since its start."""
+    log = save_dir / "server.log"
+    with log.open("a", encoding="utf-8") as file:
+        file.write(START + "".join(f"20:13:14.874: {line}\n" for line in lines))
+    window.config.net["log file name"] = "server.log"
+    window.config.save(lambda: False)
+    window.reload()
+
+
+JOINED = [f"Player joined: {n}, Some, one (id: {ID + n})" for n in (7, 9)]
+
+
+def test_stop_and_restart_ask_when_somebody_is_on_the_server(
+    window, processes, save_dir, monkeypatch
+):
+    button = QMessageBox.StandardButton
+    asked, commands, answers = [], [], [button.Cancel, button.Cancel, button.Yes]
+    monkeypatch.setattr(
+        QMessageBox, "warning", lambda *values: asked.append(values[2]) or answers.pop(0)
+    )
+    monkeypatch.setattr(control, "send", lambda folder, text: commands.append(text))
+    log_lines(window, save_dir, "Server Started", *JOINED)
+    processes.append((5, [SERVER, "--server"]))
+    window.poll()
+    assert "Running (online) · 2 players" in window.state.text()
+    window.stop_button.click()
+    window.restart_button.click()
+    assert window.stopping_since is None and window.restart_mode is None and not commands
+    window.stop_button.click()
+    wait_until(lambda: commands == ["shutdown"])
+    assert len(asked) == 3 and all("2 players are on it" in text for text in asked)
+
+
+def test_restart(window, processes, save_dir, errors, monkeypatch):
+    """In the mode that the server ran in, not the one that is chosen for the next start."""
+    started, commands = [], []
+    monkeypatch.setattr(
+        control, "start", lambda settings: started.append(settings.mode) or FakeProcess()
+    )
+    monkeypatch.setattr(control, "send", lambda folder, text: commands.append(text))
+    log_lines(window, save_dir, "Server Started")
+    assert load_settings().mode == "local"
+    processes.append((5, [SERVER, "--server"]))
+    window.poll()
+    assert not window.restart_button.isHidden() and window.kill_button.isHidden()
+    window.server.name.textEdited.emit("New")
+    assert not window.restart_button.isEnabled()  # it would lose that
+    window.reload()
+    window.restart_button.click()
+    wait_until(lambda: commands == ["shutdown"])
+    window.poll()
+    assert "Restarting" in window.state.text() and not started
+    assert window.restart_button.isHidden() and not window.kill_button.isHidden()
+    processes.clear()
+    window.poll()
+    window.poll()
+    assert started == ["online"] and "Starting" in window.state.text()
+    assert load_settings().mode == "local" and window.crashed.isHidden() and not errors
+
+
+@pytest.mark.parametrize("how", ["force", "failed"])
+def test_no_restart_after(window, console, processes, errors, monkeypatch, how):
+    started = []
+    monkeypatch.setattr(control, "start", lambda settings: started.append(1) or FakeProcess())
+    monkeypatch.setattr(QMessageBox, "warning", lambda *_: QMessageBox.StandardButton.Yes)
+    monkeypatch.setattr(control, "kill", lambda _: None)
+
+    def fail(folder, text):
+        raise control.ControlError("no console")
+
+    if how == "failed":
+        monkeypatch.setattr(control, "send", fail)
+    window.restart_button.click()
+    if how == "failed":
+        wait_until(lambda: errors)
+    assert not window.kill_button.isHidden()  # it is needed then
+    window.kill_button.click()
+    processes.clear()
+    window.poll()
+    assert not started and "Stopped" in window.state.text()
+
+
+@pytest.fixture
+def copied(monkeypatch):
+    found = []
+
+    class Clipboard:
+        setText = found.append  # noqa: N815
+
+    monkeypatch.setattr(addresses.QGuiApplication, "clipboard", Clipboard)
+    monkeypatch.setattr(network, "local_address", lambda: "192.168.1.5")
+    return found
+
+
+def test_addresses_of_a_local_server(window, processes, save_dir, copied, monkeypatch):
+    """Its public address is looked up only when the user wants it."""
+    asked, answers = [], ["", "192.0.2.7"]
+    monkeypatch.setattr(network, "public_address", lambda: asked.append(1) or answers.pop(0))
+    window.resize(1200, 800)
+    bar = window.addresses
+    log_lines(window, save_dir, "Server Started")
+    assert bar.isHidden()
+    processes.append((5, [SERVER, "--local-server"]))
+    window.poll()
+    assert bar.local_text.text() == "192.168.1.5:30100" and not bar.isHidden()
+    bar.copy_local.click()
+    assert copied == ["192.168.1.5:30100"] and not asked
+    bar.show_button.click()
+    wait_until(lambda: not bar.looking)
+    assert "did not answer" in window.changes.text() and bar.show_button.text() == "Show"
+    bar.copy_public.click()
+    wait_until(lambda: len(copied) == 2)
+    assert copied[1] == "192.0.2.7:30100" and len(asked) == 2
+    assert "192.0" not in window.changes.text() + bar.public_text.text() + bar.public_text.toolTip()
+    bar.show_button.click()
+    assert bar.public_text.text() == "192.0.2.7:30100" and bar.show_button.text() == "Hide"
+    window.poll()
+    assert bar.public_text.text() == "192.0.2.7:30100"
+    bar.show_button.click()
+    assert "192.0" not in bar.public_text.text() and len(asked) == 2
+    processes.clear()
+    window.poll()
+    assert not bar.address() and bar.isHidden()
+
+
+def test_addresses_of_an_online_server(window, processes, save_dir, copied, monkeypatch):
+    monkeypatch.setattr(network, "public_address", lambda: pytest.fail("the log tells it"))
+    bar = window.addresses
+    log_lines(window, save_dir, "Server address set to: 192.0.2.1:30100", "Server Started")
+    processes.append((5, [SERVER, "--server"]))
+    window.poll()
+    log_lines(window, save_dir, "Server address set to: 192.0.2.1:30100", "Server Started")
+    window.poll()
+    bar.copy_public.click()
+    window.config.net["public address"] = "name.example.com:12345"  # of a tunnel
+    window.refresh()
+    bar.copy_public.click()
+    assert copied == ["192.0.2.1:30100", "name.example.com:12345"]
+    window.resize(720, 540)
+    QApplication.processEvents()
+    assert window.logo.isHidden() and "Running" in window.state.text()
+    assert bar.public_text.isHidden() and not bar.copy_public.isHidden()
+
+
+@pytest.mark.parametrize("answer", ["192.0.2.7\n", "<html>", ""])
+def test_public_address(monkeypatch, answer):
+    monkeypatch.setattr(network, "urlopen", lambda *_, **__: BytesIO(answer.encode()))
+    assert network.public_address() == ("192.0.2.7" if "192" in answer else "")
+
+
+def test_a_missing_event_loop_does_not_cost_the_default_one(window, save_dir, monkeypatch):
+    """The server writes its own default_loop then."""
+    monkeypatch.setattr(control, "start", lambda _: FakeProcess())
+    old = (save_dir / "default_loop.becl").read_bytes()
+    assert "does not exist" not in window.notice.text()
+    window.config.game["event loop name"] = "gone"
+    window.config.save(lambda: False)
+    window.reload()
+    assert "The event loop gone does not exist" in window.notice.text()
+    window.start_button.click()
+    (kept,) = backups(save_dir, "default_loop.becl")
+    assert kept.read_bytes() == old
+
+
 def test_start_button_is_as_wide_when_disabled(window):
     """It kept the narrower width of its disabled state, which cut the text."""
     theme.apply(QApplication.instance(), False)
@@ -434,6 +600,8 @@ def test_stop_buttons_are_red(window, styled, processes):
     """Also that they stand out from the bar and that their text can be read."""
     processes.append((5, [SERVER]))
     window.poll()
+    window.stop_failed = True  # else there is no Force stop
+    window.refresh()
     QApplication.processEvents()
     picture = window.grab()
     image, ratio = picture.toImage(), picture.devicePixelRatio()
@@ -694,7 +862,7 @@ def test_reachable(window, save_dir, processes):
     with log.open("a", encoding="utf-8") as file:
         file.write(f"{start}{time}Server is reachable from public network.\n")
     window.poll()
-    assert "Reachable from the internet" in window.state.text()
+    assert "Reachable" in window.state.text()
     with log.open("a", encoding="utf-8") as file:
         file.write(f"{start}{time}Server address set to: 192.0.2.1:30100\n")
     window.poll()
@@ -746,7 +914,7 @@ def test_each_notice_has_its_own_row_and_problems_come_first(window):
     rows = (*window.notice.rows, *window.news.rows)
     shown = [row for row in rows if not row.isHidden()]
     assert [row.objectName() for row in shown] == ["problem", "notice"]
-    assert "Problem 1" in shown[0].label.text() and "ids are shown" in shown[1].label.text()
+    assert "Problem 1" in shown[0].text and "ids are shown" in shown[1].text
 
 
 def test_the_foot_says_what_a_running_server_takes(window, processes):
@@ -1265,6 +1433,7 @@ def test_text_from_files_is_never_html(window, cups, save_dir, monkeypatch):
     shown = []
     monkeypatch.setattr(QMessageBox, "critical", lambda *values: shown.append(values[-1]))
     window.show_error("Title", bad)
+    assert "<b>Title</b>" in shown[0]
     assert "&lt;img" in shown[0] and "<img" not in shown[0]
 
 
@@ -1273,16 +1442,16 @@ def test_port_in_use_is_explained(window, processes, monkeypatch):
     window.config.net["game port"] = 30100
     window.start_errors = ["Failed to start server!"]
     window.refresh()
-    assert "UDP port 30100 is in use" in window.reported.label.text()
+    assert "UDP port 30100 is in use" in window.reported.text
     window.start_errors = ["Something else"]
     window.refresh()
-    assert "in use" not in window.reported.label.text()
+    assert "in use" not in window.reported.text
     window.start_errors = ["Failed to start server!"]
     processes.append((5, [SERVER]))  # then it may be the server's own
     window.poll()
     window.start_errors = ["Failed to start server!"]
     window.refresh()
-    assert "in use" not in window.reported.label.text()
+    assert "in use" not in window.reported.text
 
 
 def test_closing_during_a_download_asks(window, monkeypatch):
@@ -1329,7 +1498,7 @@ def test_server_that_stops_by_itself(window, processes, code, shown):
     processes.clear()
     window.poll()
     assert window.crashed.isHidden() is not shown
-    assert (f", with code {code}." in window.crashed.label.text()) == (code is not None)
+    assert (f", with code {code}." in window.crashed.text) == (code is not None)
     processes.append((6, [SERVER]))
     window.poll()
     assert window.crashed.isHidden()

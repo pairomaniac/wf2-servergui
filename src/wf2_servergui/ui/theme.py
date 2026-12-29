@@ -36,6 +36,7 @@ LIGHT = {
     "chosen": "#e3edf4",
     "notice": "#f7e3c1",
     "notice_text": "#4a3208",
+    "notice_edge": "#c98a2b",
 }
 DARK = {
     "window": "#1c2024",
@@ -65,6 +66,7 @@ DARK = {
     "chosen": "#2d4356",
     "notice": "#4a3a20",
     "notice_text": "#f5dcb2",
+    "notice_edge": "#a87a35",
 }
 USUAL_HEIGHT = 18  # of a line of text, in pixels
 SIZES = {  # in the style sheet. The last two are how round the corners are
@@ -76,8 +78,11 @@ symbols: dict[str, str] = {}  # their addresses
 STYLE = """
 #bar {{ background: {bar}; }}
 #bar QLabel {{ color: #ffffff; }}
-#notice, #problem {{ background: {notice}; border-left: 4px solid {notice}; }}
-#problem {{ border-left-color: {danger}; }}
+#notice, #problem {{
+    background: {notice}; border: 1px solid {notice_edge}; border-left: 4px solid {notice_edge};
+    border-radius: {round}px;
+}}
+#problem {{ border-color: {danger}; }}
 #notice QLabel, #problem QLabel {{ color: {notice_text}; }}
 #panel {{ background: {panel}; border: 1px solid {border}; border-radius: {round}px; }}
 #bottom {{ border-top: 1px solid {border}; }}
@@ -228,7 +233,11 @@ QPushButton#choice {{ background: {input}; padding: 6px 4px; }}
 QPushButton#choice:checked {{ background: {chosen}; border-color: {focus}; color: {link}; }}
 QPushButton#choice:focus {{ border: 2px solid {focus}; padding: 5px 3px; }}
 QPushButton#choice:disabled {{ color: {disabled}; border-color: {border}; }}
-QPushButton#cross {{ padding: 6px 0; }}
+QPushButton#cross {{
+    background: transparent; border-color: transparent; color: {notice_text}; padding: 2px 0;
+}}
+QPushButton#cross:hover {{ border-color: {notice_text}; }}
+QPushButton#cross:focus {{ border-color: {focus}; }}
 QPushButton#danger:enabled {{ border-color: {danger}; }}
 QPushButton#danger:enabled:focus {{ border: 2px solid {danger}; padding: 5px 15px; }}
 #bar QPushButton, #bar QComboBox {{
@@ -246,6 +255,9 @@ QPushButton#danger:enabled:focus {{ border: 2px solid {danger}; padding: 5px 15p
 #bar QPushButton#stop:enabled:focus, #bar QPushButton#force:enabled:focus {{
     border: 2px solid #ffffff; padding: 5px 15px;
 }}
+#bar QPushButton#small {{ background: transparent; padding: 0 5px; }}
+#bar QPushButton#small:hover {{ background: rgba(255, 255, 255, 60); }}
+#bar QPushButton#small:focus {{ border-color: #ffffff; }}
 #bar QComboBox::down-arrow {{ image: url({down_bar}); }}
 #bar QComboBox QAbstractItemView {{ background: {base}; color: {text}; }}
 QPushButton#primary:enabled {{ background: #f2a942; color: #2a1c08; border-color: #c97f1e; }}
@@ -257,6 +269,7 @@ QPushButton#primary:enabled:focus {{ border: 2px solid #8a5410; padding: 5px 15p
 # Lines on a square of 12 by 12. A style sheet takes its symbols only from files.
 SHAPES = {
     "check": [[(2, 6.5), (5, 9.5), (10, 3)]],
+    "copy": [[(4, 4), (11, 4), (11, 11), (4, 11), (4, 4)], [(8, 1), (1, 1), (1, 8)]],
     "down": [[(2, 4), (6, 8), (10, 4)]],
     "minus": [[(2, 6), (10, 6)]],
     "plus": [[(2, 6), (10, 6)], [(6, 2), (6, 10)]],
@@ -265,6 +278,7 @@ SHAPES = {
 SYMBOLS = {  # name in the style sheet: shape, colour
     "check": ("check", "#ffffff"),
     "check_off": ("check", "disabled"),
+    "copy": ("copy", "#ffffff"),
     "down": ("down", "muted"),
     "down_off": ("down", "disabled"),
     "down_bar": ("down", "#ffffff"),
@@ -273,7 +287,7 @@ SYMBOLS = {  # name in the style sheet: shape, colour
     "minus_off": ("minus", "disabled"),
     "plus": ("plus", "muted"),
     "plus_off": ("plus", "disabled"),
-    "warning": ("warning", "warn"),  # these two are not in the style sheet
+    "warning": ("warning", "warn"),  # the warnings and copy are not in the style sheet
     "warning_selected": ("warning", "#ffb55c"),
 }
 folder: TemporaryDirectory | None = None  # of the symbols, removed when the app ends
