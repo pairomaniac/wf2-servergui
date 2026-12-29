@@ -166,7 +166,7 @@ A race as the server saves it with `eventloop save` (U, build 385103):
   the key it is sequential. Any other value, also an empty one, lower case or a number, makes the server refuse the
   whole file ("Invalid value ... attr=collecting order"). At the start it then used its default loop, and after
   `eventloop load` it stayed on the old one. The command `collectingOrder` takes 0 to 3 in the order above. 4 gave
-  sequential. What each order looks like to a player has not been seen.
+  sequential. The user played the orders that the app offers, and they look as their names say (U, 2026-12-29).
 - Rule flags that the server kept (U, build 385103): `disable car resets`, `disable tuning`, `disable upgrades`,
   `disable wrong way limiter`, `disable class a` to `d`, `disable special vehicles`, `disable off-board camera`.
   It dropped `disable off board camera` and `disable mechanical particle effects`.
@@ -328,7 +328,7 @@ No RCON or network control. Commands are typed into the server's console.
 | `event`, `rules`, `print_config`, `players`, `status`, `version` | Print state |
 | `name TEXT`, `description TEXT` | Print or set. `disabled` is taken as a text, so they cannot be emptied (U) |
 | `password TEXT` | Answers `Password set to 'TEXT'`; without a text, `Password is set.` (U). Not tried with a player joining |
-| `race_end` | Without a race: "can't be executed: Race not started!" (U). Not tried during a race |
+| `race_end` | Without a race: "can't be executed: Race not started!" (U). During a race it ends the race (U, 2026-12-29, tried by the user) |
 
 Settings changed from the console, on local servers without players (U, build 385103, 2026-12-28):
 

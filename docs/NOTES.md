@@ -144,8 +144,8 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
   `disabled` as password, half seconds and lines that are too long for the console (FORMATS.md).
 - The password is masked in the Log tab. It is an argument of the console helper, so other programs on this computer can
   see it for about a second. The same goes for `password` typed in the Log tab.
-- *Current race…* has *End race…*, which sends `race_end` after a question. Tried only without a race: the server refuses
-  and the app shows its reason.
+- *Current race…* has *End race…*, which sends `race_end` after a question. The user tried it during a race on
+  29 December 2026, and it worked. Without a race the server refuses and the app shows its reason.
 
 ## Unexpected errors
 
@@ -175,7 +175,7 @@ the installed one (`core/steamcmd.py`).
   the text says to press the button once.
 - It keeps its files in a home folder of its own, so nothing is written to `~/Steam`.
 - The app does not update a server that Steam installed. *Open Steam* opens `steam://open/downloads`. That link is from
-  the Valve Developer Community's wiki and has not been tried. Only that button opens Steam, never the app itself.
+  the Valve Developer Community's wiki. The user tried the button and an update on 29 December 2026, and both worked. Only that button opens Steam, never the app itself.
 - The message goes away when the installed build changes.
 - The user tried it on Windows on 29 December 2026, and it worked. The Windows SteamCMD does not start under Proton, so
   it cannot be checked on Linux.
@@ -216,7 +216,8 @@ On Windows, compare the full path of each process. If only the file name is know
 - *Waypoint order* is `collecting order`. It has the place of *Runners* and is shown for a Waypoint Race. `Collecting None`
   is not offered, but kept if a file has it. A value that the server does not know stops the save, because the server then
   reads nothing of the file. The field is then shown for other race types too, except Chase. *Current race…* does not have
-  it: `collectingOrder` was not tried while cars were driving.
+  it: `collectingOrder` was not tried while cars were driving. The user saw the orders in the game on 29 December 2026,
+  and they were as expected.
 - *Apply to all races* copies one field, or all but the track and race type. Unknown flags stay in their race.
   They are named under *Allowed*.
 - The race types on offer are the ones that the track's file allows (FORMATS.md, *Event*). The file of a racing or derby
@@ -397,12 +398,7 @@ Both are in the README. The user postponed them on 29 December 2026.
 To look into: a memory leak in the server, which the README of `olawton/wreckfest-2-egg` calls known. It suggests a
 restart each day. Measure it first. If it is there, a restart at a set time would help. The user set this aside for now.
 
-Not tried yet:
-
-- a full lobby, and a tunnel;
-- *End race…* during a race;
-- what each waypoint order looks like to a player;
-- *Open Steam*, and a real update of the server.
+Not tried yet: a full lobby, and a tunnel.
 
 Left as it is on purpose: creating or deleting an event loop and resetting the cups do not check again for a running
 server when they write. It matters only if the server is started elsewhere while the question is open.
