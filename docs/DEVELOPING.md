@@ -122,8 +122,8 @@ window. The window saves, and talks to the server.
   - `hard-test`: random plans and random clicks, and text that is cut off. Run it after larger changes.
   - `try-live`: the real window with a throwaway server, on Linux with Steam and Proton. Run it after changes to
     starting, stopping, saving or the console.
-  - `audit`: what to check in a review of the whole project. `facts.py` looks for old versions, known holes, secrets and
-    dead links. `alone.sh` runs each test file by itself with the font of GitHub's Ubuntu.
+  - `audit`: a review of the whole project. `run.sh` does all that needs no server in about a minute: old versions, secrets,
+    files of the last release, a full disk, two windows, only a keyboard, and code that is broken on purpose.
   - `release`: the steps of a release and a check of what was published.
 
 ## Mistakes to avoid

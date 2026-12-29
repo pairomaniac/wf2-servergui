@@ -141,8 +141,26 @@ def links() -> None:
     say(not bad, f"{len(where)} links asked, {len(bad)} without an answer")
 
 
+def names() -> None:
+    """A button that was renamed since the last release, and has its old name in the README."""
+
+    def plain(code: str) -> str:
+        return re.sub(r'"\s*\n\s*f?"', "", code).replace("&&", "&").lower()
+
+    last = git("tag", "--sort=-v:refname").split()[0]
+    paths = git("ls-tree", "-r", "--name-only", last, "src").splitlines()
+    old = plain("\n".join(git("show", f"{last}:{path}") for path in paths if path.endswith(".py")))
+    now = plain("\n".join(path.read_text("utf-8") for path in (REPO / "src").rglob("*.py")))
+    readme = (REPO / "README.md").read_text("utf-8")
+    bold = {" ".join(name.split()) for name in re.findall(r"\*\*(?=\S)([^*]+)(?<=\S)\*\*", readme)}
+    left = sorted(name for name in bold if (key := name.strip(" .:…").lower()) in old
+                  and key not in now)
+    say(not left, f"{len(bold)} names in the README. In {last} but gone since: "
+                  f"{', '.join(left) or 'none'}")
+
+
 def main() -> None:
-    for check in (python, packages, actions, secrets, helper, links):
+    for check in (python, packages, actions, secrets, helper, links, names):
         print(f"\n{check.__name__}")
         try:
             check()
