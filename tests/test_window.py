@@ -28,8 +28,8 @@ from helpers import (
     wait_until,
 )
 from PySide6 import QtGui
-from PySide6.QtCore import QObject, QPoint, QPointF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QImage
+from PySide6.QtCore import QEvent, QObject, QPoint, QPointF, Qt, QTimer, Signal
+from PySide6.QtGui import QColor, QHelpEvent, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QAbstractSpinBox,
@@ -56,7 +56,7 @@ from wf2_servergui.core import (
 from wf2_servergui.core.cars import ALL
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, SINGLES
-from wf2_servergui.ui import addresses, main_window, theme, updates
+from wf2_servergui.ui import addresses, main_window, section, theme, updates
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.error_window import ErrorReporter
 from wf2_servergui.ui.main_window import MainWindow
@@ -1203,13 +1203,20 @@ def test_unreachable_names_this_computer(window, monkeypatch):
     assert window.unreachable_text().endswith("to this computer.")
 
 
-def test_a_long_name_in_a_dropdown_ends_in_an_ellipsis(window):
+def test_a_long_name_in_a_dropdown_ends_in_an_ellipsis(window, monkeypatch):
+    tips = []
+    monkeypatch.setattr(section.QToolTip, "showText", lambda _at, text, _of: tips.append(text))
     box = Dropdown(window)
+    hover = QHelpEvent(QEvent.Type.ToolTip, QPoint(5, 5), QPoint(5, 5))
     box.addItems(["Oval", "Scrapyard Waypoint Race"])
     box.resize(130, 30)
     assert box.shown_text() == "Oval"
+    QApplication.sendEvent(box, hover)
+    assert not tips  # all of it is there to read
     box.setCurrentIndex(1)
     assert box.shown_text().endswith("…")
+    QApplication.sendEvent(box, hover)
+    assert len(tips) == 1 and "Scrapyard Waypoint Race" in tips[0]
     assert not box.grab().isNull()
 
 

@@ -4,25 +4,26 @@
 
 # Wreckfest 2 ServerGUI
 
-Sets up and runs a *Wreckfest 2* dedicated server from a window instead of
-four JSON files and a console.
+Set up and run a *Wreckfest 2* dedicated server without editing files or typing
+commands.
 
-- Pick tracks by name and build event loops and cups, or let the app generate them.
-- Keep your own presets for rules, cars and points.
-- Import event loops and cups that others have made.
-- Hand out roles and bans, and kick players.
-- Start the server, and change the track, weather and rules while people are on it.
-- Get told about new versions of the server and the app.
-- Go back to an older version of any file.
+- **Events** - pick tracks by name and build event loops and cups, or let the app
+  generate the loops.
+- **Sharing** - import event loops, cups and presets that others have made.
+- **While it runs** - change the track, weather and rules with people on the server.
+- **Players** - see who is on, kick, ban and hand out roles.
+- **Safe to try** - each save keeps a backup that you can go back to.
+- **Up to date** - tracks, cars and weathers are read from your installed server.
+  When an update adds new ones, they usually show up without a new version of the app.
 
 Runs on Windows 10 and 11 and on Linux through Steam and Proton. You need
 the free dedicated server but not the game.
 
 <img src="assets/readme/event-loop.png" alt="The Events tab: a 44-race event loop with the second race open for editing" width="100%" />
 
-**Work in progress.** It has been used with real servers on Windows and Linux
-but not with a full lobby yet. [Reporting a bug](#reporting-a-bug) says what
-helps. This page is about the newest code. The latest release can lack some of it.
+**Work in progress.** Used with real servers on Windows and Linux, but not with a
+full lobby yet. [Reporting a bug](#reporting-a-bug) says what helps. This page
+follows the newest code, so the latest release can lack some of it.
 
 <h4 align="center">
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
