@@ -26,6 +26,7 @@ helps. This page is about the newest code. The latest release can lack some of i
 
 <h4 align="center">
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
+  <a href="#updates">Updates</a> &nbsp;·&nbsp;
   <a href="#virus-warnings">Virus warnings</a> &nbsp;·&nbsp;
   <a href="#events">Events</a> &nbsp;·&nbsp;
   <a href="#cups">Cups</a> &nbsp;·&nbsp;
@@ -49,9 +50,6 @@ On Windows you can also do it **without Steam**. No account is needed:
 1. Press **Install without Steam** in the app and choose a folder.
 2. Wait for the download. It is about 2.5 GB.
 3. Press **Start server** once so that the server writes its files.
-
-To update that server later, stop it and press **Update server** under
-**Settings**.
 
 **Windows** - download `wf2-servergui-*-win.zip` from the
 [latest release](https://github.com/pairomaniac/wf2-servergui/releases/latest).
@@ -96,27 +94,29 @@ An **Online** server tests this itself when it starts. The top bar then says
 Windows asks about the firewall when the server first starts. Allow both
 private and public networks if you are not sure which one yours is.
 
-<p align="center">
-  <img src="assets/readme/server.png" alt="The Server tab with name, password, port, lobby timers, flags and ban policy" width="80%" />
-</p>
+<img src="assets/readme/server.png" alt="The Server tab with name, password, port, lobby timers, flags and ban policy" width="100%" />
 
-## App updates
+## Updates
 
-The app asks GitHub for the newest release when it opens. If there is one, the
-**Settings** tab is named **Settings (update)** and **About** there has a link.
-It sends nothing about you or your server. You download and install the new
-version yourself.
+The app looks for new versions of itself and of the server each time it opens.
+What it finds is on the **Settings** tab.
 
-## Server updates
+### The app
 
-**Check for updates** under **Settings** asks Steam for the newest version of
-the server. It uses Valve's SteamCMD, which needs no account. The app downloads
-it the first time, after asking you. It takes about 260 MB.
+<img src="assets/readme/app-update.png" alt="The About section of the settings, with a newer version and a button for its download page" width="100%" />
 
-From then on the app checks each time it opens. That takes a few seconds in the
-background. The **Settings** tab says when it last checked and whether there is a
-new version. Stop the server to update it: Steam does that itself, or press
-**Update server** if you installed it without Steam. The app never opens Steam by itself.
+You download and install a new version yourself. The app asks GitHub for the
+newest release and sends nothing about you or your server.
+
+### The server
+
+<img src="assets/readme/server-update.png" alt="The Server version section of the settings, with a newer build and the buttons Open Steam and Check for updates" width="100%" />
+
+Press **Check for updates** once to turn this on. The app asks you and then
+downloads Valve's SteamCMD, about 260 MB. It needs no account.
+
+Stop the server before you update it. Steam installs the update. If you
+installed the server without Steam, press **Update server**.
 
 ## Virus warnings
 
@@ -134,114 +134,75 @@ the one to run. **+** beside **Event loops** makes an empty one.
 
 ### Races
 
-To add races, press **Add races** or open **Tracks**. It lists every layout, and
-you can show only those that allow a race type. Select one or more, press
-**Add to** and choose the event loop. With none selected, all in the list are
-added. New races take their rules from the last one in that loop.
-
 <p align="center">
-  <img src="assets/readme/add-to.png" alt="The Tracks page with three Suicide Racing layouts selected and the Add to menu open" width="560" />
+  <img src="assets/readme/add-to.png" alt="The list of tracks with three layouts selected and the Add to menu open" width="49.5%" />
+  <img src="assets/readme/apply-to-all.png" alt="The menu of a race with Apply to all races open" width="49.5%" />
 </p>
 
-Drag a race to move it, or press Alt+Up and Alt+Down. **Shuffle** puts the races
-in a random order. Hold Shift to select several races, and **Duplicate** or
-**Remove** them together. Press F1 for all keys.
+**Add races** opens the list of tracks. Select one or more, press **Add to** and
+choose the event loop.
 
-Select a race to change it on the right. You can set:
-
-- the track and race type
-- laps and time limit
-- the number of cars and bots
-- which cars the bots drive
-- allowed cars and car classes
-- damage and car reset delay
-- whether to allow upgrades, tuning, car resets and the outside camera
-- how many of the cars are runners in Chase
-- the waypoint order in a Waypoint Race: sequential, random or free
-
-<p align="center">
-  <img src="assets/readme/apply-to-all.png" alt="The menu of a race with Apply to all races open" width="344" />
-  <img src="assets/readme/allowed-cars.png" alt="The window for allowed cars, with two cars ticked as banned" width="330" />
-</p>
-
-**Apply to all races** in the **⋯** menu beside **Remove** copies a setting to
+Select a race to change its track, race type, laps, time limit, cars, bots,
+damage and rules. **Apply to all races** in its **⋯** menu copies a setting to
 the rest of the loop.
 
-If a loop from an older server has bot cars that the server no longer knows, a
-note says so. **Update names** corrects them.
+Drag a race to move it. **Shuffle** puts them all in a random order. Press F1
+for the keyboard shortcuts.
 
 ### Presets
 
 <p align="center">
-  <img src="assets/readme/presets.png" alt="The menu of a race with its presets open. The one in use is ticked" width="344" />
+  <img src="assets/readme/presets.png" alt="The menu of a race with its presets open. The one in use is ticked" width="49.5%" />
+  <img src="assets/readme/allowed-cars.png" alt="The window for allowed cars. The two ticked ones are banned, and that is saved as a preset" width="49.5%" />
 </p>
 
 Presets keep settings that you want to use again. There are three kinds:
 
-- **A race's settings** - all but the track, race type and weather. They are in
-  the race's **⋯** menu.
+- **A race's settings** - in the race's **⋯** menu.
 - **Allowed cars** - in the window for cars.
 - **Points of a cup** - in the window for points.
 
-A preset in use has its name on the buttons and in the list of races, until you
-change something.
+The name of a preset in use is on the buttons and in the list of races.
 
 ### Generate
 
 <img src="assets/readme/generator.png" alt="The window that generates races: how many of each type, the order, the rules and the ticked tracks" width="100%" />
 
 **Generate** makes the races for you. Choose how many of each type you want,
-tick the tracks and pick the order: mixed, random or one race type after
-another. **Mixed** spreads the special race types evenly over the loop. Every
-track is used before one comes again. The laps are the ones from `default_loop`
-or the server's cups, and you can change them. Nothing is saved until you press
-**Save**.
+tick the tracks and pick the order. **Mixed** spreads the special race types
+evenly over the loop. Nothing is saved until you press **Save**.
 
 ### Import, copy and reset
 
-**Import** takes files from a friend or another tool. Select **Event loops** or
-**Cups** on the left to see the button. It opens:
+Select **Event loops** or **Cups** on the left to see **Import**. It opens:
 
 - `.becl` files with event loops
-- `.ccnl` files with cups, and their event loops if they are in the same folder
+- `.ccnl` files with cups
 - `presets.json` from an export of this app
 
 **Copy** in the **⋯** menu makes a second one from the loop you are looking at.
-**Reset** brings back what comes with the server. You find it in the **⋯** menu
-of `default_loop` and of the **Cups** heading.
+**Reset** in the **⋯** menu of `default_loop` and of **Cups** brings back what
+comes with the server.
 
 ## Cups
 
-<img src="assets/readme/cup.png" alt="A cup with its races, points and banned cars" width="100%" />
-
-A cup is an event loop with points. You can set:
-
-- the start order
-- the points for each position and the bonuses
-- the multiplier for the last race
-- whether bots score
-- which cars are allowed or banned
-
 <p align="center">
-  <img src="assets/readme/points.png" alt="The window for points, with a number for each of the 24 positions and a preset in use" width="387" />
+  <img src="assets/readme/cup.png" alt="The settings of a cup, with its races, start order and points" width="49.5%" />
+  <img src="assets/readme/points.png" alt="The window for points, with a number for each of the 24 positions" width="49.5%" />
 </p>
 
-**+** beside **Cups** makes a new cup. Drag the cups to change their order, or
-use **Move up** and **Move down** in the **⋯** menu. The server takes nine cups
-at most.
+A cup is an event loop with points. You can set the start order, the points and
+bonuses, whether bots score, and which cars are allowed.
 
-**Edit races** opens the cup's races as an event loop. The races of the
-standard cups come with the server and cannot be changed. The app makes a
-copy of them for you to edit.
+**+** beside **Cups** makes a new one. Drag the cups to change their order. The
+server takes nine at most.
 
-**Import** can add cups from a file to yours or replace yours. Nothing changes
-until you press **Save**.
+**Edit races** opens the cup's races as an event loop. The races of the standard
+cups cannot be changed, so the app makes a copy of them for you.
 
 ## Roles and bans
 
-<p align="center">
-  <img src="assets/readme/roles-and-bans.png" alt="The Roles and Bans tab, with made-up Steam IDs" width="80%" />
-</p>
+<img src="assets/readme/roles-and-bans.png" alt="The Roles and Bans tab, with made-up Steam IDs" width="100%" />
 
 Both go by Steam ID, the 17-digit number. You can change them while the
 server runs.
@@ -255,48 +216,44 @@ role. It can be permanent or end after a set time:
 
 ## Running the server
 
-<p align="center">
-  <img src="assets/readme/play-now.png" alt="The Tracks page with a selected track, its map and the Play now button while the server runs" width="49.5%" />
-  <img src="assets/readme/log.png" alt="The server's log with a line for console commands" width="49.5%" />
-</p>
+The top bar shows the current track and weather. **Stop server** shuts the
+server down properly. Closing the app does not stop it, and the app finds it
+again when you open it.
+
+### Change the race
 
 <p align="center">
-  <img src="assets/readme/players.png" alt="The Players window with made-up players and the buttons to kick, ban and give roles" width="80%" />
+  <img src="assets/readme/play-now.png" alt="A track with its map, a choice of weather and the Play now button" width="49.5%" />
+  <img src="assets/readme/current-race.png" alt="The Current race window with weather, damage, laps, cars and bots" width="49.5%" />
 </p>
 
-While the server runs, the top bar shows the current track and weather. You
-can use:
+- **Play now** in the list of tracks switches to that track.
+- **Current race** changes the race that is on, or ends it.
+- **Use this** switches to another event loop.
+- **Start this cup** begins a cup. The event loop carries on after it.
 
-<img src="assets/readme/current-race.png" alt="The Current race window with weather, damage, laps, cars and bots" width="290" align="right" />
+### Players
 
-- **Play now** - switch to any track and pick its weather. The race type
-  changes if the track does not allow the current one.
-- **Server** tab - change the name, description, password, public address,
-  countdown and four of the rules. **Save** applies them at once. The grey
-  fields need a stop.
-- **Current race** - end the race, or change the weather, damage, laps, cars,
-  bots and the share of runners in Chase.
-- **Players** - see who is on the server. Kick them, ban them or give them a
-  role.
-- **Jump to this race** - go to a race in the event loop.
-- **Use this** - switch to another event loop.
-- **Start this cup** and **End cup** - the event loop carries on after a cup.
-- **Log** - read the server's log, chat with the players and send console
-  commands. The answers show up there too.
+<img src="assets/readme/players.png" alt="The Players window with made-up players and the buttons to kick, ban and give roles" width="100%" />
 
-You can also edit event loops and cups while the server runs. **Save** writes
-the files, and **Apply now** makes the server read them. That starts the event
-loop again from race 1. Changes to cups alone do not interrupt the race.
-With unsaved changes the button is **Save and apply**. Without it the server
-uses the changes from its next start. It cannot be done while a cup is being
-played. A warning sign on a cup means that the server may refuse all cups
-because of it.
+**Players** shows who is on the server. Kick them, ban them or give them a role.
 
-The server's console window stays hidden. If you start the server from Steam,
-the window is visible and the answers show up only in it.
+### Log
 
-**Stop server** shuts the server down properly. Closing the app does not stop
-it. The app finds it again when you open it.
+<img src="assets/readme/log.png" alt="The server's log with the answer to a console command" width="100%" />
+
+Read the server's log, chat with the players and send console commands. If you
+start the server from Steam, the answers show up only in its own window.
+
+### Change settings while it runs
+
+- **Server** tab - **Save** applies the name, password, countdown and some of
+  the rules at once. The grey fields need a stop.
+- **Event loops and cups** - **Save** writes the files, and **Apply now** makes
+  the server read them. That starts the event loop again from race 1. Without it
+  the server uses the changes from its next start.
+
+A warning sign on a cup means that the server may refuse all cups because of it.
 
 ## Your files
 
@@ -318,11 +275,13 @@ Remember that before you send them to anyone.
   <img src="assets/readme/backups.png" alt="The Backups window with older versions of each file and the number of races in them" width="560" />
 </p>
 
-Every save first puts a copy of the old file in the folder `backups`, beside the
-server's files. The newest 20 of each file are kept, and older ones are deleted.
+<img src="assets/readme/backups.png" alt="The Backups window with older versions of each file and the number of races in them" width="100%" />
 
-**Backups** under **Settings** lists them and puts one back while the server is
-stopped. A deleted event loop can come back that way too.
+Every save first puts a copy of the old file in the folder `backups`, beside the
+server's files. The newest 20 of each file are kept.
+
+**Backups** under **Settings** puts one back while the server is stopped. A
+deleted event loop can come back that way too.
 
 ### Export
 

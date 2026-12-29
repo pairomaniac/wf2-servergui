@@ -1,4 +1,7 @@
-"""screenshots.py OUTPUT_FOLDER [dark]: the README pictures, with made-up names and IDs."""
+"""screenshots.py OUTPUT_FOLDER [dark]: the README pictures, with made-up names and IDs.
+
+The README has two kinds: over the full width, or two of the same size beside each other.
+"""
 
 import json
 import os
@@ -8,13 +11,13 @@ from pathlib import Path
 os.environ["QT_SCALE_FACTOR"] = "1.5"
 
 from lab import REPO, Lab  # noqa: E402
-from PySide6.QtCore import QItemSelectionModel, QPoint, QRect  # noqa: E402
+from PySide6.QtCore import QItemSelectionModel, QPoint, QRect, QSize, Qt  # noqa: E402
 from PySide6.QtGui import QImage, QPainter  # noqa: E402
-from PySide6.QtWidgets import QMenu  # noqa: E402
 
 from wf2_servergui.core import presets  # noqa: E402
 from wf2_servergui.core.generator import Plan  # noqa: E402
 from wf2_servergui.core.players import NO_ROLE, Player  # noqa: E402
+from wf2_servergui.core.update import VERSION  # noqa: E402
 from wf2_servergui.ui.backups_dialog import BackupsDialog  # noqa: E402
 from wf2_servergui.ui.car_rules import CarsDialog  # noqa: E402
 from wf2_servergui.ui.generator_dialog import GeneratorDialog  # noqa: E402
@@ -25,16 +28,10 @@ out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
 NAMES = {"name": "Friday Night Wreckfest", "password": "dummy",
          "description": "Bangers every Friday. No hard feelings."}
-GAP = 8  # between a menu and the edge
-
-
-def picture_of(lab, dialog, path):
-    """A small window by itself."""
-    window, lab.window = lab.window, dialog
-    lab.wait(0.4)
-    lab.save_picture(path)
-    lab.window = window
-    dialog.reject()
+GAP = 8  # around a part of the window
+WINDOW = QSize(1080, 760)  # small, so that its text can be read in the README
+WIDE = 860  # of what is about as wide as the README
+HALF = 456  # of each picture of a pair
 
 
 class Part:
@@ -54,28 +51,56 @@ class Part:
         return whole.copy(QRect(corner, size))
 
 
-def menu_picture(lab, button, inner, area, path):
-    """`button` with its menu open, and in that the menu `inner` if there is one."""
-    window, menu = lab.window, button.menu()
-    corner = button.mapTo(window, QPoint(0, button.height()))
-    menu.popup(window.mapToGlobal(corner))
-    corner.setX(min(corner.x(), area.right() - menu.width() - GAP))
-    menus = [(menu, corner)]
-    if inner:
-        menu.setActiveAction(inner.menuAction())
-        inner.popup(window.mapToGlobal(corner))
-        top = menu.actionGeometry(inner.menuAction()).top()
-        menus.append((inner, corner + QPoint(-inner.width() + 2, top)))
-    lab.wait(0.3)
-    lab.window = Part(window, menus, area)
+def save(lab, shown, path):
+    """`shown` instead of the window."""
+    window, lab.window = lab.window, shown
     lab.save_picture(path)
     lab.window = window
-    for each in window.findChildren(QMenu):
-        each.close()
 
 
-def place(window, widget):
-    return QRect(widget.mapTo(window, QPoint(0, 0)), widget.size())
+def dialog_picture(lab, dialog, path, width, height):
+    dialog.show()
+    dialog.resize(width, height)
+    lab.wait(0.4)
+    size = dialog.size()
+    assert (size.width(), size.height()) == (width, height), f"{path.name}: {size}"
+    save(lab, dialog, path)
+    dialog.reject()
+
+
+def half_picture(lab, widget, path, height, button=None, inner=None):
+    """The top of `widget`, with the menu of `button` open, and in that the menu `inner`."""
+    window = lab.window
+    widget.setFixedWidth(HALF - 2 * GAP)
+    lab.wait(0.3)
+    corner = widget.mapTo(window, QPoint(0, 0)) - QPoint(GAP, GAP)
+    area, menus = QRect(corner, QSize(HALF, height)), []
+    if button:
+        menu = button.menu()
+        spot = button.mapTo(window, QPoint(0, button.height()))
+        menu.popup(window.mapToGlobal(spot))
+        spot.setX(min(spot.x(), area.right() - menu.width() - 2 * GAP))
+        menus.append((menu, spot))
+        if inner:
+            menu.setActiveAction(inner.menuAction())
+            inner.popup(window.mapToGlobal(spot))
+            top = menu.actionGeometry(inner.menuAction()).top()
+            menus.append((inner, spot + QPoint(-inner.width() + 2, top)))
+        lab.wait(0.3)
+    save(lab, Part(window, menus, area), path)
+    for menu, _ in menus:
+        menu.close()
+    widget.setMinimumWidth(0)
+    widget.setMaximumWidth(16777215)
+
+
+def section_picture(lab, inside, path):
+    """The section of the settings that has the widget `inside`."""
+    section = inside.parentWidget()
+    lab.wait(0.3)
+    corner = section.mapTo(lab.window, QPoint(0, 0))
+    area = QRect(corner, section.size()).adjusted(-GAP, -GAP, GAP, GAP)
+    save(lab, Part(lab.window, [], area), path)
 
 
 with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
@@ -84,6 +109,7 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     (lab.save / "server.log").unlink()
     lab.wait(2)
     window, events, roles = lab.window, lab.window.events, lab.window.roles
+    window.resize(WINDOW)
     for number, role in ((11, "Admin"), (12, "Moderator"), (13, "VIP")):
         roles.role_id.setText(str(76561200000000000 + number))
         roles.role.setCurrentText(role)
@@ -100,97 +126,108 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     window.save_button.click()
     events.tree.setCurrentItem(events.loop_items["default_loop"])
     events.page.table.selectRow(1)
+    window.resize(1200, 760)  # room for the name of the loop and the layouts
     lab.picture(events, out / "event-loop.png")
-    events.tree.setCurrentItem(events.cup_group.child(2))
-    lab.picture(events, out / "cup.png")
+    window.resize(WINDOW.width(), 880)
     lab.picture(window.server_page, out / "server.png")
+    window.resize(WINDOW.width(), 540)
     lab.picture(window.roles_page, out / "roles-and-bans.png")
+
+    # As if there were new versions.
+    window.resize(WIDE, 1000)
+    window.tabs.setCurrentWidget(window.settings_page)
+    about = window.settings.about
+    about.setText(about.text().replace(VERSION, "0.2.0"))  # an installed copy can say another one
+    window.show_update("0.3.0", "")
+    window.show_newest_build("27500000", "")
+    section_picture(lab, window.settings.release_text, out / "app-update.png")
+    section_picture(lab, window.settings.update_text, out / "server-update.png")
+    window.show_update("", "")
+    window.show_newest_build("", "")
+
+    window.resize(WINDOW)
     counts = {"bangerrace": 12, "gauntlet": 2, "suiciderace": 2, "waypointrace": 1, "derby": 3}
     generator = GeneratorDialog(events, Plan(counts=counts))
     generator.name.setText("friday_night")
-    generator.resize(1200, 860)
-    generator.show()
-    picture_of(lab, generator, out / "generator.png")
+    dialog_picture(lab, generator, out / "generator.png", WINDOW.width(), WINDOW.height())
+
     lab.start()
+    window.tabs.setCurrentWidget(events)
     events.tree.setCurrentItem(events.find("group Tracks"))
-    ids = [track.id for track in events.tracks_page.shown_tracks]
-    events.page.table.selectRow(ids.index("track12_1"))  # Dalsbanen: its map has two routes
-    lab.picture(events, out / "play-now.png")
+    tracks = events.tracks_page
+    ids = [track.id for track in tracks.shown_tracks]
+    tracks.table.selectRow(ids.index("track12_1"))  # Dalsbanen: its map has two routes
+    window.message = ""
+    half_picture(lab, tracks.side, out / "play-now.png", 448)
+    window.read_race()
+    assert lab.until(lambda: window.race_dialog.old, 15), "the server did not answer"
+    dialog_picture(lab, window.race_dialog, out / "current-race.png", HALF, 448)
     more = [lab.save / f"{name}.becl" for name in ("derby_evening", "friday_night")]
     for path in more:
         path.write_bytes((lab.save / "default_loop.becl").read_bytes())
     window.reload()
     events.tree.setCurrentItem(events.find("group Tracks"))
-    tracks = events.tracks_page
-    tracks.type_filter.setCurrentIndex(tracks.type_filter.findData("suiciderace"))
+    tracks.type_filter.setCurrentIndex(tracks.type_filter.findData("bangerrace"))
     for row in (1, 2, 4):
+        flag = QItemSelectionModel.SelectionFlag
         tracks.table.selectionModel().select(
-            tracks.table.model().index(row, 1),
-            QItemSelectionModel.SelectionFlag.Select | QItemSelectionModel.SelectionFlag.Rows,
+            tracks.table.model().index(row, 1), flag.Select | flag.Rows
         )
-    lab.wait(0.3)
-    area = place(window, tracks.list_part).adjusted(-GAP, -GAP, GAP, 0)
-    area.setHeight(290)
-    menu_picture(lab, tracks.add_button, None, area, out / "add-to.png")
+    half_picture(lab, tracks.list_part, out / "add-to.png", 390, tracks.add_button)
     tracks.type_filter.setCurrentIndex(0)
     for path in more:
         path.unlink()
     window.reload()
-    lab.say("players")
-    window.tabs.setCurrentWidget(window.log)
-    lab.wait(0.3)
-    window.log.note.setText("~/Wreckfest 2/server.log")
-    lab.save_picture(out / "log.png")
-    window.read_race()
-    assert lab.until(lambda: window.race_dialog.old, 15), "the server did not answer"
-    picture_of(lab, window.race_dialog, out / "current-race.png")
-    people = PlayersDialog(window)
-    people.show()
     names = (("RustyFender", "admin"), ("Mudflap", "moderator"), ("Sofa King", NO_ROLE),
              ("Banger Betty", "vip"), ("DentCollector", NO_ROLE))
+    people = PlayersDialog(window)
     people.show_players([
         Player(number, name, 76561200000000031 + number, role, "")
         for number, (name, role) in enumerate(names)
     ])
     people.table.selectRow(2)
-    people.resize(860, 380)
-    picture_of(lab, people, out / "players.png")
+    dialog_picture(lab, people, out / "players.png", WIDE, 370)
+    window.resize(WIDE, 540)
+    lab.say("players")
+    window.tabs.setCurrentWidget(window.log)
+    lab.wait(0.3)
+    window.log.note.setText("~/Wreckfest 2/server.log")
+    corner = window.log.mapTo(window, QPoint(0, 0))
+    save(lab, Part(window, [], QRect(corner, window.log.size())), out / "log.png")
     lab.stop()
     lab.wait(2)
 
-    # Presets and rules in the list of races.
+    # Presets, and the menus of a race and a cup.
+    window.resize(WINDOW)
     no_buses = ("except", {"school_bus", "motorhome"})
     presets.save("cars", "No buses", no_buses)
     hard = presets.RULES | {"laps": 8, "bots": 12, "flags": "disable upgrades | disable tuning"}
     presets.save("race", "Hard night", hard)
     presets.save("race", "Long race", presets.RULES | {"laps": 15, "bots": 8})
     presets.save("race", "Quick and full", presets.RULES | {"laps": 3, "bots": 23})
-    presets.save("points", "Winner takes most", [25, 15, 10, 6, 4, 3, 2, 1])
-    events.tree.setCurrentItem(events.loop_items["default_loop"])
-    loop, page = events.loops_page.loop(), events.loops_page
-    for row in (1, 4, 8):
-        page.table.selectRow(row)
-        page.editor.use_preset(hard)
-    for row in (2, 6):
-        loop.set_cars(row, *no_buses)
-    loop.set(6, "flags", "disable car resets")
-    loop.set(10, "order", "Collecting Free")
-    events.edited()
-    window.save_button.click()
+    points = [25, 15, 10, 6, 4, 3, 2, 1]
+    presets.save("points", "Winner takes most", points)
     window.tabs.setCurrentWidget(events)
+    events.tree.setCurrentItem(events.loop_items["default_loop"])
+    page, editor = events.loops_page, events.loops_page.editor
     page.table.selectRow(4)
-    lab.wait(0.3)
-    area = place(window, page.side)
-    area.setHeight(376)
-    editor = page.editor
-    menu_picture(lab, editor.more_button, editor.presets, area, out / "presets.png")
-    menu_picture(lab, editor.more_button, editor.apply_menu, area, out / "apply-to-all.png")
+    editor.use_preset(hard)
+    window.save_button.click()
+    more = editor.more_button
+    half_picture(lab, page.side, out / "presets.png", 390, more, editor.presets)
+    half_picture(lab, page.side, out / "apply-to-all.png", 390, more, editor.apply_menu)
     cars = CarsDialog(window, no_buses, editor.car_names)
     cars.show()
-    picture_of(lab, cars, out / "allowed-cars.png")
-    points = PointsDialog(window, [25, 15, 10, 6, 4, 3, 2, 1])
-    points.show()
-    picture_of(lab, points, out / "points.png")
+    cars.box.cars.setCurrentRow(-1)
+    ticked = [row for row in range(cars.box.cars.count())
+              if cars.box.cars.item(row).checkState() == Qt.CheckState.Checked]
+    lab.wait(0.3)
+    cars.box.cars.scrollToItem(cars.box.cars.item(ticked[-1] - 1))
+    dialog_picture(lab, cars, out / "allowed-cars.png", HALF, 390)
+    events.tree.setCurrentItem(events.cup_group.child(2))
+    half_picture(lab, events.cups_page.side, out / "cup.png", 420)
+    dialog_picture(lab, PointsDialog(window, points), out / "points.png", HALF, 420)
+
     folder = lab.save / "backups"
     for old in folder.iterdir():
         old.unlink()
@@ -206,14 +243,12 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
             copy = folder / f"{name}.20261228-212210-000000.bak"
             copy.write_bytes((lab.save / name).read_bytes())
     backups = BackupsDialog(window, lab.save)
-    backups.resize(620, 370)
-    backups.show()
     for row in range(backups.tree.topLevelItemCount()):
         top = backups.tree.topLevelItem(row)
         if top.text(0).startswith("default_loop"):
             top.setExpanded(True)
             backups.tree.setCurrentItem(top.child(1))
-    picture_of(lab, backups, out / "backups.png")
+    dialog_picture(lab, backups, out / "backups.png", WIDE, 370)
 for path in sorted(out.glob("*.png")):
     old = QImage(str(REPO / "assets/readme" / path.name))
     print(path.name, "same" if QImage(str(path)) == old else "differs")

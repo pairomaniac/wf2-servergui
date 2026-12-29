@@ -63,6 +63,7 @@ from wf2_servergui.ui.points_dialog import PointsDialog
 from wf2_servergui.ui.race_dialog import RaceDialog
 from wf2_servergui.ui.race_table import LAYOUT, RULES, rules_text
 from wf2_servergui.ui.section import Dropdown
+from wf2_servergui.ui.server_tab import NARROW
 
 FIXTURE = Path(__file__).parent / "fixtures/server_config.scnf"
 DAMAGE = {"normal": "Normal", "wrecker": "Wrecker"}
@@ -156,8 +157,12 @@ def test_narrow_server_and_roles_pages(window):
     assert top(window.server.flag_panel) < top(window.server.voting)
     window.resize(720, 540)
     QApplication.processEvents()
-    assert top(window.server.flag_panel) > top(window.server.voting)
-    assert window.server.flag_panel.width() == window.server.main_panel.width()
+    server = window.server
+    if server.width() < NARROW * server.fontMetrics().horizontalAdvance("0"):
+        assert top(server.flag_panel) > top(server.voting)
+        assert server.flag_panel.width() == server.main_panel.width()
+    else:  # narrow letters: there is room for both
+        assert top(server.flag_panel) < top(server.voting)
     roles = window.roles
     window.tabs.setCurrentWidget(window.roles_page)
     QApplication.processEvents()

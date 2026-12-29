@@ -87,7 +87,7 @@ COPIED = {
     "damage": "Damage",
     **{field: label for field, (label, _) in NUMBERS.items()},
     "order": "Waypoint order",
-    "flags": "Allowed and car classes",
+    "flags": "Car classes and what is allowed",
 }
 
 PRESET_CONTENT = (
