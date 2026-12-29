@@ -22,6 +22,8 @@ On Windows use `py -m venv .venv` and `.venv\Scripts\` instead of `.venv/bin/`.
     .venv/bin/pytest                            # tests
     .venv/bin/python tools/check_server.py      # compare the server with the code, after a server update
 
+[TESTING.md](TESTING.md) says what tests what, when to run it and what an update can break.
+
 CI runs all three on Ubuntu and Windows with Python 3.14 and the newest PySide6. A second Ubuntu job has the oldest
 versions that `pyproject.toml` allows. When you raise those, change both. CI never starts a Wreckfest 2 server.
 

@@ -29,13 +29,14 @@ def test_what_does_not_fit_is_left_out_and_kept():
     assert kept["later"] == {"new": 1} and kept["points"]["bad"] == ["x"]
 
 
-def test_a_damaged_file_is_not_overwritten():
+@pytest.mark.parametrize("text", ["no", "[]"])
+def test_a_damaged_file_is_not_overwritten(text):
     presets.path().parent.mkdir(parents=True)
-    presets.path().write_text("no", "utf-8")
+    presets.path().write_text(text, "utf-8")
     assert presets.read("points") == {}
     with pytest.raises(ValueError, match="cannot be read"):
         presets.save("points", "a", [1])
-    assert presets.path().read_text("utf-8") == "no"
+    assert presets.path().read_text("utf-8") == text
 
 
 @pytest.mark.parametrize("name", ["", "default", "x" * 65])

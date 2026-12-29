@@ -215,7 +215,10 @@ def test_start_and_end_cup(window, cups, processes, monkeypatch):
     assert cups.cups_page.start_button.isHidden()
     processes.append((5, [SERVER]))
     window.poll()
+    cups.tree.setCurrentItem(group_item(window, 1))
+    assert cups.cups_page.start_button.isHidden()  # the list of all cups
     cups.tree.setCurrentItem(group(window, 1)[1])
+    assert not cups.cups_page.start_button.isHidden()
     cups.cups_page.start_button.click()
     wait_until(lambda: commands == ["cup start 2"])
     wait_until(lambda: not window.commands.changing)
@@ -467,3 +470,23 @@ def test_an_import_says_how_many_cups(window, cups, save_dir, tmp_path, monkeypa
     path.write_text(json.dumps({"cups": data["cups"][:count]}), "utf-8")
     monkeypatch.setattr(window.events, "ask_replace", lambda *_: False)
     assert window.events.import_cups(path, {}, [])[0] == f"{text} (not saved yet)"
+
+
+def test_a_file_without_cups(window, cups, chosen, monkeypatch):
+    files, folder, messages = chosen
+    monkeypatch.setattr(cups, "ask_replace", lambda *_: None)
+    (folder / "none.ccnl").write_text('{"cups": []}', "utf-8")
+    files.append(folder / "none.ccnl")
+    cups.import_files()
+    assert "none.ccnl was not imported: it has no cups." in messages[0]
+
+
+def test_the_question_about_imported_cups(window, cups, monkeypatch):
+    asked = []
+    monkeypatch.setattr(QMessageBox, "exec", lambda box: asked.append(box.text()))
+    cups.ask_replace("a", 1)
+    cups.ask_replace("a", 2)
+    cups.ask_replace("a", MAX_CUPS)
+    assert "a has 1 cup, and you have 2." in asked[0] and "at most" not in asked[0]
+    assert "a has 2 cups," in asked[1]
+    assert f"The server takes {MAX_CUPS} at most" in asked[2]

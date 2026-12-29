@@ -113,3 +113,30 @@ def test_clean_leaves_the_rest(monkeypatch):
 def test_local_address():
     address = local_address()
     assert address == "" or (address.count(".") == 3 and not address.startswith("127."))
+
+
+def test_apply_stops_at_a_problem(config, monkeypatch):
+    sent = []
+    refusal = "This command can't be executed now"
+    monkeypatch.setattr(control, "send", lambda _, command: sent.append(command) or refusal)
+    apply = (config.path.parent, config.path, {"name": "New", "password": ""}, lambda *_: None)
+    with pytest.raises(control.ControlError, match="can't be executed"):
+        live_config.apply(*apply)
+    assert len(sent) == 1
+
+    def full(_):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(live_config, "back_up", full)
+    with pytest.raises(control.ControlError, match="No backup could be made: disk full"):
+        live_config.apply(*apply)
+    assert len(sent) == 1
+
+
+@pytest.mark.parametrize("flag", live_config.FLAGS)
+def test_a_flag_is_looked_up_in_the_file(config, flag):
+    for on in (True, False):
+        config.game["flags"] = set_flag(config.game["flags"], flag, on)
+        config.path.write_bytes(config.encoded())
+        assert live_config.not_taken(config.path, {flag: on}) == []
+        assert live_config.not_taken(config.path, {flag: not on}) == [flag]

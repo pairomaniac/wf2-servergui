@@ -9,6 +9,7 @@ from helpers import (
     FIXTURE,
     SERVER,
     backups,
+    set_build,
     stored,
     wait_until,
 )
@@ -28,6 +29,7 @@ from wf2_servergui.core import (
     update,
 )
 from wf2_servergui.core.settings import load_settings
+from wf2_servergui.ui import settings_tab
 from wf2_servergui.ui.backups_dialog import BackupsDialog
 from wf2_servergui.ui.main_window import MainWindow
 
@@ -454,3 +456,47 @@ def test_mode_leaves_what_another_window_saved(window):
     window.mode.setCurrentIndex(1)
     now = load_settings()
     assert (now.extra_arguments, now.mode) == ("--other", "online")
+
+
+@pytest.mark.parametrize(
+    "steams, own, how",
+    [
+        (True, False, " Steam installs it, not this app."),
+        (False, True, " Update it with your own SteamCMD."),
+        (False, False, ""),
+    ],
+)
+def test_who_updates_the_server(window, tmp_path, monkeypatch, steams, own, how):
+    """`own`: neither Steam's copy nor one that this app has installed."""
+    tab = window.settings
+    monkeypatch.setattr(settings_tab, "is_steams", lambda _: steams)
+    monkeypatch.setattr(steamcmd, "AVAILABLE", True)
+    program = tmp_path / "steamcmd.exe"
+    monkeypatch.setattr(steamcmd, "program", lambda _: program)
+    if not steams and not own:
+        program.touch()
+    monkeypatch.setattr(settings_tab, "server_build", lambda _: "100")
+    tab.newest = "250"
+    tab.show_found()
+    tab.show_update(False, False, None, "")
+    assert tab.update_text.text() == f"Build 250 is out.{how}"
+    assert tab.update_button.isHidden() == (steams or own)
+
+
+def test_folders_that_are_not_found_say_so(window, monkeypatch):
+    tab = window.settings
+    assert "Dedicated Server" in tab.edits["server_dir"].placeholderText()
+    monkeypatch.setattr(platform, "steam_roots", lambda: [])
+    tab.show_found()
+    assert tab.edits["server_dir"].placeholderText() == "Automatic: not found"
+
+
+def test_an_update_from_outside_shows_at_once(window, library):
+    set_build(library, "100")
+    window.reload()
+    window.updates.show_newest_build("250", "")
+    manifest = library / "steamapps/appmanifest_3519390.acf"
+    manifest.write_text(manifest.read_text("utf-8").replace('"100"', '"250"'), "utf-8")
+    window.poll()
+    assert "Build 250 (" in window.settings.build.text()
+    assert window.settings.update_text.text().startswith("Up to date.")

@@ -6,6 +6,7 @@ import os
 import subprocess
 import sys
 import tarfile
+from contextlib import contextmanager
 from pathlib import Path
 
 import pytest
@@ -31,9 +32,12 @@ from wf2_servergui.ui.main_window import MainWindow
 HERE = Path(__file__).parent
 
 
-@pytest.fixture
-def old_source(tmp_path):
-    """The code of the newest release, from git."""
+@pytest.fixture(params=["release", "today"])
+def old_source(request, tmp_path):
+    """The code of the newest release, from git. Today's is the next release: old_files.py has to
+    work with it too, or this fails only when the tag is there."""
+    if request.param == "today":
+        return HERE.parent / "src"
 
     def git(*arguments):
         run = subprocess.run(["git", *arguments], cwd=HERE.parent, check=True, capture_output=True)
@@ -86,18 +90,28 @@ def refused(request, monkeypatch):
         def replace(source, target):
             raise PermissionError(13, "Access is denied", str(target))
 
-        def begin():
-            monkeypatch.setattr(files.os, "replace", replace)
+        @contextmanager
+        def disk():
+            with monkeypatch.context() as patch:
+                patch.setattr(files.os, "replace", replace)
+                yield
 
-        yield begin
-        return
+        return disk
     resource = pytest.importorskip("resource")
     signal = pytest.importorskip("signal")
-    old = resource.getrlimit(resource.RLIMIT_FSIZE)
-    handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
-    yield lambda: resource.setrlimit(resource.RLIMIT_FSIZE, (20, old[1]))
-    resource.setrlimit(resource.RLIMIT_FSIZE, old)
-    signal.signal(signal.SIGXFSZ, handler)
+
+    @contextmanager
+    def disk():  # not longer than needed: pytest may write its own output to a file
+        old = resource.getrlimit(resource.RLIMIT_FSIZE)
+        handler = signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+        resource.setrlimit(resource.RLIMIT_FSIZE, (20, old[1]))
+        try:
+            yield
+        finally:
+            resource.setrlimit(resource.RLIMIT_FSIZE, old)
+            signal.signal(signal.SIGXFSZ, handler)
+
+    return disk
 
 
 def everything(folder):
@@ -117,8 +131,8 @@ def test_saving_on_a_disk_that_refuses(window, errors, save_dir, tmp_path, refus
     window.server.name.setText("New")
     window.server.name.textEdited.emit("New")
     before = everything(tmp_path)
-    refused()
-    window.save_button.click()
+    with refused():
+        window.save_button.click()
     assert errors and window.dirty and window.server.name.text() == "New"
     assert {path: raw for path, raw in everything(tmp_path).items() if path in before} == before
     assert not rest(tmp_path, before)
@@ -128,10 +142,9 @@ def test_settings_and_presets_on_a_disk_that_refuses(tmp_path, refused):
     settings.save_settings(settings.Settings(mode="online"))
     presets.save("points", "Ten", [10])
     before = everything(tmp_path)
-    refused()
-    with pytest.raises(OSError):
+    with refused(), pytest.raises(OSError):
         settings.save_settings(settings.Settings())
-    with pytest.raises(OSError):
+    with refused(), pytest.raises(OSError):
         presets.save("points", "Five", [5])
     assert everything(tmp_path) == before
 
@@ -142,10 +155,9 @@ def test_restore_and_export_on_a_disk_that_refuses(window, save_dir, tmp_path, r
     assert window.save()
     (backup,) = backups.find(save_dir)[FIXTURE.name]
     before = everything(tmp_path)
-    refused()
-    with pytest.raises(OSError):
+    with refused(), pytest.raises(OSError):
         backups.restore(backup, lambda: False)
-    with pytest.raises(OSError):
+    with refused(), pytest.raises(OSError):
         export(save_dir, tmp_path / "out.zip", False)
     after = everything(tmp_path)
     assert {path: raw for path, raw in after.items() if path in before} == before

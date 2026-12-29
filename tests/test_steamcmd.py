@@ -89,6 +89,16 @@ def test_install_fails(tmp_path, valve):
         steamcmd.install(tmp_path / "Työ" / steamcmd.FOLDER)
 
 
+def test_a_failed_update_is_no_success(tmp_path, valve):
+    """The old server is still there."""
+    server = tmp_path / steamcmd.FOLDER
+    server.mkdir()
+    (server / "Wreckfest2.exe").touch()
+    valve[0].extend([8, 8, 8])
+    with pytest.raises(ControlError, match="did not finish"):
+        steamcmd.install(server)
+
+
 def test_no_download(tmp_path, valve, monkeypatch):
     def fail(url, timeout):
         raise OSError("no network")

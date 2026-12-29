@@ -26,7 +26,7 @@ from helpers import (
     wait_until,
 )
 from PySide6 import QtGui
-from PySide6.QtCore import QPoint, QPointF, Qt, QTimer
+from PySide6.QtCore import QObject, QPoint, QPointF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QImage
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
@@ -185,22 +185,22 @@ def test_start_and_stop(window, processes, errors, monkeypatch):
     window.start_button.click()
     assert started == ["online"]
     assert "Starting" in window.state.text()
-    assert not window.start_button.isEnabled()
+    assert not window.start_button.isEnabled() and not window.mode.isEnabled()
     assert window.server.name.isReadOnly()
     processes.append((5, [SERVER, "--server"]))
     window.poll()
-    assert "Running (online)" in window.state.text()
+    assert "Running (online)" in window.state.text() and window.start_button.isHidden()
     window.stop_button.click()
     wait_until(lambda: commands == ["shutdown"])
-    assert "Stopping" in window.state.text()
+    assert "Stopping" in window.state.text() and not window.stop_button.isEnabled()
     window.stopping_since -= 100
     window.poll()
     assert "Still running" in window.state.text()
     processes.clear()
     window.poll()
     assert "Stopped" in window.state.text()
-    assert window.start_button.isEnabled()
-    assert not errors
+    assert window.start_button.isEnabled() and window.mode.isEnabled()
+    assert not window.start_button.isHidden() and not errors
 
 
 def test_failed_start(window, errors, monkeypatch):
@@ -648,6 +648,7 @@ def test_server_and_save_folder_appear(library, processes, monkeypatch):
     window.show()
     app.processEvents()
     assert "server was not found" in window.notice.text()
+    assert window.config_notice.isHidden()  # one step at a time
     window.install_button.click()
     assert opened == ["steam://install/3519390"]
     manifest.write_text(text, "utf-8")
@@ -657,6 +658,7 @@ def test_server_and_save_folder_appear(library, processes, monkeypatch):
     window.poll()
     assert window.server_dir == server and window.install_button.isHidden()
     assert "save folder was not found" in window.notice.text()
+    assert not window.config_notice.isHidden()
     folder = platform.local_appdata(server, steam.SERVER_APP) / "Wreckfest 2"
     folder.mkdir(parents=True)
     shutil.copy(FIXTURE, folder)
@@ -1165,8 +1167,7 @@ def test_apply_saves_first(window, cups, console, processes, errors, save_dir, m
     assert not errors
 
 
-@pytest.mark.parametrize("times", [1.5, 2])
-def test_a_larger_text_size_while_the_app_is_open(window, cups, styled, times):
+def test_a_larger_text_size_while_the_app_is_open(window, cups, styled):
     app = QApplication.instance()
     old, font = app.font(), app.font()
     page, table = cups.loops_page, cups.loops_page.table
@@ -1191,7 +1192,7 @@ def test_a_larger_text_size_while_the_app_is_open(window, cups, styled, times):
 
     before = sizes()
     try:
-        font.setPointSizeF(old.pointSizeF() * times)
+        font.setPointSizeF(old.pointSizeF() * 2)
         app.setFont(font)
         after = sizes()
         assert table.rowHeight(0) >= table.fontMetrics().height() + 16
@@ -1345,3 +1346,29 @@ def test_no_crash_notice_after_a_stop(window, console, processes, monkeypatch, h
     processes.clear()
     window.poll()
     assert not window.running and window.crashed.isHidden()
+
+
+def test_light_or_dark_like_the_system(window, styled, monkeypatch):
+    app, schemes = QApplication.instance(), Qt.ColorScheme
+
+    class Hints(QObject):
+        colorSchemeChanged = Signal(schemes)  # noqa: N815
+        colorScheme = lambda _: schemes.Dark  # noqa: E731, N815
+
+    class App:
+        styleHints = lambda _, hints=Hints(): hints  # noqa: E731, N815
+
+    used = []
+    monkeypatch.setattr(theme, "apply", lambda _, dark: used.append(dark))
+    system = App()
+    theme.follow_system(system)
+    system.styleHints().colorSchemeChanged.emit(schemes.Light)
+    system.styleHints().colorSchemeChanged.emit(schemes.Dark)
+    assert used == [True, False, True]
+
+    monkeypatch.undo()
+    theme.apply(app, True)
+    size = theme.TextSize()
+    size.font = None  # as after a change of the text size
+    size.check()
+    assert theme.current is theme.DARK

@@ -176,3 +176,15 @@ def test_play_now_needs_one_track_and_no_other_change(window, editing):
     window.commands.changing = True
     window.refresh()
     assert not button.isEnabled()
+
+
+def test_the_number_of_layouts_and_the_add_button(window, editing):
+    page = editing.tracks_page
+    show_tracks(window)
+    assert page.count.text() == "4 layouts" and shown(page.count, editing)
+    assert page.add_button.isEnabled()
+    show_tracks(window, "waypointrace")
+    assert page.count.text() == "1 layout"
+    window.starting_since = 0.0
+    window.refresh()
+    assert not page.add_button.isEnabled()

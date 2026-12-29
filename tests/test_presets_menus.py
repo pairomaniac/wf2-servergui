@@ -14,6 +14,7 @@ from wf2_servergui.core import (
     presets,
 )
 from wf2_servergui.core.cars import ALL, EXCEPT, ONLY
+from wf2_servergui.ui import generator_dialog
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.points_dialog import PointsDialog
 from wf2_servergui.ui.race_table import RULES
@@ -173,3 +174,23 @@ def test_presets_go_out_and_come_in(window, editing, tmp_path, monkeypatch, chos
     editing.import_files()
     assert presets.read("points") == {"Mine": [3]}
     assert "the preset Mine" in window.changes.text()
+
+
+def test_a_preset_is_replaced_only_after_a_yes(window, cups, monkeypatch):
+    presets.save("race", "Mine", {"laps": 9})
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("Mine", True))
+    answers = [QMessageBox.StandardButton.Cancel, QMessageBox.StandardButton.Yes]
+    monkeypatch.setattr(QMessageBox, "question", lambda *_: answers.pop(0))
+    cups.tree.setCurrentItem(cups.loop_items["default_loop"])
+    cups.loops_page.table.selectRow(0)
+    menu = cups.loops_page.editor.presets
+    choose(menu, "Save as preset…")
+    assert presets.read("race")["Mine"] == {"laps": 9}
+    choose(menu, "Save as preset…")
+    assert presets.read("race")["Mine"] != {"laps": 9} and not answers
+
+
+def test_an_empty_damage_is_normal():
+    assert generator_dialog.same("damage", "", "normal")
+    assert not generator_dialog.same("damage", "", "wrecker")
+    assert not generator_dialog.same("flags", "", "normal")

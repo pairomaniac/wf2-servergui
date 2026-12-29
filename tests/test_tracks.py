@@ -29,8 +29,11 @@ def install(tmp_path):
     events = tmp_path / "data/property/event/track10"
     events.mkdir(parents=True)
     venue = localised("ENVIRONMENT_TITLE_1_2", "Crash Canyon")
+    venue += localised("ENVIRONMENT_LOCATION_1_2", "USA")
+    venue += localised("ENVIRONMENT_DESCRIPTION_1_2", "Hot.")
     (events / "track10.envi").write_bytes(packed(venue))
     layout = localised("EVENT_TITLE_1_12", "Waypoint Race")
+    layout += localised("EVENT_DESCRIPTION_1_12", "Find them.")
     (events / "track10_1.evse").write_bytes(packed(layout))
     (events / "track10_2.evse").write_bytes(b"not a game file" * 9)
     # 50 bytes: the length byte is the ASCII digit "2".
@@ -46,6 +49,16 @@ def test_names_with_fallback(install):
         ("track10_3", "Crash Canyon", "Ä" * 25),
     ]
     assert len(problems) == 1
+    first = found[0]
+    texts = (first.country, first.description, first.venue_description)
+    assert texts == ("USA", "Find them.", "Hot.")
+
+
+def test_a_cut_off_game_file(tmp_path):
+    path = tmp_path / "a.evse"
+    path.write_bytes(packed(b"x" * 50)[:-10])
+    with pytest.raises(ValueError, match="length does not match"):
+        tracks.unpack(path)
 
 
 def test_venues_follow_the_game_order(install):

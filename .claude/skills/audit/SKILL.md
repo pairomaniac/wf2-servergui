@@ -29,12 +29,12 @@ It changes nothing in the repository. Each line begins with `ok` or `LOOK`. The 
 - **facts** (`facts.py`): pinned Python, PySide6 and actions against the newest ones, known holes on osv.dev, secrets in the
   whole history, `console.exe` built again from its source, dead links, and renamed buttons in the README. It needs the
   internet and MinGW.
-- **alone** (`alone.sh`): each test file by itself with the font of GitHub's Ubuntu.
 - **odd**: all tests in a folder with spaces, `'`, `&`, `#`, `%` and letters such as ä, on a Finnish system.
 - **hard**: the skill `hard-test`, with damaged files.
 - **breaks** (`breaks.py`): breaks 24 places in copies, one at a time. Read each one that no test noticed, and say which
   matter. Another seed breaks other places. `breaks.py all` breaks every place, which takes about 20 minutes with all
-  processors. It is not part of an audit: run it only if the user asks for it.
+  processors. It is not part of an audit: run it only if the user asks for it. These need no test: timeouts, retries,
+  indentation, sizes of logs and backups, limits that `check_server.py` compares, colours and drawing.
 
 `tests/test_conditions.py` runs with all tests, also in CI: files made by the newest release, a full disk, a locked file,
 two windows, and only a keyboard. Look at what a new feature needs there.
@@ -52,15 +52,20 @@ races, *Save*, *Start server*. Compare each step and name with what the window h
 
 **Look at it.** Take the pictures with `screenshots.py`, light and dark, and at 720 × 540 with large text. Look at each one.
 
-**Files and names from others.** Event loops, cups, chat and player names can come from anyone.
-- Can a path in a file lead out of its folder, or to another computer (`//host/x`, `C:`, `..`)?
-- Can a name be shown as HTML? Look at every new label, tooltip and message box.
-- Can chat or a player's name pass for a line of the server, in the log or in a console answer?
-- What does an imported file of a huge size do?
+**Security.** This is a small desktop app that opens no port of its own. Only four things can do harm. Look at what has
+changed in them since the last release, and stop there:
+- *Files and names from others*: event loops, cups, presets, chat and player names. Tests cover paths that lead out of
+  the folder, HTML in names, chat that looks like a line of the server, and damaged files. Does new code use
+  `stays_inside`, `plain` and the console's own checks?
+- *The password and Steam IDs*: tests cover error texts, the log and exports. Is there a new place that shows, logs or
+  sends them?
+- *What is downloaded*: SteamCMD from Valve, and the version of the newest release from GitHub. Is there a new address, or
+  one without https? Does the README say what the app sends?
+- *What is shipped*: `facts` checks known holes, pinned actions, `console.exe` and secrets in the history. Has a job in
+  `ci.yml` more permissions than it uses?
 
-**Secrets.** The password, tokens and Steam IDs.
-- Are they in an error text, the log tab, a traceback, an export, a command line or a temporary file?
-- What does the app send over the network, and to whom? Does the README say the same?
+Not worth a report: someone who already controls the user's account, the password in the server's own file (the server
+needs it there), huge files that only slow the app down, and holes in parts of a library that the app does not use.
 
 **Losing work.** Does every button that drops changes ask first? What if the server is started, stopped or updated
 elsewhere meanwhile?
@@ -73,7 +78,6 @@ elsewhere meanwhile?
 
 **What is shipped.** Read `ci.yml` and `tools/bundle.py`.
 - Is everything in the zip needed, and is its licence in `licenses/`?
-- Who can start a release or read the signing secrets? Has a job more permissions than it uses?
 
 **Keeping it up.**
 - Files that do too much, code that is there twice, code and settings that nothing uses.

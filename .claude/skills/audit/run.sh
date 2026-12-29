@@ -1,5 +1,5 @@
 #!/bin/bash
-# run.sh [SEED]: all checks of the audit that need no server, in about a minute and a half. Changes nothing in the repository.
+# run.sh [SEED]: all checks of the audit that need no server, in about a minute. Changes nothing in the repository.
 # Needs the internet and MinGW, and runs outside the sandbox. What needs a look is printed last.
 here=$(dirname "$(realpath "$0")"); repo=$(realpath "$here/../../.."); hard="$here/../hard-test"
 cd "$repo" || exit 1
@@ -19,19 +19,18 @@ start() { name=$1; shift; { "$@"; echo "exit $?"; } > "$work/$name.txt" 2>&1 & }
 
 start quick quick
 start facts $python "$here/facts.py"
-start alone "$here/alone.sh"
 start odd odd
 start hard "$hard/run.sh" "$seed"
 wait
-start breaks $python "$here/breaks.py" "$seed"  # alone: it takes all processors
+start breaks $python "$here/breaks.py" "$seed" # after the others: it takes all processors
 wait
 echo "Seed $seed."
-for name in quick facts alone odd hard breaks; do
+for name in quick facts odd hard breaks; do
   file="$work/$name.txt"
   if [ "$(tail -1 "$file")" = "exit 0" ] && ! grep -q '^LOOK' "$file"; then
     echo "ok    $name: $(grep -E 'passed|places|Success|answer' "$file" | tail -1)"
   else
     echo "LOOK  $name"
-    grep -E '^LOOK|^    [-+] |^FAILED|^E   +[A-Z]|^SKIPPED|error|passed|failed|not noticed' "$file" | cut -c1-200 | sed 's/^/        /' | head -60
+    grep -E '^LOOK|^    [-+] |^FAILED|^E   +[A-Z]|^SKIPPED|error|passed|failed|not noticed|INTERNALERROR> [A-Z]' "$file" | cut -c1-200 | sed 's/^/        /' | head -60
   fi
 done

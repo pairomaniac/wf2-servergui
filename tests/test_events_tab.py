@@ -33,7 +33,7 @@ from PySide6.QtWidgets import (
 from wf2_servergui.core.events import FLAGS, Event, create_loop
 from wf2_servergui.core.tracks import ALL_CARS, Track
 from wf2_servergui.ui.car_rules import CarsDialog
-from wf2_servergui.ui.race_table import LAYOUT, RULES, rules_text
+from wf2_servergui.ui.race_table import LAYOUT, RULES, TRACK, rules_text
 from wf2_servergui.ui.section import Dropdown
 
 
@@ -724,17 +724,24 @@ def test_enter_opens_the_settings_only_if_they_can_be_edited(window, editing):
 def test_buttons_of_an_event_loop(window, editing):
     page = editing.loops_page
     of_a_loop = (page.shuffle_button, page.add_button)
-    assert all(shown(button, editing) for button in of_a_loop)
-    assert page.generate_button.isEnabled()
+    of_the_list = (page.new_button, page.import_button)
+    assert all(shown(button, editing) for button in (*of_a_loop, page.generate_button))
+    assert not any(shown(button, editing) for button in (*of_the_list, page.use_button))
+    assert page.copy_action.isVisible() and page.add_button.isEnabled()
+    can_wait = (page.generate_button, page.add_button, page.shuffle_button,
+                editing.generate_action, editing.import_action)
+    assert all(each.isEnabled() for each in can_wait)
     window.starting_since = time.monotonic()
     window.refresh()
-    assert not page.generate_button.isEnabled()
+    assert not any(each.isEnabled() for each in can_wait)
     window.starting_since = None
     editing.tracks = []  # there is nothing to make races from
     window.refresh()
     assert not page.generate_button.isEnabled()
     editing.tree.setCurrentItem(group_item(window, 0))
-    assert not any(shown(button, editing) for button in of_a_loop)
+    assert not any(shown(button, editing) for button in (*of_a_loop, page.use_button))
+    assert all(shown(button, editing) for button in (*of_the_list, page.generate_button))
+    assert not page.copy_action.isVisible()
 
 
 def test_only_a_saved_event_loop_can_be_deleted(window, editing, save_dir):
@@ -764,3 +771,50 @@ def test_an_opened_dropdown_has_room_for_the_names(window, count):
     bar = view.verticalScrollBar().sizeHint().width()
     assert bar and view.minimumWidth() == names + (bar if count > box.maxVisibleItems() else 0)
     box.hidePopup()
+
+
+def test_use_and_bot_cars_buttons_only_where_they_help(window, editing, save_dir):
+    create_loop(save_dir, "second")
+    window.reload()
+    page = editing.loops_page
+    editing.tree.setCurrentItem(editing.loop_items["second"])
+    assert shown(page.use_button, editing) and not shown(page.ai_button, editing)
+    editing.tree.setCurrentItem(editing.loop_items["default_loop"])
+    assert not shown(page.use_button, editing)
+
+
+def test_a_track_that_is_not_there_is_named(window, editing):
+    page, loop = editing.loops_page, editing.loops_page.loop()
+    assert page.table.item(0, TRACK).data(LAYOUT) == "Main"
+    loop.set(0, "track", "mod_1")
+    page.show_loop("default_loop")
+    assert page.table.item(0, TRACK).data(LAYOUT) == "track not found"
+    assert "1 race is on tracks that were not found" in page.text.text()
+    loop.set(1, "track", "mod_2")
+    page.show_loop("default_loop")
+    assert "2 races are on tracks" in page.text.text() and page.count.text() == "3 races"
+
+
+def test_several_races_have_no_menu_and_a_new_loop_no_layout(window, editing):
+    page = editing.loops_page
+    page.table.selectRow(0)
+    assert page.editor.more_button.isEnabled() and shown(page.editor.layout_field, editing)
+    page.table.selectAll()
+    assert not page.editor.more_button.isEnabled()
+
+
+def test_nothing_is_imported_while_the_server_starts(window, editing, chosen, save_dir):
+    files, folder, messages = chosen
+    (folder / "fast.becl").write_text('{"events": []}', "utf-8")
+    files.append(folder / "fast.becl")
+    window.starting_since = time.monotonic()
+    window.refresh()
+    editing.import_files()
+    assert "the server is starting" in messages[0] and not (save_dir / "fast.becl").exists()
+
+
+def test_the_loop_in_the_config_has_to_be_in_the_save_folder(window, editing):
+    assert editing.active_loop() == "default_loop"
+    for name in ("//host/x", "../x", 5):
+        window.config.game["event loop name"] = name
+        assert editing.active_loop() == ""

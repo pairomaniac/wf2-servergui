@@ -3,7 +3,7 @@ from datetime import datetime
 
 import pytest
 
-from wf2_servergui.core import backups, events, files
+from wf2_servergui.core import backups, events, files, reset
 from wf2_servergui.core.files import KEEP, SaveRefused, back_up
 
 LOOP = '{"events": [{}, {}]}'
@@ -163,3 +163,21 @@ def test_no_half_backup_on_a_full_disk(tmp_path, monkeypatch):
     with pytest.raises(OSError, match="No space"):
         files.back_up(path)
     assert not list((tmp_path / "backups").iterdir()) and path.read_text("utf-8") == "{}"
+
+
+def test_no_reset_while_the_server_runs(tmp_path):
+    path = tmp_path / "server_config.scnf"
+    path.write_text("{}", "utf-8")
+    with pytest.raises(SaveRefused, match="running"):
+        reset.reset(tmp_path, lambda: True)
+    assert path.exists()
+    assert len(reset.reset(tmp_path, lambda: False)) == 1 and not path.exists()
+
+
+@pytest.mark.parametrize("path, inside", [
+    ("a.becl", True), ("data/x/a.becl", True), ("", False), ("../a", False), ("a/../../b", False),
+    ("/a", False), ("//host/a", False), (r"\\host\a", False), ("C:a", False), ("a:b", False),
+    ("a\0b", False),
+])
+def test_a_path_from_a_file_stays_in_its_folder(path, inside):
+    assert files.stays_inside(path) is inside

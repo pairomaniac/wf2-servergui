@@ -1,6 +1,7 @@
 import json
 import time
 
+import pytest
 from helpers import ID, SERVER, key, set_build, wait_until
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (
@@ -12,6 +13,7 @@ from wf2_servergui.core import (
     players,
 )
 from wf2_servergui.ui.players_dialog import PlayersDialog
+from wf2_servergui.ui.roles_tab import until
 
 
 def test_untested_build_may_have_other_roles(window, library, save_dir):
@@ -111,10 +113,13 @@ def test_bad_steam_id(window, monkeypatch):
     assert len(shown) == 4 and not window.dirty
 
 
-def test_damaged_roles_file(window, save_dir):
-    (save_dir / "server_privilege.sprv").write_text("{", "utf-8")
+@pytest.mark.parametrize(
+    "text, problem", [("{", "cannot be read"), ('{"roles": [5]}', "roles: not a list of objects")]
+)
+def test_damaged_roles_file(window, save_dir, text, problem):
+    (save_dir / "server_privilege.sprv").write_text(text, "utf-8")
     window.reload()
-    assert "cannot be read" in window.roles.error.text()
+    assert problem in window.roles.error.text()
     assert not window.roles.role_add.isEnabled()
     assert window.server.name.text() == "Test Server"
 
@@ -296,3 +301,22 @@ def test_length_of_a_ban_only_if_it_ends(window):
     dialog.permanent.setChecked(True)
     dialog.show_state()
     assert not dialog.minutes.isEnabled() and dialog.ban_button.isEnabled()
+
+
+def test_buttons_follow_the_choice(window):
+    roles = window.roles
+    assert roles.minutes.isEnabled() and not roles.role_remove.isEnabled()
+    roles.role_id.setText(str(ID))
+    roles.role_add.click()
+    roles.roles.selectRow(0)
+    roles.permanent.setChecked(True)
+    roles.set_locked(False)
+    assert roles.role_remove.isEnabled() and not roles.minutes.isEnabled()
+    roles.permanent.setChecked(False)
+    roles.set_locked(True)
+    assert not roles.role_remove.isEnabled() and not roles.minutes.isEnabled()
+
+
+def test_a_ban_that_has_ended_says_so():
+    now = time.time() * 1000
+    assert until(now - 60_000).endswith("(over)") and "over" not in until(now + 60_000)

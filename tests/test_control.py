@@ -195,3 +195,17 @@ def test_password_is_not_in_the_error(tmp_path, monkeypatch):
     with pytest.raises(control.ControlError, match="did not answer in time") as caught:
         control.send(tmp_path, "password hunter2")
     assert "hunter2" not in str(caught.value) and caught.value.__suppress_context__
+
+
+def test_a_running_server_is_not_started_again(library, processes):
+    processes.append((5, [str(library / FOLDER / "Wreckfest2.exe")]))
+    with pytest.raises(control.ControlError, match="already running"):
+        control.start(Settings())
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="Proton")
+def test_without_proton(library, processes):
+    with pytest.raises(control.ControlError, match="Proton was not found. Start the server once"):
+        control.start(Settings())
+    with pytest.raises(control.ControlError, match="not sent: The server's Proton was not found"):
+        control.send(library / FOLDER, "status")
