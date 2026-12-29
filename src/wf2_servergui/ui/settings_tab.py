@@ -346,6 +346,13 @@ class SettingsTab(QWidget):
     def has_update(self) -> bool:
         return is_newer(self.newest, self.found_build)
 
+    def how_to_update(self, running: bool) -> str:
+        if running:
+            return "Stop the server to update it."
+        if self.by_steam:
+            return "Steam installs it, not this app."
+        return "Update it with your own SteamCMD." if self.by_user else ""
+
     def show_update(self, running: bool, checking: bool, progress: str | None, error: str) -> None:
         """Beside the buttons: what is known about a newer server. `progress` of a download."""
         new, busy = self.has_update(), progress is not None or checking
@@ -356,13 +363,7 @@ class SettingsTab(QWidget):
         elif error:
             text = error
         elif new:
-            text = f"Build {self.newest} is out."
-            if running:
-                text += " Stop the server to update it."
-            elif self.by_steam:
-                text += " Steam installs it, not this app."
-            elif self.by_user:
-                text += " Update it with your own SteamCMD."
+            text = f"Build {self.newest} is out. {self.how_to_update(running)}".rstrip()
         elif self.newest and self.found_build:
             text = f"Up to date. Steam had no newer build at {self.checked}."
         elif self.by_steam:

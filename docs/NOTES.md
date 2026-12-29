@@ -124,7 +124,9 @@ The app is *Wreckfest 2 ServerGUI*, in `core/update.py`. `wf2-servergui` is only
     - A window below 1100 px has only the buttons to copy them. One below 900 px has no logo, so that the state has room.
   - The bottom bar says what the app did, for 8 seconds, and else whether there are unsaved changes. A reason why
     saving is not possible is never covered.
-  - Updates are on the *Settings* tab, beside their buttons. The tab is then named *Settings (update)*.
+  - Updates are on the *Settings* tab, beside their buttons. The tab is then named *Settings (update)*. A notice for each
+    is below the pages, because the answer comes after the start and nothing may move then. *Not now* hides it until
+    the next start.
 - Text has a contrast of at least 4.5:1 on its background, and the edges of fields and buttons at least 3:1, in both
   themes (`test_contrast`). Grey text of what cannot be used and hints in empty fields have less.
 - The keys are listed in `ui/keys.py`, which the window behind F1 shows. Keys that change something work only in the
@@ -247,7 +249,7 @@ An error that nothing catches is shown in a window with *Copy details* (`ui/erro
 
 ## App updates
 
-At start, and once a day while it stays open, the app asks for `releases/latest` on GitHub, which forwards to the
+At start the app asks for `releases/latest` on GitHub, which forwards to the
 newest release. The tag at the end of the address is compared with the app's version. No answer means no
 message. A release that is replaced under the same version is not noticed.
 
@@ -259,7 +261,7 @@ the installed one (`core/steamcmd.py`).
 - It is downloaded only after a question, to `~/.cache/wf2-servergui` or `%LOCALAPPDATA%\wf2-servergui`. If the server
   was installed without Steam, its own SteamCMD is used.
 - Measured on Linux (28 December 2026): 18 s the first time, when it updates itself, and 3 s after that. It takes 264 MB.
-- If it is there, the app checks at each start and once a day while it stays open. The result, its time or an error is
+- If it is there, the app checks at each start. The result, its time or an error is
   beside the button. If it is not there, the text says to press the button once.
 - It keeps its files in a home folder of its own, so nothing is written to `~/Steam`.
 - The app does not update a server that Steam installed. *Open Steam* opens `steam://open/downloads`. That link is from

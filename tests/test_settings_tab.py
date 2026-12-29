@@ -520,3 +520,61 @@ def test_open_the_folders(window, save_dir, tmp_path, monkeypatch):
     assert Path(opened[-1]) == tmp_path
     settings.edits["save_dir"].setText(str(tmp_path / "none"))
     assert not settings.open_buttons["save_dir"].isEnabled()
+
+
+def test_a_notice_about_a_new_version_of_the_app(window, monkeypatch):
+    opened, news = [], window.notices.new_version
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toString()))
+    for nothing in ("", None):  # up to date, or GitHub did not answer
+        window.updates.show_release(nothing, "")
+        assert news.isHidden()
+    window.updates.show_release("9.0", "")
+    assert news.text == "Version 9.0 of the app is out"
+    window.notices.release_button.click()
+    assert opened == [update.LATEST] and not news.isHidden()
+    window.notices.not_now[0].click()
+    window.poll()
+    assert news.isHidden() and window.tabs.tabText(4) == "Settings (update)"
+
+
+def test_a_notice_about_a_new_build_of_the_server(window, valve, processes, monkeypatch):
+    opened, notices = [], window.notices
+    monkeypatch.setattr(QDesktopServices, "openUrl", lambda url: opened.append(url.toString()))
+    window.updates.show_newest_build("100", "")
+    assert notices.new_build.isHidden()
+    window.updates.show_newest_build("250", "")
+    assert "newer build of the server is out. Steam installs it" in notices.new_build.text
+    assert notices.update_button.isHidden() and not notices.steam_button.isHidden()
+    notices.steam_button.click()
+    assert opened == ["steam://open/downloads"]
+    processes.append((5, [SERVER]))
+    window.poll()
+    assert "Stop the server" in notices.new_build.text
+    notices.not_now[1].click()
+    processes.clear()
+    window.poll()
+    assert notices.new_build.isHidden()  # the other text does not bring it back
+
+
+def test_update_the_server_from_the_notice(window, valve, processes, monkeypatch):
+    """One that was installed without Steam."""
+    started, notices = [], window.notices
+    monkeypatch.setattr(steamcmd, "install", lambda *args: started.append(args[0]) or args[0])
+    monkeypatch.setattr(window, "use_installed", lambda _: None)
+    window.settings.by_steam, window.settings.by_steamcmd = False, True
+    monkeypatch.setattr(window.settings, "show_found", lambda: None)
+    window.updates.show_newest_build("250", "")
+    assert notices.new_build.text == "A newer build of the server is out"
+    assert notices.steam_button.isHidden() and not notices.update_button.isHidden()
+    processes.append((5, [SERVER]))
+    window.runner.check_server()
+    window.refresh()
+    assert not notices.update_button.isEnabled() and "Stop" in notices.update_button.toolTip()
+    processes.clear()
+    window.runner.check_server()
+    window.refresh()
+    notices.update_button.click()
+    assert window.tabs.currentWidget() is window.settings_page and window.updates.installing
+    assert notices.new_build.isHidden()
+    wait_until(lambda: not window.updates.installing)
+    assert started == [window.server_dir]

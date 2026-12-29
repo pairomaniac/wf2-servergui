@@ -365,7 +365,6 @@ class MainWindow(QMainWindow):
         self.roles.show_ended()
         reader = self.log.reader
         self.commands.follow_players(reader.players if reader and self.runner.running else None)
-        self.updates.check_daily(self.server_dir, self.build)
         if self.runner.restart_mode is not None and not self.runner.running:
             self.runner.start_again()
 
@@ -412,6 +411,7 @@ class MainWindow(QMainWindow):
         self.notices.show_notices()
         self.show_updates()
         self.update_pages()
+        self.notices.show_newer()
 
     def show_updates(self) -> None:
         """On the Settings tab, and in its title."""

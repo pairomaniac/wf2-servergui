@@ -143,6 +143,8 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     about.setText(about.text().replace(VERSION, "0.3.0"))  # an installed copy can say another one
     window.updates.show_release("0.4.0", "")
     window.updates.show_newest_build("27500000", "")
+    for button in window.notices.not_now:  # they would cover the sections
+        button.click()
     section_picture(lab, window.settings.release_text, out / "app-update.png")
     section_picture(lab, window.settings.update_text, out / "server-update.png")
     window.updates.show_release("", "")

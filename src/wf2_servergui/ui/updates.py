@@ -1,6 +1,5 @@
 """Newer versions of the server and of the app, and installing the server without Steam."""
 
-import time
 from datetime import datetime
 from functools import partial
 from pathlib import Path
@@ -12,8 +11,6 @@ from wf2_servergui.core import steamcmd, update
 
 from .background import Background
 from .plain import plain
-
-DAY = 24 * 60 * 60  # seconds
 
 
 class Updates(QObject):
@@ -37,19 +34,12 @@ class Updates(QObject):
         self.checked = ""  # at what time
         self.new_version: str | None = ""  # of the app, None if that is not known
         self.release_checked = False
-        self.last_check: float | None = None
         self.progressed.connect(self.show_progress)
 
     def check(self, server_dir: Path | None, build: str) -> None:
-        """When the app opens, and each day that it stays open."""
-        self.last_check = time.monotonic()
+        """When the app opens."""
         self.check_release()
         self.check_build(server_dir, build)
-
-    def check_daily(self, server_dir: Path | None, build: str) -> None:
-        due = self.last_check is not None and time.monotonic() - self.last_check > DAY
-        if due and not self.checking and not self.installing:
-            self.check(server_dir, build)
 
     def check_release(self) -> None:
         self.background.run(update.newer_release, self.show_release)

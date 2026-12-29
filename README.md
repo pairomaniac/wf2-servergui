@@ -116,9 +116,9 @@ A **Local** server does not know its public address. The app then asks
 
 ## Updates
 
-The app looks for new versions of itself and of the server when it opens
-and once a day while it stays open.
-What it finds is on the **Settings** tab.
+The app looks for new versions of itself and of the server when it opens. A
+notice at the bottom tells what it found. **Not now** hides it until you open
+the app again. The **Settings** tab has the details.
 
 ### The app
 

@@ -12,7 +12,7 @@ from wf2_servergui.core.events import DEFAULT_LOOP, replaces_default
 from wf2_servergui.core.logfile import NO_START
 from wf2_servergui.core.steam import TESTED_BUILD
 
-from .allow import allow
+from .allow import allow, follow
 from .notice import Notice, NoticeBar
 
 if TYPE_CHECKING:
@@ -45,6 +45,19 @@ class Notices:
         self.crashed = Notice(problem=True, closable=True)
         self.untested = Notice()
         self.ids_shown = Notice(closable=True)
+        settings = window.settings
+        self.release_button = QPushButton(settings.release_button.text())
+        self.release_button.clicked.connect(settings.release_button.click)
+        self.steam_button = QPushButton(settings.steam_button.text())
+        self.steam_button.clicked.connect(settings.steam_button.click)
+        self.update_button = QPushButton(settings.update_button.text())
+        self.update_button.clicked.connect(self.update_server)
+        self.not_now = QPushButton("Not now"), QPushButton("Not now")
+        self.new_version = Notice(self.release_button, self.not_now[0])
+        self.new_build = Notice(self.steam_button, self.update_button, self.not_now[1])
+        for button, notice in zip(self.not_now, (self.new_version, self.new_build), strict=True):
+            button.setToolTip("Hide this until the app is opened again")
+            button.clicked.connect(notice.close_row)
         self.first = NoticeBar(
             self.lost,
             self.missing,
@@ -55,7 +68,14 @@ class Notices:
             self.found,
             self.downloading,
         )
-        self.news = NoticeBar(self.crashed, self.unreachable, self.untested, self.ids_shown)
+        self.news = NoticeBar(
+            self.crashed,
+            self.unreachable,
+            self.untested,
+            self.ids_shown,
+            self.new_build,
+            self.new_version,
+        )
 
     def show_notices(self) -> None:
         """Each notice is told every time whether it applies, so none can be left behind."""
@@ -134,6 +154,28 @@ class Notices:
         can_install = missing and not in_steam and not updates.installing
         self.install_button.setVisible(can_install)
         self.no_steam_button.setVisible(can_install and steamcmd.AVAILABLE)
+
+    def show_newer(self) -> None:
+        """Newer versions, with the buttons of the Settings tab. Those are set before."""
+        window, settings, updates = self.window, self.window.settings, self.window.updates
+        version = updates.new_version
+        self.new_version.say(f"Version {version} of the app is out" if version else "")
+        self.new_build.say(
+            "A newer build of the server is out",
+            settings.how_to_update(window.runner.running),
+            settings.has_update() and not updates.installing,
+        )
+        for button, source in (
+            (self.steam_button, settings.steam_button),
+            (self.update_button, settings.update_button),
+        ):
+            button.setVisible(not source.isHidden())
+            follow(button, source)
+
+    def update_server(self) -> None:
+        """The Settings tab shows how far it is, and has Cancel."""
+        self.window.tabs.setCurrentWidget(self.window.settings_page)
+        self.window.settings.update_button.click()
 
     def missing_text(self, chosen: bool, in_steam: bool) -> tuple[str, str]:
         where = "is not in the folder chosen in Settings" if chosen else "was not found"

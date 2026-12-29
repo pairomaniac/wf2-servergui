@@ -55,7 +55,7 @@ from wf2_servergui.core import (
 from wf2_servergui.core.cars import ALL
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.tracks import ALL_CARS, BUILT_IN_AI_SETS, SINGLES
-from wf2_servergui.ui import addresses, section, server_runner, theme, updates
+from wf2_servergui.ui import addresses, section, server_runner, theme
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.error_window import ErrorReporter
 from wf2_servergui.ui.main_window import MainWindow
@@ -1638,21 +1638,6 @@ def test_nothing_is_sent_before_the_server_has_started(window, processes, save_d
     window.runner.running_since -= 100  # a log that never says it must not lock the app
     window.refresh()
     assert not window.server.password.isReadOnly() and "Running" in window.bar.state.text()
-
-
-def test_updates_are_looked_for_each_day(window, monkeypatch):
-    checks, now = [], [1000.0]
-    monkeypatch.setattr(updates.time, "monotonic", lambda: now[0])
-    monkeypatch.setattr(window.updates, "check_release", lambda: checks.append(now[0]))
-    window.poll()
-    assert not checks  # only once the app has looked at its start
-    window.updates.check(window.server_dir, "")
-    window.poll()
-    assert len(checks) == 1
-    now[0] += updates.DAY + 1
-    window.poll()
-    window.poll()
-    assert len(checks) == 2
 
 
 def test_an_update_by_steam_is_noticed(window, library):
