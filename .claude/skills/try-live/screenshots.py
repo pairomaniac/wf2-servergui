@@ -6,6 +6,7 @@ The README has two kinds: over the full width, or two of the same size beside ea
 import json
 import os
 import sys
+from dataclasses import replace
 from pathlib import Path
 
 os.environ["QT_SCALE_FACTOR"] = "1.5"
@@ -15,6 +16,7 @@ from PySide6.QtCore import QItemSelectionModel, QPoint, QRect, QSize, Qt  # noqa
 from PySide6.QtGui import QImage, QPainter  # noqa: E402
 
 from wf2_servergui.core import presets  # noqa: E402
+from wf2_servergui.core.control import command_line  # noqa: E402
 from wf2_servergui.core.generator import Plan  # noqa: E402
 from wf2_servergui.core.players import NO_ROLE, Player  # noqa: E402
 from wf2_servergui.core.update import VERSION  # noqa: E402
@@ -95,12 +97,13 @@ def half_picture(lab, widget, path, height, button=None, inner=None):
     widget.setMaximumWidth(16777215)
 
 
-def section_picture(lab, inside, path):
-    """The section of the settings that has the widget `inside`."""
-    section = inside.parentWidget()
+def section_picture(lab, inside, path, last=None):
+    """The section of the settings that has the widget `inside`, up to the one that has `last`."""
     lab.wait(0.3)
-    corner = section.mapTo(lab.window, QPoint(0, 0))
-    area = QRect(corner, section.size()).adjusted(-GAP, -GAP, GAP, GAP)
+    area = QRect()
+    for section in (inside.parentWidget(), (last or inside).parentWidget()):
+        area |= QRect(section.mapTo(lab.window, QPoint(0, 0)), section.size())
+    area.adjust(-GAP, -GAP, GAP, GAP)
     save(lab, Part(lab.window, [], area), path)
 
 
@@ -148,6 +151,11 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     section_picture(lab, window.settings.update_text, out / "server-update.png")
     window.updates.show_release("", "")
     window.updates.show_newest_build("", "")
+    # As with the usual save folder: the lab's own would be in the command.
+    settings = window.settings
+    settings.runs.setText(command_line(replace(settings.settings, save_dir="")))
+    launch, files = settings.runs.parentWidget(), settings.export_button
+    section_picture(lab, launch, out / "launch-export-reset.png", files)
 
     window.resize(WINDOW)
     counts = {"bangerrace": 12, "gauntlet": 2, "suiciderace": 2, "waypointrace": 1, "derby": 3}

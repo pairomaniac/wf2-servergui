@@ -298,7 +298,12 @@ server's files. The newest 20 of each file are kept.
 **Backups** under **Settings** puts one back while the server is stopped. A
 deleted event loop can come back that way too.
 
-### Export
+### Launch, export and reset
+
+<img src="assets/readme/launch-export-reset.png" alt="The sections of the settings with the launch parameters and with the buttons Export, Backups and Reset server" width="100%" />
+
+**Extra parameters** under **Settings** are added when the app starts the
+server. The whole command is shown below them.
 
 **Export** under **Settings** packs the settings, event loops, cups, roles,
 bans and your presets into one zip file. It asks whether to include the server
@@ -309,8 +314,6 @@ again, stop the server and unpack it where that folder is:
 `%LOCALAPPDATA%` on Windows, or `AppData/Local` in the server's Proton prefix.
 Your presets are in `wf2-servergui/presets.json` in the zip. **Import** on the
 **Events** tab adds them to the ones you have.
-
-### Reset
 
 **Reset server** under **Settings** starts over with the server's own settings,
 `default_loop` and cups. The old files go to the backups. Your other event
