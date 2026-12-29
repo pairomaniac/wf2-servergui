@@ -11,6 +11,7 @@ from wf2_servergui.core import (
     control,
     players,
 )
+from wf2_servergui.ui.players_dialog import PlayersDialog
 
 
 def test_untested_build_may_have_other_roles(window, library, save_dir):
@@ -282,3 +283,16 @@ def test_list_follows_the_server_while_something_else_is_unsaved(window, console
     assert window.dirty and window.server.name.text() == "Other"
     window.roles_changed("")  # nothing new
     assert window.roles.roles.rowCount() == 1
+
+
+def test_length_of_a_ban_only_if_it_ends(window):
+    dialog = PlayersDialog(window)
+    dialog.show_players([players.Player(1, "A", ID, "default", "")])
+    dialog.table.clearSelection()
+    dialog.show_state()
+    assert not dialog.minutes.isEnabled()
+    dialog.table.selectRow(0)
+    assert dialog.minutes.isEnabled() and dialog.ban_button.isEnabled()
+    dialog.permanent.setChecked(True)
+    dialog.show_state()
+    assert not dialog.minutes.isEnabled() and dialog.ban_button.isEnabled()

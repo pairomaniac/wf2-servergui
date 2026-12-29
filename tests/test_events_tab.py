@@ -30,10 +30,11 @@ from PySide6.QtWidgets import (
     QMessageBox,
 )
 
-from wf2_servergui.core.events import Event, create_loop
+from wf2_servergui.core.events import FLAGS, Event, create_loop
 from wf2_servergui.core.tracks import ALL_CARS, Track
 from wf2_servergui.ui.car_rules import CarsDialog
 from wf2_servergui.ui.race_table import LAYOUT, RULES, rules_text
+from wf2_servergui.ui.section import Dropdown
 
 
 def test_event_loops(window, save_dir):
@@ -692,3 +693,74 @@ def test_no_look_at_bot_cars_outside_the_server(window, editing, monkeypatch):
     loop.set(0, "ai_set", "data/a.aist")
     assert 0 in editing.loops_page.bad_ai_sets()
     assert any("a.aist" in path for path in looked) and not any("host" in path for path in looked)
+
+
+def test_arrows_to_the_other_races(window, editing):
+    page = editing.loops_page
+    page.table.selectRow(0)
+    assert not page.previous_button.isEnabled() and page.next_button.isEnabled()
+    page.table.selectRow(1)
+    assert page.previous_button.isEnabled() and page.next_button.isEnabled()
+    page.table.selectRow(2)
+    assert page.previous_button.isEnabled() and not page.next_button.isEnabled()
+
+
+def test_enter_opens_the_settings_only_if_they_can_be_edited(window, editing):
+    window.tabs.setCurrentWidget(editing)
+    window.resize(720, 540)
+    QApplication.processEvents()
+    page = editing.loops_page
+    page.table.selectRow(0)
+    window.starting_since = time.monotonic()  # nothing can be edited meanwhile
+    window.refresh()
+    page.enter_side()
+    assert page.table.isVisible() and not page.editor.isVisible()
+    window.starting_since = None
+    window.refresh()
+    page.enter_side()
+    assert page.editor.isVisible() and not page.table.isVisible()
+
+
+def test_buttons_of_an_event_loop(window, editing):
+    page = editing.loops_page
+    of_a_loop = (page.shuffle_button, page.add_button)
+    assert all(shown(button, editing) for button in of_a_loop)
+    assert page.generate_button.isEnabled()
+    window.starting_since = time.monotonic()
+    window.refresh()
+    assert not page.generate_button.isEnabled()
+    window.starting_since = None
+    editing.tracks = []  # there is nothing to make races from
+    window.refresh()
+    assert not page.generate_button.isEnabled()
+    editing.tree.setCurrentItem(group_item(window, 0))
+    assert not any(shown(button, editing) for button in of_a_loop)
+
+
+def test_only_a_saved_event_loop_can_be_deleted(window, editing, save_dir):
+    page = editing.loops_page
+    assert page.delete_action.isVisible()
+    (save_dir / "default_loop.becl").unlink()
+    page.update_delete_action()
+    assert not page.delete_action.isVisible()
+
+
+def test_what_a_preset_says_about_flags(editing):
+    text = editing.loops_page.editor.preset_text
+    flag = next(iter(FLAGS))
+    assert text({"laps": 3, "flags": flag}) == f"3 laps, {flag}"
+    assert text({"laps": 1, "flags": ""}) == text({"laps": 1}) == "1 lap"
+
+
+@pytest.mark.parametrize("count", [3, 40])
+def test_an_opened_dropdown_has_room_for_the_names(window, count):
+    """And for the scroll bar, but only if there is one."""
+    box = Dropdown(window)
+    box.addItems([f"A name of some length {n:02}" for n in range(count)])
+    box.show()
+    box.showPopup()
+    view = box.view()
+    names = view.sizeHintForColumn(0) + 2 * view.frameWidth()
+    bar = view.verticalScrollBar().sizeHint().width()
+    assert bar and view.minimumWidth() == names + (bar if count > box.maxVisibleItems() else 0)
+    box.hidePopup()

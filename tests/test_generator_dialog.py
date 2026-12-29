@@ -256,3 +256,21 @@ def test_generated_races_have_the_waypoint_order(window, editing):
     dialog.show_rules()
     assert dialog.rules.text() == "Changed…"
     assert dialog.own_text({"order": "Collecting Random"}) == "Waypoints random"
+
+
+def test_a_key_ticks_the_selected_track(window, editing, monkeypatch):
+    def fill_in(dialog):
+        table = dialog.table
+        table.clearSelection()
+        table.setCurrentItem(None)
+        dialog.toggle_track()  # nothing is selected
+        assert not dialog.plan.unticked
+        table.selectRow(1)
+        dialog.toggle_track()
+        assert dialog.plan.unticked == {dialog.tracks[1].id}
+        dialog.toggle_track()
+        assert not dialog.plan.unticked
+
+    opened = answer_generator(monkeypatch, fill_in, accept=False)
+    editing.generate_action.trigger()
+    assert opened

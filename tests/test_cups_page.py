@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
 from wf2_servergui.core import (
     control,
 )
+from wf2_servergui.core.cars import ALL, ONLY
 from wf2_servergui.core.cups import MAX_CUPS
 from wf2_servergui.core.tracks import Track
 from wf2_servergui.ui.car_rules import CarsDialog
@@ -449,3 +450,20 @@ def test_a_car_that_is_no_text(window, cups, save_dir):
     window.events.tree.setCurrentItem(window.events.cup_group.child(0))
     assert window.events.cups.cars(0) is None
     assert "cannot be edited here" in window.events.cups_page.editor.rule.text()
+
+
+@pytest.mark.parametrize(
+    "rules, can_edit", [((ALL, set()), False), ((ONLY, {"a"}), True), (None, False)]
+)
+def test_cars_can_be_ticked_only_under_a_rule(window, rules, can_edit):
+    dialog = CarsDialog(window, rules, {"a": "A"})
+    assert dialog.box.cars.isEnabled() == can_edit
+
+
+@pytest.mark.parametrize("count, text", [(1, "1 cup"), (2, "2 cups")])
+def test_an_import_says_how_many_cups(window, cups, save_dir, tmp_path, monkeypatch, count, text):
+    data = json.loads((save_dir / "server_cup_config.ccnl").read_text("utf-8"))
+    path = tmp_path / "theirs.ccnl"
+    path.write_text(json.dumps({"cups": data["cups"][:count]}), "utf-8")
+    monkeypatch.setattr(window.events, "ask_replace", lambda *_: False)
+    assert window.events.import_cups(path, {}, [])[0] == f"{text} (not saved yet)"

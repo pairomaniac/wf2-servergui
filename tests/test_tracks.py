@@ -108,6 +108,7 @@ def test_lz4_literals(size):
 def test_lz4_overlapping_match():
     # Literals "ab", then 8 bytes from 2 back, then the literal "!".
     assert tracks.lz4_block(b"\x24ab\x02\x00\x10!") == b"abababababab"[:10] + b"!"
+    assert tracks.lz4_block(b"\x14a\x01\x00\x10!") == b"a" * 9 + b"!"  # from 1 back
 
 
 @pytest.mark.parametrize("data", [b"", b"\x50ab", b"\x14a\x05\x00\x10!", b"\xf0\xff"])

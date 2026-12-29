@@ -157,3 +157,14 @@ def test_exit_asks_first(window, console, monkeypatch, command):
     window.log.chat_button.click()  # only a message
     wait_until(lambda: len(typed) == 2)
     assert typed[1] == "message exit"
+
+
+@pytest.mark.parametrize(
+    "answer, place", [("ok", "the Log tab"), (None, "the server's own window")]
+)
+def test_where_the_answer_is(window, console, answer, place):
+    answers, _ = console
+    answers["status"] = answer
+    window.send_command("status")
+    wait_until(lambda: "Sent." in window.message)
+    assert window.message == f"Sent. The server's answer is in {place}."

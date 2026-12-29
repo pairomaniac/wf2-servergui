@@ -165,3 +165,14 @@ def test_nothing_is_selected_when_tracks_open(window, editing):
     editing.tree.setCurrentItem(editing.find("group Tracks"))
     assert editing.tracks_page.selected_tracks() == []
     assert editing.tracks_page.add_button.text() == "Add all to"
+
+
+def test_play_now_needs_one_track_and_no_other_change(window, editing):
+    show_tracks(window)
+    button = editing.tracks_page.play_button
+    assert not button.isEnabled()
+    show_tracks(window, "", 0)
+    assert button.isEnabled()
+    window.commands.changing = True
+    window.refresh()
+    assert not button.isEnabled()

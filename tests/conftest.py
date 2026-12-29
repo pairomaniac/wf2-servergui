@@ -45,6 +45,19 @@ def own_config(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def raised(monkeypatch):
+    """Errors in what Qt calls, such as a button's code or a dialog's stand-in: Qt only prints them.
+
+    They fail the test. One that expects an error takes it out of the list.
+    """
+    found = []
+    monkeypatch.setattr(sys, "excepthook", lambda *error: found.append(error))
+    yield found
+    if found:
+        raise found[0][1]
+
+
+@pytest.fixture(autouse=True)
 def send_all(monkeypatch):
     """Tests stand in for control.send(), and that answers here too. Returns the real one."""
 
