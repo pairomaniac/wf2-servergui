@@ -40,25 +40,19 @@ helps. This page is about the newest code. The latest release can lack some of i
 
 ## Quick start
 
-Install **Wreckfest 2 Dedicated Server** from Steam (Library → Tools). The app
-has a button for it if the server is missing. Start the server once from Steam
-so that it writes its files. On Linux this also creates its Proton
-prefix.
+### 1. Download the app
 
-On Windows you can also do it **without Steam**. No account is needed:
+<h3 align="center">
+  ⬇ <a href="https://github.com/pairomaniac/wf2-servergui/releases/latest">Download the latest release</a>
+</h3>
 
-1. Press **Install without Steam** in the app and choose a folder.
-2. Wait for the download. It is about 2.5 GB.
-3. Press **Start server** once so that the server writes its files.
+**Windows** - take **`wf2-servergui-*-win.zip`**. Unzip it anywhere and run
+**`wf2-servergui.exe`**. Keep the `_internal` folder beside it. If Windows warns
+about it, see [Virus warnings](#virus-warnings).
 
-**Windows** - download `wf2-servergui-*-win.zip` from the
-[latest release](https://github.com/pairomaniac/wf2-servergui/releases/latest).
-Unzip it anywhere and run `wf2-servergui.exe`. Keep the `_internal` folder
-beside it.
-
-**Linux** - download the `.whl` file from the same page. Install it with
-[pipx](https://pipx.pypa.io) from your distribution's packages. It needs
-Python 3.11 or newer:
+**Linux** - take **`wf2_servergui-*.whl`**. Install it with
+[pipx](https://pipx.pypa.io), which your distribution has. It needs Python 3.11
+or newer:
 
 ```bash
 sudo dnf install pipx    # Fedora; sudo apt install pipx on Debian and Ubuntu
@@ -66,35 +60,43 @@ pipx install ./wf2_servergui-*.whl
 wf2-servergui
 ```
 
-Plain `pip install` can mix it with your distribution's own Qt for Python.
-The app then does not start.
+Do not use plain `pip install`. It can mix the app with your distribution's own
+Qt for Python, and then the app does not start.
 
-The app finds the server and its save folder through Steam. If yours are
-somewhere else, set them under **Settings**. You can also add launch
-parameters there and pick the Proton version on Linux. The light or dark look
-follows your system.
+### 2. Install the server
 
-Then:
+**With Steam** - install **Wreckfest 2 Dedicated Server** (Library → Tools). The
+app has a button for it. Then start the server once from Steam so that it writes
+its files.
 
-1. Set the name, password, port and timers on the **Server** tab.
+**Without Steam**, on Windows only - press **Install without Steam** in the app
+and choose a folder. The download is about 2.5 GB and needs no account. Then
+press **Start server** once.
+
+The app finds the server through Steam. If yours is somewhere else, set the
+folders under **Settings**. The Proton version on Linux is there too.
+
+### 3. Set it up and start
+
+<img src="assets/readme/server.png" alt="The Server tab with name, password, port, lobby timers, flags and ban policy" width="100%" />
+
+1. Set the name, password and port on the **Server** tab.
 2. Choose the races on the **Events** tab.
 3. Press **Save**.
 4. Choose **Local** or **Online** at the top and press **Start server**.
 
-An **Online** server shows up in the game's server list. A **Local** one does
-not, but people can still join it over the internet.
+**Online** servers show up in the game's server list. **Local** ones do not, but
+people can still join them over the internet.
 
-For players outside your network, forward the game port on your router. It
-is UDP 30100 by default. If you use a tunnel such as playit.gg, enter its
-address as **Public address** instead.
+### 4. Let others join
 
-An **Online** server tests this itself when it starts. The top bar then says
-**Reachable from the internet**, or a notice tells you what to forward.
+- **Router** - forward the game port. It is **UDP 30100** by default.
+- **Tunnel**, such as playit.gg - enter its address as **Public address** instead.
+- **Windows firewall** - it asks when the server first starts. Allow both private
+  and public networks if you are not sure which one yours is.
 
-Windows asks about the firewall when the server first starts. Allow both
-private and public networks if you are not sure which one yours is.
-
-<img src="assets/readme/server.png" alt="The Server tab with name, password, port, lobby timers, flags and ban policy" width="100%" />
+An **Online** server tests this when it starts. The top bar then says **Reachable
+from the internet**, or a notice tells you what to forward.
 
 ## Updates
 
@@ -257,17 +259,14 @@ A warning sign on a cup means that the server may refuse all cups because of it.
 
 ## Your files
 
-While the server runs, it writes the settings file itself. The app then sends
-your changes to the server and does not touch the file.
-
-Settings that the app does not know are left alone. The server removes the ones
-that it does not know when it writes the file.
-
-When the log is over 10 MB, **Start server** renames it with the date and the
-server begins a new one. The five newest old logs are kept.
-
-The settings file and its backups hold the server password in plain text.
-Remember that before you send them to anyone.
+- **Passwords** - the settings file and its backups hold the server password in
+  plain text. Remember that before you send them to anyone.
+- **Settings** - while the server runs, it writes this file itself. The app sends
+  your changes to the server instead.
+- **Unknown settings** - the app leaves them alone. The server removes the ones
+  that it does not know.
+- **Log** - when it is over 10 MB, **Start server** begins a new one. The five
+  newest old logs are kept.
 
 ### Backups
 
