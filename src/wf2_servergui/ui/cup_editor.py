@@ -119,7 +119,7 @@ class CupEditor(QWidget):
         inside.addWidget(self.cars_button)
         inside.addWidget(self.rule)
         note = QLabel(
-            "A race's classes still count here, but not its allowed cars."
+            "Car class still counts here."
         )
         note.setObjectName("muted")
         note.setWordWrap(True)

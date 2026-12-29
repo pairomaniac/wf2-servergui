@@ -420,7 +420,7 @@ class EventEditor(QWidget):
             for flag in split_flags(self.loop.get(row, "flags"), FLAGS)[0]
         ):
             text += (
-                " The race's classes count too."
+                " Car class counts too."
             )
         dialog = CarsDialog(self, self.cars() or (ALL, set()), self.car_names, text)
         if dialog.exec():
