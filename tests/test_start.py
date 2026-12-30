@@ -5,10 +5,13 @@ import subprocess
 import sys
 import threading
 
+import shiboken6
+from PySide6.QtCore import QObject
 from PySide6.QtWidgets import QApplication
 
 from wf2_servergui import __main__
 from wf2_servergui.core import update
+from wf2_servergui.ui.background import Background
 from wf2_servergui.ui.main_window import MainWindow
 from wf2_servergui.ui.settings_tab import SettingsTab
 
@@ -55,3 +58,17 @@ def test_the_whole_start(window, monkeypatch):
     assert "shortcut" in asked and len(opened) == 1
     opened[0].timer.stop()
     opened[0].close()
+
+
+def test_work_that_ends_after_the_window_is_gone(monkeypatch):
+    """The app crashed when the thread told an object that was being deleted."""
+    parent, go, told, wrong = QObject(), threading.Event(), [], []
+    monkeypatch.setattr(threading, "excepthook", lambda args: wrong.append(args.exc_value))
+    background = Background(parent)
+    before = set(threading.enumerate())
+    background.run(go.wait, lambda *_: told.append(1))
+    (thread,) = set(threading.enumerate()) - before
+    shiboken6.delete(parent)
+    go.set()
+    thread.join(10)
+    assert background.closed and not told and not wrong and not thread.is_alive()

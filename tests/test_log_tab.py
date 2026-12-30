@@ -8,6 +8,7 @@ from wf2_servergui.core import (
     control,
     logfile,
 )
+from wf2_servergui.core.server_config import write_first
 
 
 def test_log(window, save_dir):
@@ -125,6 +126,28 @@ def test_start_without_a_log_file_if_it_cannot_be_saved(window, save_dir, errors
     window.bar.start_button.click()
     assert started and not errors
     assert stored(save_dir)["net server config"][0]["log file name"] == ""
+
+
+def test_the_first_start_after_a_reset_has_a_log(window, save_dir, processes, errors, monkeypatch):
+    monkeypatch.setattr(control, "start", lambda settings: FakeProcess())
+    for name in ("server_config.scnf", "default_loop.becl"):
+        (save_dir / name).unlink()
+    window.reload()
+    assert window.config is None
+    window.bar.start_button.click()
+    assert stored(save_dir)["net server config"][0]["log file name"] == "server.log"
+    assert window.config and all(window.tabs.isTabEnabled(tab) for tab in range(5))
+    assert not window.config.problems() and not window.dirty and not errors
+    processes.append((5, [SERVER]))
+    (save_dir / "server.log").write_text("30-12-2026 01:02:03.004: Server Started\n", "utf-8")
+    window.poll()
+    assert "Server Started" in window.log.text.toPlainText()
+
+
+def test_a_config_that_is_there_is_never_replaced(tmp_path):
+    (tmp_path / "server_config.scnf").write_text("{ damaged", "utf-8")
+    assert not write_first(tmp_path)
+    assert (tmp_path / "server_config.scnf").read_text("utf-8") == "{ damaged"
 
 
 def test_start_puts_a_large_log_aside(window, save_dir, processes, monkeypatch):

@@ -1,6 +1,7 @@
 """The race that the server is on, read and changed through its console."""
 
 import re
+import time
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
@@ -12,6 +13,9 @@ from .events import read_events
 # Why the server cannot do it. The window then offers to end the cup first.
 CUP_RUNS = "A cup is being played."
 END_CUP = "cup abandon"
+LOADING = "Level change not currently allowed"
+PAUSE = 0.3
+LOAD_SECONDS = 30  # for a track to load after a cup, also on a slow computer
 
 
 @dataclass
@@ -120,14 +124,30 @@ def change(
         if "Cup is active" in (control.send(server_dir, "cup") or ""):
             raise control.ControlError(CUP_RUNS)
     answer: str | None = ""
+    until = 0.0
     for command in typed:
         answer = control.send(server_dir, command)
+        # The end of a cup loads a track, and no other can be chosen until that is done.
+        while answer and LOADING in answer and time.monotonic() < until:
+            time.sleep(PAUSE)
+            answer = control.send(server_dir, command)
         answered(command, answer)
+        if command == END_CUP and answer is not None:
+            until = time.monotonic() + LOAD_SECONDS
+            wait_for_the_end(server_dir, until)
         if answer is not None and (reason := refused(answer)):
             raise control.ControlError(reason)
         if answer is None:
             wanted = {}
     return read_values(server_dir, list(wanted)) if wanted or answer is not None else None
+
+
+def wait_for_the_end(server_dir: Path, until: float) -> None:
+    """A cup whose track is still loading ends after that. Raises ControlError."""
+    while "Cup is active" in (control.send(server_dir, "cup") or ""):
+        if time.monotonic() > until:
+            raise control.ControlError("The cup has not ended yet. Try again in a moment.")
+        time.sleep(PAUSE)
 
 
 def apply(loop: Path | None, cups: bool) -> tuple[list[str], dict[str, str | int]]:

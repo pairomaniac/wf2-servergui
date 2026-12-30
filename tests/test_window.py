@@ -590,23 +590,24 @@ def test_a_cup_in_the_way_can_be_ended(window, cups, console, errors, monkeypatc
     wait_until(lambda: asked)
     assert typed == ["cup"] and not window.commands.changing
     assert asked == ["A cup is being played. End it for everyone and change the race?"]
+    def ended(folder, command, send=control.send):
+        if command == "cup abandon":
+            answers.pop("cup start 2", None)
+            answers["cup"] = "Cup is inactive."
+        return send(folder, command)
+
+    monkeypatch.setattr(control, "send", ended)
     asked = answer_cup_question(monkeypatch, "End cup")
     window.commands.change(["eventloop select 1"], {})
-    wait_until(lambda: len(typed) == 4 and not window.commands.changing)
-    assert typed[1:] == ["cup", "cup abandon", "eventloop select 1"]
+    wait_until(lambda: len(typed) == 5 and not window.commands.changing)
+    assert typed[1:] == ["cup", "cup abandon", "cup", "eventloop select 1"]
     answers["cup start 2"] = (
         "Server Error: Cannot start a new cup when an old cup is active\nFailed to start a new cup"
     )
 
-    def ended(folder, command, send=control.send):
-        if command == "cup abandon":
-            answers.pop("cup start 2")
-        return send(folder, command)
-
-    monkeypatch.setattr(control, "send", ended)
     window.commands.change(["cup start 2"], {})
-    wait_until(lambda: len(typed) == 7 and not window.commands.changing)
-    assert typed[4:] == ["cup start 2", "cup abandon", "cup start 2"]
+    wait_until(lambda: len(typed) == 9 and not window.commands.changing)
+    assert typed[5:] == ["cup start 2", "cup abandon", "cup", "cup start 2"]
     assert "start the new one" in asked[1] and not errors
 
 

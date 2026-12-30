@@ -20,6 +20,20 @@ class Background(QObject):
         super().__init__(parent)
         self.muted = False  # another window tells about the error
         self.finished.connect(self.finish)
+        self.closed = False  # the window is gone, and this goes next
+        self.lock = threading.Lock()
+        parent.destroyed.connect(self.close)
+
+    def close(self) -> None:
+        """What still runs is not told any more. Without this the app could crash as it closes."""
+        with self.lock:
+            self.closed = True
+
+    def tell(self, what: Callable[[], None]) -> None:
+        """Called in the thread."""
+        with self.lock:
+            if not self.closed:
+                self.finished.emit(what)
 
     def run(self, work: Callable[[], object], done: Done) -> None:
         """`done` gets the result or None, and an error."""
@@ -30,9 +44,9 @@ class Background(QObject):
             except ControlError as problem:
                 result, error = None, str(problem)
             except Exception as problem:
-                self.finished.emit(partial(self.failed, done, problem))
+                self.tell(partial(self.failed, done, problem))
                 return
-            self.finished.emit(partial(done, result, error))
+            self.tell(partial(done, result, error))
 
         threading.Thread(target=in_thread, daemon=True).start()
 

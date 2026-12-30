@@ -97,6 +97,8 @@ made to all four files while it ran were still there after `shutdown`.
 
 - If `default_loop.becl` or `server_cup_config.ccnl` is missing, the server writes its own at start: 44 races and 6 cups (U).
 - It also makes a missing `server_config.scnf`, with its defaults and no log file name (U).
+- If that file has only some keys, the server uses defaults for the others, and does not always write them into the file (T,
+  30 December 2026).
 - It does not make an event loop with another name. The log says that it "doesn't exist!", and the server starts without it. **It then
   writes its own `default_loop.becl`, also over one that is there** (T, 29 December 2026, three starts).
 - It did not write `server_config.scnf` at start in the runs where it had to make `default_loop.becl` (U).
@@ -408,7 +410,10 @@ The same with one player:
   Without players it switched to the new cup at once (U).
 - A refused start is answered with "Failed to start a new cup." (U, seen with an invalid index).
 - `cup abandon` at the end of a cup loads the event loop again (T).
-- In the middle of a cup it does that too, and `eventloop select N` works right after it (T, without players).
+- In the middle of a cup it does that too. While that track loads, `eventloop select N` is answered with "Level change not currently
+  allowed!" (T, and U on Windows). `eventloop reload`, `cup reload` and `cup start N` work at once (T).
+- While a track of the cup itself loads, `cup abandon` is answered with "Cup abandoning is pending." and the cup ends when that is done.
+  Until then `cup` says that it is active (T).
 - During a cup `eventloop select N` counts the cup's own races (T).
 - `level` works during a cup, and the cup goes on (T, without players).
 

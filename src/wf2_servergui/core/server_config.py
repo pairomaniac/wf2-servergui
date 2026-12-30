@@ -1,10 +1,11 @@
 """server_config.scnf: sections, limits and flags."""
 
 import copy
+import json
 import re
 from pathlib import Path
 
-from .files import JsonFile
+from .files import JsonFile, write_atomic
 
 FILE_NAME = "server_config.scnf"
 LOG_FILE = "server.log"  # when the file names none
@@ -25,6 +26,47 @@ REPORT_LIMIT = (0, 999)
 BAN_KINDS = ("censor", "silence", "suspend")
 REPORT_LIMITS = "auto ban report limits"
 DURATIONS = ("server ban durations", "admin ban durations", "default ban durations")
+
+
+_BANS = {"censor duration": 1440, "silence duration": 1440, "suspend duration": 525600}
+# What build 385103 writes itself when there is no file, but with a log.
+FIRST = {
+    "net server config": [
+        {
+            "name": "Server",
+            "description": "Welcome to my server!",
+            "password": "",
+            "log file name": LOG_FILE,
+            "public address": "",
+            "game port": 30100,
+        }
+    ],
+    "game server config": [
+        {
+            "cup list": "",
+            "event loop name": "default_loop",
+            "countdown time": 100000,
+            "voting time": 20000,
+            "flags": "",
+            REPORT_LIMITS: [
+                {"censor report limit": 2, "silence report limit": 4, "suspend report limit": 8}
+            ],
+            **{key: [_BANS] for key in DURATIONS},
+        }
+    ],
+}
+
+
+def write_first(save_dir: Path) -> bool:
+    """Make a missing file. Raises OSError.
+
+    The server's own names no log, and after a reset it does not always write one.
+    """
+    path = save_dir / FILE_NAME
+    if path.exists():
+        return False
+    write_atomic(path, json.dumps(FIRST, indent=4).encode())
+    return True
 
 
 class ServerConfig(JsonFile):

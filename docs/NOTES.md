@@ -460,8 +460,10 @@ The server and the game client are both named `Wreckfest2.exe` and differ by fol
 
 - The chosen Proton is used, or the one that last used the prefix.
 - The server runs in a session of its own and stays up when the app is closed. Its window is hidden.
-- If the config names no log file, it becomes `server.log`, as in the server's own default. The very first start has no
-  log, because the server still has to make its config.
+- If the config names no log file, it becomes `server.log`, as in the server's own default.
+- If there is no config, such as after a reset, the app writes the server's own defaults with the log's name (`write_first` in
+  `core/server_config.py`). The server does not always write one itself then, and the tabs stayed locked. The very first start
+  has no log, because the server still has to make the save folder.
 - A log of more than 10 MB is put aside as `<name>-<date>.log`, and the newest five of those stay. That happens only at the
   start: a running server has the file open (FORMATS.md, *The log*).
 - Until the log says `Server Started`, the top bar says *Starting…* and nothing can be sent or changed: the server drops
@@ -561,7 +563,8 @@ prefix on Linux (FORMATS.md, *Console control on Linux*), always with the Proton
 | *End race…* in it | `race_end`, after a question. Without a race the server refuses, and the app shows its reason |
 
 A cup that is being played is in the way of another cup, *Jump to this race*, *Use this* and *Apply now*. The app then
-asks whether to end the cup, and goes on with what was pressed.
+asks whether to end the cup, and goes on with what was pressed. It waits until the cup has ended, and tries the race again
+for up to 30 seconds while a track loads.
 
 *Current race…* cannot be used when the server's console is visible, because the answers are only there.
 

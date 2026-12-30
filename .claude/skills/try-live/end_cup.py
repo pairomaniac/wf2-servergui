@@ -5,7 +5,7 @@ import sys
 from lab import Lab
 from PySide6.QtWidgets import QMessageBox
 
-asked, answer, wrong = [], ["End cup"], []
+asked, answer, wrong, errors = [], ["End cup"], [], []
 
 
 def press(box):
@@ -36,6 +36,7 @@ QMessageBox.exec = press
 with Lab(30401) as lab:
     lab.start()
     window, events = lab.window, lab.window.events
+    window.show_error = lambda *text: errors.append(text)
     commands, page = window.commands, events.loops_page
     events.tree.setCurrentItem(events.loop_items["default_loop"])
     race = events.open("default_loop").rows()[4]
@@ -49,6 +50,15 @@ with Lab(30401) as lab:
     press_and_wait(lambda: commands.change(*jump))
     check("jump ends the cup", len(asked) == 2 and not in_cup())
     check("the race is the one asked for", race.track in lab.levels[-1])
+    for number, seconds in ((1, 0), (3, 0), (2, 2), (4, 2)):  # 0: the cup's own track still loads
+        track = events.open("default_loop").rows()[number].track
+        lab.say("cup start 2")
+        lab.wait(seconds)
+        errors.clear()
+        press_and_wait(lambda: commands.change([f"eventloop select {number}"], {"track": track}))
+        here = track in lab.levels[-1]
+        check(f"race {number} after {seconds} s {errors or ''}", here and not errors)
+    asked[2:] = []
     lab.say("cup start 1")
     lab.wait(2)
     page.table.selectRow(0)

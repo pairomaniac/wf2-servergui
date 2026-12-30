@@ -15,7 +15,7 @@ from wf2_servergui.core.events import DEFAULT_LOOP, loop_path, replaces_default
 from wf2_servergui.core.files import SaveRefused, back_up
 from wf2_servergui.core.logfile import NO_START, put_aside, summary
 from wf2_servergui.core.process import find_server
-from wf2_servergui.core.server_config import LOG_FILE
+from wf2_servergui.core.server_config import LOG_FILE, write_first
 
 if TYPE_CHECKING:
     from .main_window import MainWindow
@@ -99,6 +99,13 @@ class ServerRunner(QObject):
 
     def add_log_file(self) -> None:
         """The server names none by default. Errors, the current track and weather come from it."""
+        folder = self.window.save_dir
+        try:
+            if folder and not self.is_running() and write_first(folder):
+                self.window.reload()
+                return
+        except OSError as error:
+            self.window.tell(f"No log file: {error}", "bad")
         config = self.window.config
         if config is None or config.net.get("log file name") not in (None, ""):
             return

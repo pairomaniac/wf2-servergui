@@ -100,10 +100,36 @@ def test_no_jump_during_a_cup(console, tmp_path):
     answers["cup"] = "Cup is inactive. Cup commands:"
     live.change(tmp_path, ["eventloop select 5"], {"track": "track04_1"}, lambda *_: None)
     assert typed[1:] == ["cup", "eventloop select 5", "event"]
-    answers["cup"] = "Cup is active. Cup commands:"
     commands = [live.END_CUP, "eventloop select 5"]
+    answers["cup"] = "Cup is inactive. Cup commands:"
+    del typed[4:]
     live.change(tmp_path, commands, {"track": "track04_1"}, lambda *_: None)
-    assert typed[4:] == [*commands, "event"]
+    assert typed[4:] == [live.END_CUP, "cup", "eventloop select 5", "event"]
+
+
+def test_after_a_cup_the_track_has_to_load_first(console, tmp_path, monkeypatch):
+    """The jump was refused at the first try, and worked at the second."""
+    typed, told = [], []
+    jump = "eventloop select 5"
+    waiting = {
+        live.END_CUP: ["Cup abandoning is pending."],
+        "cup": ["Cup is active.", "Cup is active.", "Cup is inactive."],
+        jump: ["Level change not currently allowed!"] * 2 + ["Selected event 5: Oval"],
+    }
+
+    def send(folder, command):
+        typed.append(command)
+        return waiting[command].pop(0)
+
+    monkeypatch.setattr(live, "PAUSE", 0)
+    monkeypatch.setattr(control, "send", send)
+    live.change(tmp_path, [live.END_CUP, jump], {}, lambda *each: told.append(each[0]))
+    assert typed == [live.END_CUP, "cup", "cup", "cup", jump, jump, jump]
+    assert told == [live.END_CUP, jump]  # the log has each only once
+    monkeypatch.setattr(live, "LOAD_SECONDS", 0)
+    waiting |= {live.END_CUP: ["Cup abandoned."], "cup": ["Cup is active."] * 2}
+    with pytest.raises(control.ControlError, match="not ended yet"):
+        live.change(tmp_path, [live.END_CUP, jump], {}, lambda *_: None)
 
 
 def test_refused_cups_name_the_cup():
