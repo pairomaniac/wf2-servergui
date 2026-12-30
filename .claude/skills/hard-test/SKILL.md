@@ -29,6 +29,7 @@ It works in the sandbox and takes about a minute: 120 sessions in six processes,
 - `test_damaged.py` opens event loops and cups with one value replaced by something odd, for 20 seconds. A failure names
   the seed, the file and the value.
 - `test_text.py` opens every page at three window sizes and four font sizes and names text that does not fit.
+  With a running server it checks that the top bar still says so, also with large text.
 
 It does not find a wrong or late message, or a button that does the wrong thing without an error. Those need a test of
 their own in `tests/`.

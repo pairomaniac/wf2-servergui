@@ -1,3 +1,4 @@
+import time
 from dataclasses import replace
 
 import pytest
@@ -130,6 +131,20 @@ def test_after_a_cup_the_track_has_to_load_first(console, tmp_path, monkeypatch)
     waiting |= {live.END_CUP: ["Cup abandoned."], "cup": ["Cup is active."] * 2}
     with pytest.raises(control.ControlError, match="not ended yet"):
         live.change(tmp_path, [live.END_CUP, jump], {}, lambda *_: None)
+
+
+@pytest.mark.parametrize("words", ["not currently", "currently not"])  # of select and of level
+def test_after_a_start_the_track_has_to_load_first(console, tmp_path, monkeypatch, words):
+    answers = [f"Level change {words} allowed!"] * 2 + ["Changing level"]
+    monkeypatch.setattr(live, "PAUSE", 0)
+    monkeypatch.setattr(control, "send", lambda *_: answers.pop(0))
+    soon = time.monotonic() + 30
+    live.change(tmp_path, ["level track04_1"], {}, lambda *_: None, soon)
+    assert not answers
+    answers += [f"Level change {words} allowed!"] * 2
+    with pytest.raises(control.ControlError, match="allowed"):  # later it is said at once
+        live.change(tmp_path, ["level track04_1"], {}, lambda *_: None, time.monotonic() - 1)
+    assert len(answers) == 1
 
 
 def test_refused_cups_name_the_cup():

@@ -55,6 +55,9 @@ def test_answer(tmp_path, monkeypatch):
     monkeypatch.setattr(platform, "run_helper", lambda *_: (0, text))
     reply = control.send(tmp_path, "print_config")
     assert reply == '{\n  "password": "•••••",\n  "x": 1\n}'
+    text = "C:\\server>status\r\nall well\r\n"  # another prompt than the server's
+    monkeypatch.setattr(platform, "run_helper", lambda *_: (0, text))
+    assert control.send(tmp_path, "status") == "all well"
     monkeypatch.setattr(platform, "run_helper", lambda *_: (1, ""))
     assert control.send(tmp_path, "status") is None
 

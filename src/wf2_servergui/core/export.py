@@ -139,8 +139,6 @@ def bring_back(save_dir: Path, packed: Packed, is_running: Callable[[], bool]) -
         config = _config(files[server_config.FILE_NAME])
         config.net["password"] = server_config.ServerConfig(save_dir).net["password"]
         files[server_config.FILE_NAME] = config.encoded()
-    if packed.presets is not None:
-        presets.add(packed.presets)
     paths = {save_dir / name: raw for name, raw in files.items()}
     old = {path: path.read_bytes() if path.is_file() else None for path in paths}
     changed = {path: raw for path, raw in paths.items() if raw != old[path]}
@@ -152,7 +150,9 @@ def bring_back(save_dir: Path, packed: Packed, is_running: Callable[[], bool]) -
                 back_up(path)
             done.append(path)
             write_atomic(path, raw)
-    except OSError:
+        if packed.presets is not None:
+            presets.add(packed.presets)
+    except (OSError, ValueError):
         for path in done:
             with suppress(OSError):
                 before = old[path]

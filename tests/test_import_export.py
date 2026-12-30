@@ -64,6 +64,22 @@ def test_everything_comes_back(window, save_dir, errors, packed):
     assert "the same" in window.foot.changes.text()
 
 
+@pytest.mark.parametrize("fails", ["write_atomic", "presets"])
+def test_a_failed_import_changes_nothing(window, save_dir, errors, packed, monkeypatch, fails):
+    change_all(window, save_dir)
+    before, write = everything(save_dir), files.write_atomic
+
+    def full(path, raw):
+        if path.name == "server_cup_config.ccnl" or path.name == "presets.json":
+            raise OSError("disk full")
+        write(path, raw)
+
+    monkeypatch.setattr(export if fails == "write_atomic" else presets, "write_atomic", full)
+    window.settings.import_button.click()
+    assert errors == ["disk full"] and everything(save_dir) == before
+    assert not presets.read("points")
+
+
 def test_cancel_changes_nothing(window, save_dir, packed):
     change_all(window, save_dir)
     before = everything(save_dir)

@@ -144,6 +144,17 @@ def test_a_failed_rename_leaves_everything_as_it_was(save_dir):
     assert before == {p.name: p.read_bytes() for p in save_dir.iterdir() if p.is_file()}
 
 
+def test_a_rename_that_the_settings_refuse(window, cups, save_dir, named):
+    """The cups are saved before the settings, and have to go back."""
+    window.config.net["public address"] = "no port"
+    before = {path.name: path.read_bytes() for path in save_dir.iterdir() if path.is_file()}
+    cups.rename_loop("default_loop")
+    assert "host:port" in named[1][0]
+    assert before == {p.name: p.read_bytes() for p in save_dir.iterdir() if p.is_file()}
+    assert window.config.game["event loop name"] == "default_loop" == cups.active_loop()
+    assert cups.cups.get(0, "loop") == "default_loop.becl"
+
+
 def test_a_cup_tells_about_cars_that_do_not_count(window, editing):
     loop = editing.open("default_loop")
     editing.cups_page.new_cup()

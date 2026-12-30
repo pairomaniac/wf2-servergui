@@ -27,7 +27,8 @@ virtual screen and stops after 100 seconds:
 - `cars.py` checks which car rules hold, outside and in cups, and takes about a minute. Run it after an update of the
   server. `cars.py join [PORT]` is for a player too, and prompts them in the game's chat. Run that in the background with
   `LIMIT=1h`. If a rule has changed, correct FORMATS.md, the README and the texts under *Allowed cars*.
-- `faults.py` takes a minute: a port in use, a killed server and one that hangs. It prints what the window says.
+- `faults.py` takes a minute: a port in use, a killed server, one that hangs, and *Play now* while the first
+  track loads. It prints what the window says.
 - `protons.py` starts a server with each installed Proton.
 - `speed.py [big]` times common actions. Run it after a change to lists, loading or the poll, and compare with the
   numbers in the file.

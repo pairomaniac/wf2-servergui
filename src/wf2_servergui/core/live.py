@@ -13,9 +13,9 @@ from .events import read_events
 # Why the server cannot do it. The window then offers to end the cup first.
 CUP_RUNS = "A cup is being played."
 END_CUP = "cup abandon"
-LOADING = "Level change not currently allowed"
+LOADING = re.compile("Level change (?:not currently|currently not) allowed")
 PAUSE = 0.3
-LOAD_SECONDS = 30  # for a track to load after a cup, also on a slow computer
+LOAD_SECONDS = 30  # for a track to load after a cup or a start, also on a slow computer
 
 
 @dataclass
@@ -113,10 +113,12 @@ def change(
     typed: list[str],
     wanted: dict[str, str | int],
     answered: Callable[[str, str | None], None],
+    until: float = 0.0,
 ) -> dict[str, str | int] | None:
     """Type the commands, then read back the values in `wanted`. None as in read_values().
 
-    `answered` gets each command and its answer. Raises ControlError.
+    `answered` gets each command and its answer. A track that is refused is tried again `until`
+    this time.monotonic(), because another one may still load. Raises ControlError.
     """
     in_the_way = any(command.startswith(("eventloop ", "cup reload")) for command in typed)
     if in_the_way and END_CUP not in typed:
@@ -124,11 +126,10 @@ def change(
         if "Cup is active" in (control.send(server_dir, "cup") or ""):
             raise control.ControlError(CUP_RUNS)
     answer: str | None = ""
-    until = 0.0
     for command in typed:
         answer = control.send(server_dir, command)
-        # The end of a cup loads a track, and no other can be chosen until that is done.
-        while answer and LOADING in answer and time.monotonic() < until:
+        # The end of a cup and a start load a track. No other can be chosen until that is done.
+        while answer and LOADING.search(answer) and time.monotonic() < until:
             time.sleep(PAUSE)
             answer = control.send(server_dir, command)
         answered(command, answer)

@@ -237,14 +237,14 @@ them at the next change.
   imported.
 - The files that are replaced become backups. If one cannot be written, all are put back as they were.
 - Without a password in the zip the old one stays, or the server would be open to everyone.
-- The presets are added. One whose name is taken by another gets a number, and nothing is replaced.
+- The presets are added last. One whose name is taken by another gets a number, and nothing is replaced.
 
 *Import…* on the *Events* tab is for single files. See [Import of others' files](#import-of-others-files).
 
 ### Reset
 
 - *Reset server* moves `server_config.scnf`, `default_loop.becl` and `server_cup_config.ccnl` into `backups`
-  (`core/reset.py`). Other event loops, roles and bans stay. The mode goes to *Local*, because the password is gone too.
+  (`core/reset.py`), all or none. Other event loops, roles and bans stay. The mode goes to *Local*, because the password is gone too.
 - *Reset* on `default_loop` and on *Cups* removes that file. The server writes its own at the next start.
 - Deleting and resetting move the file to `backups`.
 
@@ -337,7 +337,7 @@ name. *Default* is not named there. The tooltip has the rules.
 
 - *Rename…* of an event loop renames the file at once, and saves the new name in the cups and settings that use it
   (`rename_loop` in `core/cups.py`). These files must have no other changes. The old file goes last, so an error on the way
-  leaves no cup without its races.
+  leaves no cup without its races. Then the cups and the settings are put back as they were.
 - An event loop that is in use cannot be deleted. While the server runs it cannot be renamed either.
 - One that a cup uses is deleted together with the cup, after a question: without its loop one cup stops them all. The
   cups are saved at once then, so their other changes must be saved before.
@@ -565,6 +565,9 @@ prefix on Linux (FORMATS.md, *Console control on Linux*), always with the Proton
 A cup that is being played is in the way of another cup, *Jump to this race*, *Use this* and *Apply now*. The app then
 asks whether to end the cup, and goes on with what was pressed. It waits until the cup has ended, and tries the race again
 for up to 30 seconds while a track loads.
+
+The first track of a start is in the way too, so a refused change is also tried again until the server has run for 30 seconds.
+No race is driven that early: the shortest countdown is 30 seconds. During a race the refusal is shown at once.
 
 *Current race…* cannot be used when the server's console is visible, because the answers are only there.
 

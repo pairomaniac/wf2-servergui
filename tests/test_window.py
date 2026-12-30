@@ -755,7 +755,7 @@ def test_current_race(window, processes, errors, monkeypatch):
     started, race = [], live.Race("track10_1", "dry", "normal", 3, 24, 6, "waypointrace", 0)
     monkeypatch.setattr(live, "read_race", lambda folder: race)
 
-    def change(folder, commands, wanted, answered):
+    def change(folder, commands, wanted, answered, *_):
         started.append(commands)
         return {"laps": 7, "bots": 6}
 
@@ -850,7 +850,7 @@ def test_one_bot_car(editing):
 
 
 def test_result_of_a_change_is_shown(window, processes, errors, monkeypatch):
-    monkeypatch.setattr(live, "change", lambda folder, commands, wanted, answered: dict(wanted))
+    monkeypatch.setattr(live, "change", lambda folder, commands, wanted, *_: dict(wanted))
     processes.append((5, [SERVER]))
     window.poll()
     window.commands.change(["laps 7"], {"laps": 7})
@@ -1409,7 +1409,7 @@ def test_apply_saves_first(window, cups, console, processes, errors, save_dir, m
     """A removed cup that was not saved yet came back as an error of the server."""
     read = []
 
-    def change(folder, commands, wanted, answered):
+    def change(folder, commands, wanted, answered, *_):
         read.append([cup["cup name"] for cup in saved_cups(save_dir)])
         return dict(wanted)
 
@@ -1705,3 +1705,24 @@ def test_an_old_public_address_is_looked_up_again(window, copied, monkeypatch):
     bar.copy_public.click()
     wait_until(lambda: len(copied) > count)
     assert copied[-1].startswith("192.0.2.8")
+
+
+def test_large_text_leaves_room_for_the_state(window, console, monkeypatch):
+    """The widths where the bar shows less have to grow with the text."""
+    window.resize(1200, 700)
+    seen = []
+    monkeypatch.setattr(window.bar.addresses, "update_from", lambda *given: seen.append(given[-1]))
+    window.bar.fit_bar()
+    monkeypatch.setattr(theme, "scale", lambda: 1.5)
+    window.bar.fit_bar()
+    assert seen == [True, False] and window.bar.logo.isHidden()
+
+
+def test_a_refused_change_is_tried_again_only_after_a_start(window, console, monkeypatch):
+    until = []
+    monkeypatch.setattr(live, "change", lambda *given: until.append(given[-1]))
+    for racing in (False, True):
+        monkeypatch.setattr(window.log, "racing", lambda racing=racing: racing)
+        window.commands.change(["level track01_1"], {})
+        wait_until(lambda: not window.commands.changing)
+    assert until == [window.runner.running_since + live.LOAD_SECONDS, 0]

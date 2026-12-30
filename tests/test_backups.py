@@ -174,6 +174,22 @@ def test_no_reset_while_the_server_runs(tmp_path):
     assert len(reset.reset(tmp_path, lambda: False)) == 1 and not path.exists()
 
 
+def test_a_failed_reset_puts_the_files_back(tmp_path, monkeypatch):
+    for name in ("server_config.scnf", "default_loop.becl", "server_cup_config.ccnl"):
+        (tmp_path / name).write_text(name, "utf-8")
+
+    def back_up(path, move):
+        if path.suffix == ".ccnl":
+            raise PermissionError("in use")
+        return files.back_up(path, move)
+
+    monkeypatch.setattr(reset, "back_up", back_up)
+    with pytest.raises(PermissionError):
+        reset.reset(tmp_path, lambda: False)
+    assert all(path.read_text("utf-8") == path.name for path in reset.files(tmp_path))
+    assert len(reset.files(tmp_path)) == 3 and not list(tmp_path.glob("backups/*"))
+
+
 @pytest.mark.parametrize("path, inside", [
     ("a.becl", True), ("data/x/a.becl", True), ("", False), ("../a", False), ("a/../../b", False),
     ("/a", False), ("//host/a", False), (r"\\host\a", False), ("C:a", False), ("a:b", False),

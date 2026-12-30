@@ -46,7 +46,7 @@ class CarRules(ListFile):
 
     def set_cars(self, index: int, rule: str, cars: set[str]) -> None:
         """Entries that stay are kept as they are."""
-        entries = self.items[index].get("car restriction", [])
+        entries = self.items[index].get("car restriction") or []
         kept = {e["allowed car type"]: e for e in entries} if self.cars(index) else {}
         result = []
         if rule != ALL:

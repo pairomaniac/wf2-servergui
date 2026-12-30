@@ -4,7 +4,7 @@ The app is small, so each check has one job. They go from quick and frequent to 
 
 | What | Finds | Needs | When | Time |
 |---|---|---|---|---|
-| `tests/` | a feature that no longer does what it did | nothing | each change, and CI on each push | about 25 s, a minute in CI |
+| `tests/` | a feature that no longer does what it did | nothing | each change, and CI on each push | about 40 s, a minute in CI |
 | `tools/check_server.py` | what an update of the server changed | the server | after its update, before a release | about 45 s |
 | Skill `try-live` | the app and a real server not working together | the server | after a change to starting, stopping, saving or the console | minutes |
 | Skill `hard-test` | what nobody thought of, by random use | nothing, or the server | after a larger change to the window or the generator | about 25 s without a server |

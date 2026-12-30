@@ -91,8 +91,11 @@ class LiveCommands(QObject):
         self.not_applied = ""
         self.refused = None
         self.told.emit("", "")
+        # Just after a start the first track still loads. During a race a refusal is final.
+        since = self.window.runner.running_since
+        until = 0.0 if self.log.racing() else since + live.LOAD_SECONDS
         self.background.run(
-            partial(live.change, self.server_dir, commands, wanted, self.answered.emit),
+            partial(live.change, self.server_dir, commands, wanted, self.answered.emit, until),
             partial(self.show_change, commands, wanted, applied or set()),
         )
 

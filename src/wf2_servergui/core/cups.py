@@ -8,7 +8,7 @@ from typing import Any
 
 from .cars import CarRules
 from .events import SHIPPED, check_new_name, loop_path
-from .files import SaveRefused, back_up, stays_inside
+from .files import SaveRefused, back_up, stays_inside, write_atomic
 from .server_config import ServerConfig, flags_meaning
 
 FILE_NAME = "server_cup_config.ccnl"
@@ -145,8 +145,8 @@ def rename_loop(
 ) -> None:
     """Rename the file, and save its new name in the cups and the settings that use it.
 
-    The old file goes last, so an error on the way leaves no cup without its races. Raises
-    SaveRefused, OSError or ValueError.
+    The old file goes last, so an error on the way leaves no cup without its races. The cups and
+    the name in `config` are then as before. Raises SaveRefused, OSError or ValueError.
     """
     check_new_name(save_dir, new, old)
     source, target = loop_path(save_dir, old), loop_path(save_dir, new)
@@ -156,18 +156,28 @@ def rename_loop(
     same = target.exists()  # only the case of the letters differs, on Windows
     if not same:
         shutil.copy2(source, target)
+    saved = None  # the cups as they were, once the new ones are written
     try:
         if cups and (used := uses(cups, old)):
+            before = b"" if cups.new else cups.path.read_bytes()
             for cup in used:
                 cups.set(cup, "loop", target.name)
             cups.save(is_running)
+            saved = before
+        if in_use:
+            config.game["event loop name"] = new
+            config.save(is_running)
     except BaseException:
+        if in_use:
+            config.game["event loop name"] = old
+        # If this fails too, the new event loop stays: the cups need it.
+        if cups and saved:
+            write_atomic(cups.path, saved)
+        elif cups and saved is not None:
+            cups.path.unlink()
         if not same:
             target.unlink()
         raise
-    if in_use:
-        config.game["event loop name"] = new
-        config.save(is_running)
     if same:
         source.rename(target)
     else:

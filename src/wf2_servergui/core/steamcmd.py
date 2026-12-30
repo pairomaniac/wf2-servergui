@@ -134,7 +134,7 @@ def install(
                 return server_dir
         download.check()
     raise ControlError(
-        f"SteamCMD did not finish. {see_log(steamcmd)} Trying again goes on from where it stopped."
+        f"SteamCMD did not finish. {see_log(steamcmd)} Try again."
     )
 
 
@@ -157,8 +157,11 @@ def prepare(steamcmd: Path) -> None:
             zipfile.ZipFile(data).extract(steamcmd.name, steamcmd.parent)
         else:
             with tarfile.open(fileobj=data) as archive:
-                archive.extractall(steamcmd.parent, filter="data")
+                # The program last: if it is there, the rest is too.
+                files = sorted(archive, key=lambda file: Path(file.name).name == steamcmd.name)
+                archive.extractall(steamcmd.parent, files, filter="data")
     except (OSError, KeyError, zipfile.BadZipFile, tarfile.TarError) as error:
+        steamcmd.unlink(missing_ok=True)  # half of it would count as there
         raise ControlError(f"SteamCMD could not be downloaded: {error}") from error
 
 

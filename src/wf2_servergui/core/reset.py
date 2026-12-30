@@ -1,6 +1,7 @@
 """Put the server's own files aside, so that it makes new ones when it starts."""
 
 from collections.abc import Callable
+from contextlib import suppress
 from pathlib import Path
 
 from .cups import FILE_NAME as CUPS
@@ -16,7 +17,19 @@ def files(save_dir: Path) -> list[Path]:
 
 
 def reset(save_dir: Path, is_running: Callable[[], bool]) -> list[Path]:
-    """Move the files to the backups. Returns their paths there. Raises SaveRefused or OSError."""
+    """Move the files to the backups, all or none. Returns their paths there.
+
+    Raises SaveRefused or OSError.
+    """
     if is_running():
         raise SaveRefused("The server is running and would go on without its files.")
-    return [back_up(path, move=True) for path in files(save_dir)]
+    moved: dict[Path, Path] = {}
+    try:
+        for path in files(save_dir):
+            moved[path] = back_up(path, move=True)
+    except OSError:
+        for path, backup in moved.items():
+            with suppress(OSError):
+                backup.rename(path)
+        raise
+    return list(moved.values())

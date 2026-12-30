@@ -20,6 +20,7 @@ from .plain import plain
 if TYPE_CHECKING:
     from .main_window import MainWindow
 
+# Widths with text of the usual size. Larger text needs more.
 ROOM_FOR_ADDRESSES = 1100  # a narrower window has only the buttons to copy them
 ROOM_FOR_LOGO = 900
 BAR_WIDTH = 600  # room for the buttons and a little of the state
@@ -145,7 +146,7 @@ class TopBar(QFrame):
 
     def fit_bar(self) -> None:
         """In a narrow window what the server does matters more than the logo and the addresses."""
-        self.logo.setVisible(self.window.width() >= ROOM_FOR_LOGO)
+        self.logo.setVisible(self.window.width() >= theme.px(ROOM_FOR_LOGO))
         net = self.window.config.net if self.window.config else {}
         port = net.get("game port", 30100)
         here = network.local_address() if self.window.runner.running else ""
@@ -153,7 +154,7 @@ class TopBar(QFrame):
             f"{here}:{port}" if here else "",
             str(net.get("public address") or self.window.log.address()),
             port,
-            self.window.width() >= ROOM_FOR_ADDRESSES,
+            self.window.width() >= theme.px(ROOM_FOR_ADDRESSES),
         )
 
     def players_text(self) -> str:

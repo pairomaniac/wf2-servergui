@@ -1,4 +1,5 @@
 import sys
+import tarfile
 import time
 import zipfile
 from io import BytesIO
@@ -106,6 +107,32 @@ def test_no_download(tmp_path, valve, monkeypatch):
     monkeypatch.setattr(steamcmd, "urlopen", fail)
     with pytest.raises(ControlError, match="no network"):
         steamcmd.install(tmp_path / steamcmd.FOLDER)
+
+
+def test_a_download_that_was_cut_off_starts_again(tmp_path, monkeypatch):
+    """The program counts as there only with all of its files."""
+    packed = BytesIO()
+    with tarfile.open(fileobj=packed, mode="w:gz") as archive:
+        for name in ("steamcmd.sh", "linux32/steamcmd"):
+            file = tarfile.TarInfo(name)
+            file.size = 3
+            archive.addfile(file, BytesIO(b"abc"))
+    monkeypatch.setattr(platform, "STEAMCMD", ("https://x/steamcmd.tar.gz", "steamcmd.sh"))
+    monkeypatch.setattr(steamcmd, "urlopen", lambda *_, **__: BytesIO(packed.getvalue()))
+    program, unpack, order = tmp_path / "steamcmd/steamcmd.sh", tarfile.TarFile.extractall, []
+
+    def full(archive, path, files, **how):
+        order.extend(file.name for file in files)
+        unpack(archive, path, files, **how)
+        raise OSError("disk full")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(tarfile.TarFile, "extractall", full)
+        with pytest.raises(ControlError, match="disk full"):
+            steamcmd.prepare(program)
+    assert order[-1] == "steamcmd.sh" and not program.exists()
+    steamcmd.prepare(program)
+    assert program.is_file() and (program.parent / "linux32/steamcmd").is_file()
 
 
 def test_no_update_while_running(tmp_path, valve, monkeypatch):

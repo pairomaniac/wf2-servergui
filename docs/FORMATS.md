@@ -629,6 +629,8 @@ During a cup (U):
 During a race with players:
 
 - `eventloop select` changes nothing and is answered with "Level change not currently allowed!" (U, 2026-12-28).
+- `level` says "Level change currently not allowed!". It did so 12 times of 12 when sent right after `Server Started`, while the first
+  track was loading, and worked at the next try (U, 2026-12-30, without players).
 - `eventloop reload` read the event loop but loaded no level: the log had "Rules changed" and "Event loop 'default_loop' loaded.", and the race
   went on. After "Race Abandoned" the same command loaded the first race (U, 2026-12-29, one case). Not known: which race comes next if the race
   is driven to its end.

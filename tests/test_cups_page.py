@@ -492,3 +492,9 @@ def test_the_question_about_imported_cups(window, cups, monkeypatch):
     assert "a has 1 cup, and you have 2." in asked[0] and "at most" not in asked[0]
     assert "a has 2 cups," in asked[1]
     assert f"The server takes {MAX_CUPS} at most" in asked[2]
+
+
+def test_an_empty_car_rule_can_be_changed(cups):
+    cups.cups.items[0]["car restriction"] = None
+    cups.cups.set_cars(0, "only", {"bus"})
+    assert cups.cups.cars(0) == ("only", {"bus"})
