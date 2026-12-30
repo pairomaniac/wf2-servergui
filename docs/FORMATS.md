@@ -34,10 +34,16 @@ player" say who was on the server.
 
 | Topic | Sources | What the app does |
 |---|---|---|
-| Separator for multiple **event rule** flags | G: spaces. T: only `\|` works; spaces, commas or upper case drop ALL flags silently | Writes ` \| ` |
+| Separator for multiple **event rule** flags | G: spaces. T, and U with G's own example of three classes (2026-12-30): only `\|` works; spaces, commas or upper case drop ALL flags silently | Writes ` \| ` |
 | Separator for multiple **server** flags | G and W: spaces. U, build 385103: ` \| ` keeps two flags through `print_config` and shutdown; with spaces the server dropped them all | Writes ` \| ` |
-| Damage ids | G: `damage_race`, `damage_derby`. R and U (the `damage` command, build 385103): `normal`, `realistic`, `wrecker`; empty becomes `normal`. Other values load without an error. `data/property/settings/damage_settings_list.vdsl` holds the ids and names (U) | Offers what the file lists |
+| Damage ids | G: `damage_race`, `damage_derby`. R and U (the `damage` command, build 385103): `normal`, `realistic`, `wrecker`; empty becomes `normal`. Other values load without an error, and G's two run as `normal` (U, 2026-12-30). `data/property/settings/damage_settings_list.vdsl` holds the ids and names (U) | Offers what the file lists |
 | `race end timer disabled` | G. W writes `race timer disabled`. U, build 385103: the server keeps G's | Writes G's |
+| Default report limits | G: 4, 8 and 12. The server writes 2, 4 and 8 (U, 2026-12-30) | Uses the server's |
+| Bot cars `career/ai-class-all.aist` | G, also in its example. The server calls it invalid and uses `runtime/career/ai-class-all.aist` (U, 2026-12-30) | Writes the `runtime/` path |
+| `folkrace` | G lists it as a race type. The server rejects it (U). G leaves out `gauntlet`, `demolitionderby` and `lastmanstanding` | Offers the seven that work |
+| Several cars allowed | G: a car must satisfy every entry. With `car01` and `car09` allowed the bots drove both, in a race and in a cup. Several bans all hold (U, 2026-12-30) | Allows several |
+| Cup loops and other loops | G: treated the same. In a cup a race's own cars are ignored, and too many different races are refused (U) | Says so on the cup |
+| The mod list | G: `modlist.mods`, not JSON. The server writes `modlist.json`, which is JSON (U, 2026-12-30) | Exports both |
 
 To read flags, accept either separator by matching known tokens, and keep unknown text unchanged. A single flag needs no separator,
 so it is safe in every case.
@@ -62,13 +68,26 @@ so it is safe in every case.
 | `<name>.becl` | JSON. `{"events": [...]}` |
 | `server_privilege.sprv` | JSON. `roles` and `bans` |
 | `telemetry/config.json` | JSON (W). Not used by the app, see [Telemetry](#telemetry) |
-| `modlist.mods` | Not JSON (G). Never edit |
+| `modlist.json` | JSON. `{"loadOrder": []}` without mods (U, 2026-12-30). The older `modlist.mods` is not JSON (G); the server left one as it was and made `modlist.migrated` |
 
 ### Format
 
-- The files are UTF-8 JSON, except `modlist.mods` (G).
+- The files are UTF-8 JSON (G).
 - Nested sections are lists holding one object: `"net server config": [ {...} ]`.
-- Malformed JSON makes the server refuse to start (G). Unknown flag tokens are silently ignored (G).
+- Unknown flag tokens are silently ignored (G), and gone when the server writes the file (U).
+
+### Damaged files
+
+G says that the server refuses to start with malformed JSON. Tried at the start of local servers (U, 2026-12-30):
+
+| Damaged file | What the server does |
+|---|---|
+| `server_config.scnf` | Does not start. It ends with code 0 and makes no log |
+| An event loop | Starts. **It writes its own races into `default_loop.becl`**, also when another event loop is the damaged one, which stays as it is. Text in place of a number does the same |
+| `server_cup_config.ccnl` | Starts without cups. The file stays |
+| `server_privilege.sprv` | Hangs right after it opens its log. The file stays |
+
+For event loops and cups the log names the file and the line. It named the field only for the wrong number.
 
 ### The `bbmeta` tag
 
@@ -117,7 +136,7 @@ made to all four files while it ran were still there after `shutdown`.
 | `leader enabled` | Turns on the race director (G). The server's help calls it an "auto-assigned" role (U). The first player to join gets it and can change tracks, modes and rules (U, 2026-12-28) |
 | `idle kicker disabled` | Without it, players who are inactive for 60 s from the race start are kicked (G) |
 | `race end timer disabled` | Without it, a timeout runs once the first human player finishes (G) |
-| `event loop disabled` | Not tried. By its name it switches the event loop off |
+| `event loop disabled` | No event loop is used: the server started on `track17_1`, which was not in it. `eventloop next` and `select` do nothing until `eventloop enable`, which also removes the flag (U, 2026-12-30). G says only that it does not advance by itself |
 | `hide default user liveries` | Hides the custom liveries of players without a role. Admins can still show them (G) |
 | `cup auto rotate` | After the last cup the first starts again. An empty server abandons its cup, and starts the next one when a player joins (G) |
 | `disable auto-admin` | Without it, the server makes the Steam account that launched it an admin on its first run. It does so once per server, and leaves a role that is already saved for that account as it is |
@@ -142,7 +161,7 @@ Build 385103 cuts what is outside them, and writes the file when it starts (U).
 - Ban sections seen in a live file (U): `auto ban report limits`, `server ban durations`, `admin ban durations`,
   `default ban durations`.
 - `public address` in `net server config` is the host:port that players use through a tunnel (G). A local server also took one without
-  a port, without an error (U).
+  a port, without an error (U). G says that the console reports a bad one; a local server did not (U, 2026-12-30). Not tried online.
 - `log file name` is a file name only, written to the save folder. Empty disables logging.
 - `event loop name` has no extension; with `.becl` it does not load. G says that it has no path either, but `sub/mine` and `sub\mine`
   load `sub/mine.becl` in the save folder, and so does `eventloop load sub/mine` (T, 29 December 2026).
@@ -347,6 +366,8 @@ The app always edits `server_cup_config.ccnl`.
 - `race settings` is a list with one object: `point distribution`, `flags`, `start order`, `points for best lap time`,
   `points for highest score`, `last race multiplier`.
 - The last number of `point distribution` also counts for all positions after it: `3;2;1` is `3;2;1;1;1`. At most 128 characters (G).
+- G gives 0-1000 for the two bonuses and 1-4 for the multiplier. `cup reload` took values outside these, 200 characters and letters as points
+  without a message (U, 2026-12-30). What the server then counts is not known.
 - Start orders: `random`, `points`, `points reversed`, `last race`, `last race reversed`.
 
 ### What makes the server refuse cups
@@ -586,6 +607,7 @@ was seen of a command is said where its effect is described.
 - `eventloop` also counts its index from 0 in its error texts.
 - Without mods, `mods` answers "No mods in" and the folder `mods` beside `Wreckfest2.exe`. `mod_enable` and `mod_disable` take a mod's number in
   that list. A new mod starts disabled, and mods load only at startup, so `restart` after a change (G). Not tried with a mod.
+- `restart` starts the server again with the same save folder (U, 2026-12-30).
 
 ### Settings from the console
 

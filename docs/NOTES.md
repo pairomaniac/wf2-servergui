@@ -747,7 +747,7 @@ Both are in the README. The user postponed them on 29 December 2026.
 ### Mods
 
 See which mods the server has, switch them on and off, and use their tracks. What is known is in FORMATS.md (*All commands*,
-`modlist.mods`). First to find out, with a real mod on a test server:
+`modlist.json`). First to find out, with a real mod on a test server:
 
 - whether the app lists a mod's tracks, and how the server names them
 - how mods get into the `mods` folder, and whether players need them too
