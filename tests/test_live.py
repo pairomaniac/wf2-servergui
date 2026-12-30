@@ -94,12 +94,16 @@ def test_no_jump_during_a_race(console, tmp_path):
 def test_no_jump_during_a_cup(console, tmp_path):
     answers, typed = console
     answers["cup"] = "Cup is active. Cup commands:"
-    with pytest.raises(control.ControlError, match="End cup first"):
+    with pytest.raises(control.ControlError, match="cup is being played"):
         live.change(tmp_path, ["eventloop select 5"], {"track": "track04_1"}, lambda *_: None)
     assert typed == ["cup"]
     answers["cup"] = "Cup is inactive. Cup commands:"
     live.change(tmp_path, ["eventloop select 5"], {"track": "track04_1"}, lambda *_: None)
     assert typed[1:] == ["cup", "eventloop select 5", "event"]
+    answers["cup"] = "Cup is active. Cup commands:"
+    commands = [live.END_CUP, "eventloop select 5"]
+    live.change(tmp_path, commands, {"track": "track04_1"}, lambda *_: None)
+    assert typed[4:] == [*commands, "event"]
 
 
 def test_refused_cups_name_the_cup():

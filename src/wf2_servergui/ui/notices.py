@@ -82,7 +82,7 @@ class Notices:
         window, runner = self.window, self.window.runner
         settings, updates = window.settings.edited(), window.updates
         missing = settings.find_server() is None
-        in_steam = replace(settings, server_dir="").find_server() is not None
+        in_steam = missing and replace(settings, server_dir="").find_server() is not None
         self.downloading.say(
             f"Downloading the server{f': {updates.progress} %' if updates.progress else ''}",
             "This can take some minutes.",

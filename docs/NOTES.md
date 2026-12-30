@@ -207,7 +207,6 @@ them at the next change.
 
 - The files are read again when the server changes them, also while it runs, unless there are unsaved changes.
 - The selected entry and race stay as they were, also after a save.
-- Without a readable `server_config.scnf` the app tries again each second: the server may still be writing it.
 
 ## Copies of the files
 
@@ -560,6 +559,9 @@ prefix on Linux (FORMATS.md, *Console control on Linux*), always with the Proton
 | *Start this cup*, *End cup* | `cup start`, `cup abandon`. If the server refuses, a message says why |
 | *Current race…* | Reads with `event`, `rules` and `bots`, and sends a command for each changed value |
 | *End race…* in it | `race_end`, after a question. Without a race the server refuses, and the app shows its reason |
+
+A cup that is being played is in the way of another cup, *Jump to this race*, *Use this* and *Apply now*. The app then
+asks whether to end the cup, and goes on with what was pressed.
 
 *Current race…* cannot be used when the server's console is visible, because the answers are only there.
 

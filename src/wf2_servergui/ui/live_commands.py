@@ -5,7 +5,7 @@ from functools import partial
 from pathlib import Path
 
 from PySide6.QtCore import QObject, Signal
-from PySide6.QtWidgets import QWidget
+from PySide6.QtWidgets import QMessageBox, QWidget
 
 from wf2_servergui.core import control, live, live_config, players
 from wf2_servergui.core.server_config import ServerConfig
@@ -93,7 +93,7 @@ class LiveCommands(QObject):
         self.told.emit("", "")
         self.background.run(
             partial(live.change, self.server_dir, commands, wanted, self.answered.emit),
-            partial(self.show_change, wanted, applied or set()),
+            partial(self.show_change, commands, wanted, applied or set()),
         )
 
     def show_answer(self, command: str, answer: str | None) -> None:
@@ -105,6 +105,7 @@ class LiveCommands(QObject):
 
     def show_change(
         self,
+        commands: list[str],
         wanted: dict,
         applied: set[str],
         values: dict | None,
@@ -118,6 +119,12 @@ class LiveCommands(QObject):
         self.changing = False
         self.log.update_text()
         failed = "Not applied" if applied else "Not changed"
+        if error == live.CUP_RUNS:
+            self.not_applied = error if applied else ""
+            self.changed.emit()
+            if self.end_cup_first(commands):
+                self.change([live.END_CUP, *commands], wanted, applied)
+            return
         if error:
             if self.refused and (reason := self.events.show_refused(*self.refused)):
                 self.show_events.emit()
@@ -159,6 +166,22 @@ class LiveCommands(QObject):
             self.told.emit(f"Applied. The server has the new {news}.", "good")
             return
         self.told.emit("Done. " + ", ".join(self.describe(values, track)), "good")
+
+    def end_cup_first(self, commands: list[str]) -> bool:
+        """Ask whether to end the cup that is in the way. Not when the window is closing."""
+        if self.background.muted:
+            return False
+        what = "start the new one" if commands[0].startswith("cup start") else "change the race"
+        if commands[0] == "cup reload":
+            what = "apply the changes"
+        box = QMessageBox(self.window)
+        box.setIcon(QMessageBox.Icon.Warning)
+        box.setWindowTitle("Cup")
+        box.setText(f"{live.CUP_RUNS} End it for everyone and {what}?")
+        end = box.addButton("End cup", QMessageBox.ButtonRole.AcceptRole)
+        box.setDefaultButton(box.addButton(QMessageBox.StandardButton.Cancel))
+        box.exec()
+        return box.clickedButton() is end
 
     def describe(self, values: dict, track: str) -> list[str]:
         """The values of a race with their names, for showing."""

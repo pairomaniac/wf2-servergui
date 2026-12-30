@@ -31,7 +31,7 @@ def find_server(server_dir: Path | None) -> Server | None:
     The game client has the same file name, and there can be several servers, so the folder must
     be the same too. If the server's folder is not known, any process with that file name counts.
     """
-    for pid, arguments in platform.processes():
+    for pid, arguments in platform.processes(EXECUTABLE):
         *folders, name = re.split(r"[\\/]", arguments[0])
         if name.lower() != EXECUTABLE.lower():
             continue

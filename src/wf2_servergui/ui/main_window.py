@@ -226,12 +226,6 @@ class MainWindow(QMainWindow):
         self.bar.mode.blockSignals(True)
         self.bar.mode.setCurrentIndex(1 if settings.mode == "online" else 0)
         self.bar.mode.blockSignals(False)
-        self.read_files()
-        self.runner.check_server()
-        self.refresh()
-
-    def read_files(self) -> None:
-        """The server's own files. Without its config there is nothing to edit."""
         self.config = None
         self.events.clear()
         self.roles.file = None
@@ -262,6 +256,8 @@ class MainWindow(QMainWindow):
                 self.config_error = f"{FILE_NAME} cannot be read", f"{self.save_dir}: {error}"
         self.settings_steps = SettingsSteps(self.settings)
         self.history.reset(self.tracked())
+        self.runner.check_server()
+        self.refresh()
 
     def edited(self) -> None:
         """After each change to a file. What is typed into one field is one step for Undo."""
@@ -365,9 +361,6 @@ class MainWindow(QMainWindow):
         else:
             if changed:
                 self.reload_roles()
-            # The server may still have been writing it, or a setting of the app was not saved.
-            if self.config is None and self.save_dir and (self.save_dir / FILE_NAME).is_file():
-                self.read_files()
             self.refresh()
         self.roles.show_ended()
         reader = self.log.reader

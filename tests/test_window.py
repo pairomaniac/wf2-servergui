@@ -1,12 +1,10 @@
 import json
-import os
 import re
 import shutil
 import sys
 import threading
 import time
 from io import BytesIO
-from pathlib import Path
 
 import pytest
 from helpers import (
@@ -149,7 +147,7 @@ def test_shutdown_reloads_what_the_server_wrote(window, processes, save_dir):
 
 
 def test_unknown_server_state_locks(window, monkeypatch):
-    def fail():
+    def fail(*_):
         raise OSError("no access")
 
     monkeypatch.setattr(platform, "processes", fail)
@@ -572,7 +570,49 @@ def test_apply_during_a_race_says_why(window, editing, console, save_dir, errors
     assert "did not take all" in errors[1]
 
 
-def test_saved_changes_wait_for_the_end_of_a_cup(window, cups, console, save_dir, errors):
+def answer_cup_question(monkeypatch, name):
+    """Press this button when asked whether to end the cup. Returns the questions."""
+    asked = []
+
+    def answer(box):
+        asked.append(box.text())
+        next(button for button in box.buttons() if name in button.text()).click()
+
+    monkeypatch.setattr(QMessageBox, "exec", answer)
+    return asked
+
+
+def test_a_cup_in_the_way_can_be_ended(window, cups, console, errors, monkeypatch):
+    answers, typed = console
+    answers["cup"] = "Cup is active. Cup commands:"
+    asked = answer_cup_question(monkeypatch, "Cancel")
+    window.commands.change(["eventloop select 1"], {})
+    wait_until(lambda: asked)
+    assert typed == ["cup"] and not window.commands.changing
+    assert asked == ["A cup is being played. End it for everyone and change the race?"]
+    asked = answer_cup_question(monkeypatch, "End cup")
+    window.commands.change(["eventloop select 1"], {})
+    wait_until(lambda: len(typed) == 4 and not window.commands.changing)
+    assert typed[1:] == ["cup", "cup abandon", "eventloop select 1"]
+    answers["cup start 2"] = (
+        "Server Error: Cannot start a new cup when an old cup is active\nFailed to start a new cup"
+    )
+
+    def ended(folder, command, send=control.send):
+        if command == "cup abandon":
+            answers.pop("cup start 2")
+        return send(folder, command)
+
+    monkeypatch.setattr(control, "send", ended)
+    window.commands.change(["cup start 2"], {})
+    wait_until(lambda: len(typed) == 7 and not window.commands.changing)
+    assert typed[4:] == ["cup start 2", "cup abandon", "cup start 2"]
+    assert "start the new one" in asked[1] and not errors
+
+
+def test_saved_changes_wait_for_the_end_of_a_cup(
+    window, cups, console, save_dir, errors, monkeypatch
+):
     answers, typed = console
     cups.cups_page.editor.lines["name"].textEdited.emit("Uno")
     window.foot.save_button.click()
@@ -581,9 +621,10 @@ def test_saved_changes_wait_for_the_end_of_a_cup(window, cups, console, save_dir
     assert not cups.cups_page.start_button.isEnabled()
     assert "Apply now first" in cups.cups_page.start_button.toolTip()
     answers["cup"] = "Cup is active. Cup commands:"
+    asked = answer_cup_question(monkeypatch, "Cancel")
     window.foot.apply_button.click()
-    wait_until(lambda: errors)
-    assert "End cup first" in errors[0] and typed == ["cup"]
+    wait_until(lambda: asked)
+    assert "apply the changes" in asked[0] and typed == ["cup"] and not errors
     assert not window.foot.apply_button.isHidden()
     answers["cup"] = "Cup is inactive. Cup commands:"
     window.foot.apply_button.click()
@@ -1663,36 +1704,3 @@ def test_an_old_public_address_is_looked_up_again(window, copied, monkeypatch):
     bar.copy_public.click()
     wait_until(lambda: len(copied) > count)
     assert copied[-1].startswith("192.0.2.8")
-
-
-@pytest.mark.parametrize("trouble", ["half written", "in use", "unsaved"])
-def test_the_new_config_is_read_although_the_first_try_failed(
-    window, save_dir, processes, monkeypatch, trouble
-):
-    """After a reset the tabs stayed locked while the server ran, on Windows."""
-    path = save_dir / "server_config.scnf"
-    whole, real = path.read_bytes(), Path.read_bytes
-    path.unlink()
-    window.poll()
-    processes.append((5, [SERVER]))
-    if trouble == "unsaved":
-        window.settings.extra.setText("--no-logos")
-    path.write_bytes(whole[:100] if trouble == "half written" else whole)
-    written = path.stat().st_mtime_ns
-
-    def in_use(file):
-        if file == path:
-            raise PermissionError("used by another process")
-        return real(file)
-
-    if trouble == "in use":
-        monkeypatch.setattr(Path, "read_bytes", in_use)
-    window.poll()
-    assert (window.config is None) == (trouble != "unsaved")
-    monkeypatch.setattr(Path, "read_bytes", real)
-    path.write_bytes(whole)
-    os.utime(path, ns=(written, written))  # Windows can give both the same time
-    window.poll()
-    assert window.config and all(window.tabs.isTabEnabled(tab) for tab in range(5))
-    assert not window.config_error[0]
-    assert window.settings.extra.text() == ("--no-logos" if trouble == "unsaved" else "")

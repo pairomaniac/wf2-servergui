@@ -245,7 +245,6 @@ def test_config_vanishes_while_a_cup_is_shown(window, save_dir):
 @pytest.mark.parametrize(
     "reason, shown",
     [
-        ("Cannot start a new cup when an old cup is active", "Press End cup first"),
         ("Invalid cup index", "Invalid cup index"),
     ],
 )

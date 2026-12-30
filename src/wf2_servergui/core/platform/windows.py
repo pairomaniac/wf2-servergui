@@ -91,10 +91,11 @@ def local_appdata(server_dir: Path, app_id: str) -> Path | None:
     return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData/Local")
 
 
-def processes() -> Iterator[tuple[int, list[str]]]:
-    """The id and full path of every process. Without access to the path, only its file name.
+def processes(program: str = "") -> Iterator[tuple[int, list[str]]]:
+    """The id and full path of the processes with this file name, or of all.
 
-    process_arguments() gives the rest.
+    Without access to the path, only the file name. process_arguments() gives the rest.
+    This runs every second, so only the processes that are wanted are opened.
     """
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateToolhelp32Snapshot.restype = wintypes.HANDLE
@@ -132,8 +133,9 @@ def processes() -> Iterator[tuple[int, list[str]]]:
         if not more:
             raise ctypes.WinError(ctypes.get_last_error())
         while more:
-            pid = entry.th32ProcessID
-            yield pid, [full_path(pid) or entry.szExeFile]
+            pid, name = entry.th32ProcessID, entry.szExeFile
+            if not program or name.lower() == program.lower():
+                yield pid, [full_path(pid) or name]
             more = kernel32.Process32NextW(snapshot, ctypes.byref(entry))
     finally:
         kernel32.CloseHandle(snapshot)

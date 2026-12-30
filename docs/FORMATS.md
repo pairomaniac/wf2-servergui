@@ -408,6 +408,9 @@ The same with one player:
   Without players it switched to the new cup at once (U).
 - A refused start is answered with "Failed to start a new cup." (U, seen with an invalid index).
 - `cup abandon` at the end of a cup loads the event loop again (T).
+- In the middle of a cup it does that too, and `eventloop select N` works right after it (T, without players).
+- During a cup `eventloop select N` counts the cup's own races (T).
+- `level` works during a cup, and the cup goes on (T, without players).
 
 ## Roles and bans (`.sprv`)
 

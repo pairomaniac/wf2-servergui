@@ -91,7 +91,7 @@ def library(tmp_path, monkeypatch):
 @pytest.fixture
 def processes(monkeypatch):
     running = []
-    monkeypatch.setattr(platform, "processes", lambda: iter(running))
+    monkeypatch.setattr(platform, "processes", lambda *_: iter(running))
     monkeypatch.setattr(platform, "process_arguments", lambda _: [])  # the ids are made up
     return running
 

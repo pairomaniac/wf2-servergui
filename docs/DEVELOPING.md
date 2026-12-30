@@ -58,6 +58,9 @@ it. They change the loaded data in place, so unknown keys stay.
 1. `MainWindow.poll` looks for the server, reads its log and checks the files for changes.
 2. `refresh` sets all buttons and texts from the current state.
 
+Keep this light: it also runs on slow computers while a game runs. Windows opens only the processes named
+`Wreckfest2.exe`.
+
 So change the state and call `refresh`, instead of changing a button. `allow` in `ui/allow.py` makes a button usable or
 grey, with the reason.
 

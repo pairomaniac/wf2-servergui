@@ -18,6 +18,7 @@ virtual screen and stops after 100 seconds:
 - `running.py` takes about 40 seconds: changes the settings and an event loop and imports a cup while the server runs,
   then stops it, compares its files and starts it again.
 - `restore.py` exports the config, imports it into the files of a new server and starts that.
+- `end_cup.py` takes half a minute: a cup in the way of another race or of saved changes can be ended from the question.
 - `manage.py` takes a minute: moves and adds several races, then renames and deletes event loops while the server runs, also
   one whose cup is being played. Run it after a change to those.
 - `split.py` splits an event loop into cups, renames one of theirs and compares the races that the server plays with the files. Run it after a
@@ -31,7 +32,7 @@ virtual screen and stops after 100 seconds:
 - `join.py FOLDER [PORT] [ADMIN_ID]` keeps a server up that the user can join. Run it in the background with `LIMIT=3h`.
   Port 30100 only if the user asks for it and their own server is stopped. Never write their Steam ID to the repository.
 
-These can run at the same time, also with those of `hard-test`. Each has ports of its own: 30391-30400, `protons.py`
+These can run at the same time, also with those of `hard-test`. Each has ports of its own: 30391-30401, `protons.py`
 30401 and up, `every_race.py` 30410 and up. Two servers on one port do not both start.
 
 ## Your own check

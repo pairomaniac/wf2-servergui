@@ -63,7 +63,7 @@ def valve(tmp_path, monkeypatch):
     monkeypatch.setattr(steamcmd, "urlopen", lambda url, timeout: BytesIO(data.getvalue()))
     monkeypatch.setattr(platform, "start_hidden", start)
     monkeypatch.setattr(platform, "end_hidden", lambda process: None)
-    monkeypatch.setattr(platform, "processes", lambda: iter(()))
+    monkeypatch.setattr(platform, "processes", lambda *_: iter(()))
     monkeypatch.setattr(steam, "libraries", lambda: [])
     return codes, runs
 
@@ -112,7 +112,7 @@ def test_no_update_while_running(tmp_path, valve, monkeypatch):
     server = tmp_path / steamcmd.FOLDER
     server.mkdir()
     running = (5, [str(server / "Wreckfest2.exe")])
-    monkeypatch.setattr(platform, "processes", lambda: iter([running]))
+    monkeypatch.setattr(platform, "processes", lambda *_: iter([running]))
     with pytest.raises(ControlError, match="Stop the server"):
         steamcmd.install(server)
 

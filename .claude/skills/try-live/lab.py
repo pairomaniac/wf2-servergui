@@ -57,10 +57,10 @@ class Lab:
         self.open()
         return self
 
-    def processes(self):
+    def processes(self, *program):
         """Only this lab's server: the user's own may be running."""
         mark = self.root.name
-        for pid, arguments in self.all_processes():
+        for pid, arguments in self.all_processes(*program):
             if any(mark in text for text in arguments):
                 yield pid, arguments
 

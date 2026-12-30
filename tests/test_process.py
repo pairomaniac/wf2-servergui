@@ -22,12 +22,12 @@ SERVER = Path("/library/steamapps/common/Wreckfest 2 Dedicated Server")
     ],
 )
 def test_server_running(monkeypatch, path, running):
-    monkeypatch.setattr(platform, "processes", lambda: iter([(1, ["/usr/bin/x"]), (2, [path])]))
+    monkeypatch.setattr(platform, "processes", lambda *_: iter([(1, ["/usr/bin/x"]), (2, [path])]))
     assert (process.find_server(SERVER) is not None) is running
 
 
 def test_any_folder_counts_when_the_server_is_unknown(monkeypatch):
-    monkeypatch.setattr(platform, "processes", lambda: iter([(7, ["/other/Wreckfest2.exe"])]))
+    monkeypatch.setattr(platform, "processes", lambda *_: iter([(7, ["/other/Wreckfest2.exe"])]))
     assert process.find_server(None).pid == 7
     assert process.find_server(SERVER) is None
 
@@ -46,8 +46,10 @@ def test_reads_command_lines(tmp_path):
         (tmp_path / pid / "cmdline").write_bytes(command)
     (tmp_path / "3").mkdir()
     (tmp_path / "self").mkdir()
-    found = list(linux.processes(tmp_path))
+    found = list(linux.processes(proc=str(tmp_path)))
     assert [(pid, arguments[0]) for pid, arguments in found] == [(1, "/proton")]
+    assert [pid for pid, _ in linux.processes("wreckfest2.EXE", str(tmp_path))] == [1]
+    assert not list(linux.processes("other.exe", str(tmp_path)))
 
 
 def test_lists_this_process():
@@ -56,6 +58,9 @@ def test_lists_this_process():
         pid == os.getpid() and "python" in arguments[0].lower()
         for pid, arguments in platform.processes()
     )
+    own = Path(sys.executable).resolve().name
+    assert os.getpid() in [pid for pid, _ in platform.processes(own if os.name == "nt" else "")]
+    assert os.getpid() not in [pid for pid, _ in platform.processes("no such program.exe")]
 
 
 def test_how_a_program_was_started():
@@ -82,7 +87,7 @@ def test_two_servers_with_the_same_folder_name(tmp_path, monkeypatch):
     program = str(other / "Wreckfest2.exe")
     if os.name != "nt":
         program = linux.windows_path(other / "Wreckfest2.exe")
-    monkeypatch.setattr(platform, "processes", lambda: iter([(1, [program])]))
+    monkeypatch.setattr(platform, "processes", lambda *_: iter([(1, [program])]))
     assert process.find_server(other).pid == 1
     assert process.find_server(mine) is None
 
@@ -98,7 +103,7 @@ def test_steams_drive_leads_to_the_folder(tmp_path, monkeypatch):
     drives = steamapps / "compatdata/3519390/pfx/dosdevices"
     drives.mkdir(parents=True)
     path = rf"S:\common\{SERVER.name}\Wreckfest2.exe"
-    monkeypatch.setattr(platform, "processes", lambda: iter([(1, [path])]))
+    monkeypatch.setattr(platform, "processes", lambda *_: iter([(1, [path])]))
     assert process.find_server(mine)  # without the link only the name is known
     (drives / "s:").symlink_to(steamapps)
     assert process.find_server(mine)

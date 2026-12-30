@@ -104,17 +104,22 @@ def local_appdata(server_dir: Path, app_id: str) -> Path | None:
     return compat / "pfx/drive_c/users/steamuser/AppData/Local" if compat else None
 
 
-def processes(proc: Path = Path("/proc")) -> Iterator[tuple[int, list[str]]]:
-    """The id and command line of every process. Under Proton argv[0] is a Windows path."""
-    for entry in proc.iterdir():
-        if not entry.name.isdigit():
+def processes(program: str = "", proc: str = "/proc") -> Iterator[tuple[int, list[str]]]:
+    """The id and command line of the processes that name the program, or of all.
+
+    Under Proton argv[0] is a Windows path. This runs every second, so it uses no Path.
+    """
+    wanted = program.lower().encode()
+    for pid in os.listdir(proc):
+        if not pid.isdigit():
             continue
         try:
-            command = (entry / "cmdline").read_bytes()
+            with open(f"{proc}/{pid}/cmdline", "rb", buffering=0) as file:
+                command = file.readall()
         except OSError:  # the process ended, or is not ours to read
             continue
-        if command:
-            yield int(entry.name), command.decode("utf-8", "replace").split("\0")
+        if command and wanted in command.lower():
+            yield int(pid), command.decode("utf-8", "replace").split("\0")
 
 
 def process_arguments(pid: int) -> list[str]:

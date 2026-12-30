@@ -9,6 +9,10 @@ from typing import Any
 from . import control
 from .events import read_events
 
+# Why the server cannot do it. The window then offers to end the cup first.
+CUP_RUNS = "A cup is being played."
+END_CUP = "cup abandon"
+
 
 @dataclass
 class Race:
@@ -110,12 +114,11 @@ def change(
 
     `answered` gets each command and its answer. Raises ControlError.
     """
-    if any(command.startswith(("eventloop ", "cup reload")) for command in typed):
+    in_the_way = any(command.startswith(("eventloop ", "cup reload")) for command in typed)
+    if in_the_way and END_CUP not in typed:
         # During a cup the server takes the cup's own list of races, and no edited cups.
         if "Cup is active" in (control.send(server_dir, "cup") or ""):
-            raise control.ControlError(
-                "A cup is being played. Press End cup first, on any page under Cups."
-            )
+            raise control.ControlError(CUP_RUNS)
     answer: str | None = ""
     for command in typed:
         answer = control.send(server_dir, command)
@@ -194,5 +197,5 @@ def cup_refused(answer: str) -> str:
         return ""
     reason = re.search(r"Server Error: (.+)", answer)
     if reason and "old cup is active" in reason[1]:
-        return "Another cup is running. Press End cup first, then start this one."
+        return CUP_RUNS
     return reason[1] if reason else "The server gave no reason."

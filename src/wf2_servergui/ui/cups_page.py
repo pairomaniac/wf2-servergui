@@ -17,6 +17,7 @@ from wf2_servergui.core.cups import (
 )
 from wf2_servergui.core.events import Event
 from wf2_servergui.core.files import stays_inside
+from wf2_servergui.core.live import END_CUP
 
 from .allow import STOP, WAIT, allow
 from .context_menu import Source
@@ -40,7 +41,7 @@ class CupsPage(RacePage):
         )
         self.end_button = QPushButton("End cup")
         self.end_button.setToolTip("Ends the cup that is being played, whichever it is")
-        self.end_button.clicked.connect(lambda: tab.change.emit(["cup abandon"], {}))
+        self.end_button.clicked.connect(lambda: tab.change.emit([END_CUP], {}))
         self.new_button = QPushButton("New cup")
         self.new_button.clicked.connect(self.new_cup)
         self.split_button = QPushButton("Split an event loop…")
