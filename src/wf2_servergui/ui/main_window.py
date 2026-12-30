@@ -421,7 +421,9 @@ class MainWindow(QMainWindow):
         settings.show_update(self.runner.running, updates.checking, progress, updates.check_error)
         settings.show_release(updates.new_version, updates.release_checked)
         news = " (update)" if settings.has_update() or updates.new_version else ""
-        self.tabs.setTabText(self.tabs.indexOf(self.settings_page), f"Settings{news}")
+        tab, text = self.tabs.indexOf(self.settings_page), f"Settings{news}"
+        if self.tabs.tabText(tab) != text:  # Qt would lay out and draw the whole window again
+            self.tabs.setTabText(tab, text)
 
     def problems(self) -> list[str]:
         """Why the changes cannot be saved."""
@@ -442,7 +444,11 @@ class MainWindow(QMainWindow):
         can_change = can_send and not stopping and not self.commands.applying
         self.events.set_running(running)
         for page in (self.server_page, self.events, self.roles_page):
-            self.tabs.setTabEnabled(self.tabs.indexOf(page), self.config is not None)
+            tab, usable = self.tabs.indexOf(page), self.config is not None
+            locked_here = not usable and tab == self.tabs.currentIndex()  # Qt then leaves it
+            # Not each time: the tabs would be drawn again.
+            if self.tabs.isTabEnabled(tab) != usable or locked_here:
+                self.tabs.setTabEnabled(tab, usable)
         self.server.set_locked(running or starting, can_change)
         self.events.set_locked(starting or self.commands.applying)
         self.roles.set_locked(running or starting)

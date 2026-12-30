@@ -108,8 +108,9 @@ class RaceTable(QTableWidget):
         return super().moveCursor(action, modifiers)
 
     def set_handles(self, handles: bool) -> None:
-        self.handles = handles
-        self.viewport().update()
+        if self.handles != handles:
+            self.handles = handles
+            self.viewport().update()
 
     def fit_columns(self, fit: bool) -> None:
         """Off while the list is filled: Qt would measure all cells again for each new one."""

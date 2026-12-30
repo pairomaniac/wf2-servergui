@@ -60,6 +60,8 @@ it. They change the loaded data in place, so unknown keys stay.
 
 Keep this light: it also runs on slow computers while a game runs. Windows opens only the processes named
 `Wreckfest2.exe`.
+Nothing may be drawn while nothing changes. `tests/test_redraw.py` checks that. Most setters of Qt do nothing for the same
+value, but `setTabText` and `setTabEnabled` always draw.
 
 So change the state and call `refresh`, instead of changing a button. `allow` in `ui/allow.py` makes a button usable or
 grey, with the reason.
