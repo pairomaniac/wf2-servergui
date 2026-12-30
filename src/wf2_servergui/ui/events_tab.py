@@ -656,8 +656,10 @@ class EventsTab(QWidget):
     def cup_races(self, cup: int) -> int | None:
         """How many races the cup has, also unsaved ones. None if that is not known."""
         path = cup_loop_path(self.cups.get(cup, "loop"), self.save_dir, self.server_dir)
-        if path is None:
-            return None
+        return self.races_in(path) if path else None
+
+    def races_in(self, path: Path) -> int | None:
+        """Of an event loop, also unsaved ones. None if it cannot be read."""
         if path.parent == self.save_dir and path.stem in self.loops:
             return len(self.loops[path.stem].items)
         try:
@@ -778,14 +780,16 @@ class EventsTab(QWidget):
         count = len(parts)
         self.message.emit(f"Made {count} cup{'' if count == 1 else 's'}. Not saved yet.")
 
-    def confirmed(self, title: str, text: str) -> bool:
+    def confirmed(self, title: str, text: str, usual: bool = False) -> bool:
+        """`usual` makes Enter a yes. For what is often done several times and has a backup."""
         button = QMessageBox.StandardButton
         choices = button.Yes | button.Cancel
-        return QMessageBox.question(self, title, plain(text), choices, button.Cancel) == button.Yes
+        default = button.Yes if usual else button.Cancel
+        return QMessageBox.question(self, title, plain(text), choices, default) == button.Yes
 
-    def cups_with(self, name: str) -> list[int]:
-        """The cups that use the event loop."""
-        return uses(self.cups, name)
+    def cups_with(self, *names: str) -> list[int]:
+        """The cups that use one of the event loops."""
+        return sorted(cup for name in names for cup in uses(self.cups, name))
 
     def saved_cups_use(self, name: str) -> bool:
         """Also before a removed cup is saved."""
@@ -793,12 +797,12 @@ class EventsTab(QWidget):
         items = self.cups.loaded.get("cups", []) if self.cups else []
         return any(str(cup.get("event loop")).lower() == file for cup in items)
 
-    def remove_cups_with(self, name: str) -> None:
+    def remove_cups_with(self, *names: str) -> None:
         """Saves the cups at once, or a revert would bring back a cup without its races.
 
         Raises SaveRefused, OSError or ValueError.
         """
-        for cup in reversed(self.cups_with(name)):
+        for cup in reversed(self.cups_with(*names)):
             self.cups.remove(cup)
         try:
             self.cups.save(lambda: self.running)
@@ -810,9 +814,9 @@ class EventsTab(QWidget):
         finally:
             self.fill_cups()
 
-    def used_by(self, name: str) -> str:
-        """Which cups use the event loop. Without its loop, one cup stops them all."""
-        cups = [self.cups.get(cup, "name") or "(no name)" for cup in self.cups_with(name)]
+    def used_by(self, *names: str) -> str:
+        """Which cups use the event loops. Without its loop, one cup stops them all."""
+        cups = [self.cups.get(cup, "name") or "(no name)" for cup in self.cups_with(*names)]
         return f"Used by the cup{'s' if len(cups) > 1 else ''} {', '.join(cups)}" if cups else ""
 
     def old_names_in_use(self) -> bool:

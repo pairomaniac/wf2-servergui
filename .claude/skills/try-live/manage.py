@@ -90,6 +90,17 @@ with Lab(30400) as lab:
     results["applied without the cup"] = lab.until(lambda: not events.unapplied, 15)
     results["the cup is gone"] = len(events.cups.items) == count - 1
     results["files"] = {p.stem for p in lab.save.glob("*.becl")} == {"default_loop", "spare_2"}
+    for name in ("one", "two", "three"):
+        (lab.save / f"{name}.becl").write_bytes((lab.save / "default_loop.becl").read_bytes())
+    window.reload()
+    events.tree.setCurrentItem(events.loop_group)
+    page.entries.choose(["one", "three"])
+    page.delete_button.click()
+    results["several deleted"] = {p.stem for p in lab.save.glob("*.becl")} == {
+        "default_loop", "spare_2", "two"
+    }
+    page.entries.choose(["spare_2", "two"])
+    results["not with the one in use"] = not page.delete_button.isEnabled()
     results["still runs"] = window.runner.running
     lab.stop()
 for name, ok in results.items():

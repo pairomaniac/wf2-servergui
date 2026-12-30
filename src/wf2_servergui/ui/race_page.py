@@ -6,14 +6,16 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QAction, QKeySequence, QShortcut
 from PySide6.QtWidgets import QHBoxLayout, QLabel, QPushButton, QVBoxLayout, QWidget
 
 from wf2_servergui.core.cups import MAX_CUPS
 from wf2_servergui.core.events import Event, read_events
 
 from . import theme
-from .context_menu import Source
+from .context_menu import ContextMenu, Source
+from .entry_list import EntryList
+from .keys import DELETE, on_key
 from .plain import plain
 from .race_table import RaceTable
 from .row_button import selected
@@ -35,6 +37,7 @@ class RacePage(QWidget):
 
     side: QWidget | None = None
     editor: QWidget | None = None  # the tracks have none
+    entries: EntryList  # all event loops or cups, on the page of their heading
 
     def __init__(self, tab: EventsTab) -> None:
         super().__init__()
@@ -75,6 +78,25 @@ class RacePage(QWidget):
         self.columns.addWidget(self.list_part, 1)
         self.badge.hide()
         self.hide()
+
+    def add_entries(self, name: str, headers: dict[str, bool]) -> None:
+        """The list, with *Delete* above it. The page connects both."""
+        self.entries = EntryList(headers)
+        self.entries.setAccessibleName(name)
+        self.entries.itemSelectionChanged.connect(self.update_buttons)
+        self.entries.hide()
+        self.delete_button = link("Delete", danger=True)
+        self.open_action = QAction("Open", self)
+        self.open_action.triggered.connect(self.entries.open_chosen)
+        self.entries_actions = ContextMenu(
+            self.entries, lambda: [self.open_action, self.delete_button]
+        )
+        on_key(self.entries, DELETE, self.delete_button.click)
+        row = QHBoxLayout()
+        row.addWidget(self.text, 1)
+        row.addWidget(self.delete_button)
+        self.body.insertLayout(1, row)
+        self.body.insertWidget(self.body.indexOf(self.table), self.entries, 1)
 
     def add_side(self, page: QWidget, back: str, below: QPushButton | None = None) -> None:
         """The settings of what is selected, at the right. In a small window they fill the page.
@@ -137,8 +159,9 @@ class RacePage(QWidget):
 
     def enter(self) -> None:
         """Enter in the list on the left."""
-        if not self.table.isHidden():
-            self.table.setFocus()
+        for each in (self.table, getattr(self, "entries", self.table)):
+            if not each.isHidden():
+                each.setFocus()
 
     def enter_side(self) -> None:
         """Enter in the list of races."""

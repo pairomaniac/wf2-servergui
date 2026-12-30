@@ -31,12 +31,12 @@ KEYS = {
     ),
     "Events": (
         ("Up, Down, Home, End", "Select in a list"),
-        ("Shift+Up, Shift+Down", "Select several races or tracks"),
-        ("Ctrl+A", "Select all races or tracks"),
-        ("Enter", "Go to the races, then to the settings. On a track: add it"),
+        ("Shift+Up, Shift+Down", "Select several in a list"),
+        ("Ctrl+A", "Select all in a list"),
+        ("Enter", "Open, or go to the races and then to the settings. On a track: add it"),
         ("Esc", "Go back from the settings"),
         ("Alt+Up, Alt+Down", "Move the races or the cup"),
-        ("Delete, Backspace", "Delete the races, the cup or the event loop"),
+        ("Delete, Backspace", "Delete the selected races, cups or event loops"),
         ("F2", "Rename the event loop or the cup"),
     ),
     "Other lists": (

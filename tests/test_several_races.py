@@ -102,7 +102,9 @@ def test_add_to_another_event_loop(window, editing):
     page.editor.numbers["laps"].setValue(9)  # not saved yet
     page.select_races([0, 2], 0)
     page.fill_add_menu()
-    assert [action.text() for action in page.editor.add_menu.actions()] == ["other"]
+    assert [action.text() for action in page.editor.add_menu.actions()] == [
+        "other", "", "New cup…"
+    ]
     page.editor.add_menu.actions()[0].trigger()
     other = editing.loops["other"]
     assert [event.track for event in other.rows()] == ["track09_1", "track09_1", *TRACKS[::2]]
@@ -126,6 +128,9 @@ def test_no_other_event_loop(window, editing, save_dir):
     (save_dir / "other.becl").unlink()
     window.reload()
     button = editing.loops_page.editor.add_button
+    assert button.isEnabled()  # for a new cup
+    editing.cups = None  # they cannot be read
+    editing.update_buttons()
     assert not button.isEnabled() and "no other" in button.toolTip()
 
 

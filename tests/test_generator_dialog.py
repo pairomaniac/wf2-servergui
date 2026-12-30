@@ -69,7 +69,7 @@ def test_generate_a_new_event_loop(window, editing, save_dir, monkeypatch):
     editing.tracks = tracks  # there is no server to read them from again
     window.refresh()
     opened = answer_generator(monkeypatch, lambda dialog: dialog.counts["gauntlet"].setValue(2))
-    page.generate_button.click()
+    page.generate_action.trigger()
     assert opened[0].counts["bangerrace"].value() == 4 and opened[0].plan.replace
     assert len(page.loop().items) == 7 and window.dirty
     window.reload()
@@ -90,7 +90,7 @@ def test_generated_loop_is_gone_after_revert(window, editing, monkeypatch):
 def test_generate_into_an_open_event_loop(window, editing, monkeypatch):
     tracks = editing.tracks
     opened = answer_generator(monkeypatch, lambda dialog: dialog.counts["gauntlet"].setValue(2))
-    editing.loops_page.generate_button.click()
+    editing.loops_page.generate_action.trigger()
     assert opened[0].target() == "default_loop" and opened[0].name_field.isHidden()
     old = ["track01_1", "track02_1", "track03_1"]
     assert order(editing)[:3] == old and len(order(editing)) == 5
@@ -104,13 +104,13 @@ def test_generate_into_an_open_event_loop(window, editing, monkeypatch):
         dialog.how.setCurrentIndex(1)
 
     answer_generator(monkeypatch, replace_all)
-    editing.loops_page.generate_button.click()
+    editing.loops_page.generate_action.trigger()
     assert sorted(order(editing)) == ["track01_1", "track02_1"]
     window.reload()
     editing.tracks = tracks
     window.refresh()
     answer_generator(monkeypatch, replace_all, accept=False)
-    editing.loops_page.generate_button.click()
+    editing.loops_page.generate_action.trigger()
     assert order(editing) == old and not window.dirty
 
 

@@ -37,6 +37,8 @@ from .row_button import selected
 if TYPE_CHECKING:
     from .events_tab import EventsTab
 
+MOST_NAMES = 10  # in a question
+
 
 class LoopsPage(RacePage):
     """The list of event loops, or one loop with its races and settings."""
@@ -57,7 +59,7 @@ class LoopsPage(RacePage):
         self.shuffle_button.clicked.connect(self.shuffle)
         self.generate_button = QPushButton("Generate…")
         self.generate_button.setToolTip("Make races from the tracks you tick")
-        self.generate_button.clicked.connect(lambda: tab.generate(self.shown_loop or ""))
+        self.generate_button.clicked.connect(lambda: tab.generate())
         self.import_button = QPushButton("Import…")
         self.import_button.setToolTip("Copy event loops or cups from files")
         self.import_button.clicked.connect(tab.import_files)
@@ -71,14 +73,17 @@ class LoopsPage(RacePage):
         self.copy_action.triggered.connect(
             lambda: tab.create(loop_path(tab.save_dir, self.shown_loop))
         )
+        self.generate_action = menu.addAction("Generate…")
+        self.generate_action.setToolTip("Make races from the tracks you tick")
+        self.generate_action.triggered.connect(lambda: tab.generate(self.shown_loop))
         self.split_action = menu.addAction("Split into cups…")
         self.split_action.setToolTip("Share the races out among new cups")
         self.split_action.triggered.connect(lambda: tab.split_loop(self.shown_loop))
-        self.cup_action = QAction("Make a cup…", self)
+        self.cup_action = QAction("New cup…", self)
         self.cup_action.setToolTip("Copies the races into a new cup")
         self.cup_action.triggered.connect(self.make_cup)
         self.delete_action = menu.addAction("Delete…")
-        self.delete_action.triggered.connect(self.delete_loop)
+        self.delete_action.triggered.connect(lambda: self.delete_loops([self.shown_loop]))
         self.more_button.setMenu(menu)
         self.add_button = QPushButton("Add races")
         self.add_button.setObjectName("primary")
@@ -94,6 +99,9 @@ class LoopsPage(RacePage):
             self.add_button,
         ):
             self.top.addWidget(button)
+        self.add_entries("Event loops", {"Event loop": True, "Races": False, "Use": True})
+        self.entries.opened.connect(self.open_loop)
+        self.delete_button.clicked.connect(lambda: self.delete_loops(self.entries.chosen()))
         self.ai_note = QLabel()
         self.ai_note.setWordWrap(True)
         self.ai_button = QPushButton("Update names")
@@ -123,7 +131,6 @@ class LoopsPage(RacePage):
         self.editor.changed.connect(tab.edited)
         self.editor.duplicate_button.clicked.connect(self.duplicate)
         self.editor.remove_button.clicked.connect(self.remove)
-        self.editor.cup_button.clicked.connect(self.cup_action.trigger)
         self.editor.add_menu.aboutToShow.connect(self.fill_add_menu)
         self.add_side(self.editor, "All races", self.jump_button)
         self.table.cellClicked.connect(
@@ -139,7 +146,7 @@ class LoopsPage(RacePage):
             # The keyboard opens it without a selected race too.
             lambda: [
                 self.settings_action, self.editor.duplicate_button, self.editor.add_button,
-                self.cup_action, self.jump_button, self.editor.remove_button,
+                self.jump_button, self.editor.remove_button,
             ] if self.selected_races() else [],
         )
 
@@ -148,7 +155,7 @@ class LoopsPage(RacePage):
             return [self.new_button, self.generate_button, self.import_button]
         return [
             self.use_button, self.rename_action, self.copy_action, self.shuffle_button,
-            self.generate_button, self.split_action, self.delete_action,
+            self.generate_action, self.split_action, self.delete_action,
         ]
 
     def leave(self) -> None:
@@ -160,9 +167,26 @@ class LoopsPage(RacePage):
 
     def show_loops(self) -> None:
         self.show_text("Event loops", "The races that the server runs, in order. One is in use.")
+        self.fill_entries()
+        self.entries.show()
+
+    def fill_entries(self) -> None:
+        tab, rows = self.tab, {}
+        for name in tab.loop_items:
+            count = tab.races_in(loop_path(tab.save_dir, name))
+            changed = " *" if name in tab.loops and tab.loops[name].changed else ""
+            use = ["In use"] if name == tab.active_loop() else []
+            use += [text] if (text := tab.used_by(name)) else []
+            rows[name] = name + changed, "–" if count is None else str(count), ". ".join(use)
+        self.entries.show_entries(rows)
+
+    def open_loop(self, name: str) -> None:
+        self.tab.tree.setCurrentItem(self.tab.loop_items[name])
+        self.table.setFocus()
 
     def show_loop(self, name: str) -> None:
         self.shown_loop = name
+        self.entries.hide()
         if not loop_path(self.tab.save_dir, name).exists() and name not in self.tab.loops:
             text = f"{name}.becl is missing. Choose another event loop."
             if name == DEFAULT_LOOP:
@@ -188,6 +212,8 @@ class LoopsPage(RacePage):
                 self.show_rows(self.shown_loop, self.tab.used_by(self.shown_loop), loop.rows())
                 self.select_races(rows, row)
             bar.setValue(position)
+        elif not self.entries.isHidden():
+            self.fill_entries()
 
     def restructured(self, first: int, count: int = 1) -> None:
         """Then these races are selected."""
@@ -223,7 +249,11 @@ class LoopsPage(RacePage):
         self.restructured(self.loop().gather(rows, gap), len(rows))
 
     def fill_add_menu(self) -> None:
-        self.tab.fill_loops(self.editor.add_menu, self.add_to, self.shown_loop)
+        menu = self.editor.add_menu
+        self.tab.fill_loops(menu, self.add_to, self.shown_loop)
+        if self.tab.cups is not None:
+            menu.addSeparator()
+            follow(menu.addAction(self.cup_action.text(), self.cup_action.trigger), self.cup_action)
 
     def add_to(self, target: str) -> None:
         """Copies of the selected races go to the end of another event loop."""
@@ -251,7 +281,7 @@ class LoopsPage(RacePage):
     def make_cup(self) -> None:
         """From the selected races."""
         races, loop = self.selected_races(), self.loop()
-        name, ok = QInputDialog.getText(self, "Make a cup", "Name of the new cup")
+        name, ok = QInputDialog.getText(self, "New cup", "Name of the new cup")
         if ok and races and loop:
             self.tab.make_cups(loop, [(name.strip() or "New cup", races)])
 
@@ -263,36 +293,62 @@ class LoopsPage(RacePage):
         self.tab.config.game["event loop name"] = self.shown_loop
         self.tab.edited()
 
-    def delete_loop(self) -> None:
-        name = self.shown_loop
-        text = f"Delete {name}? A copy is kept under Backups."
-        if name == DEFAULT_LOOP:
-            text = (
-                f"Go back to the server's own {name}? The server writes it when it next uses it. "
-                "A copy of yours is kept under Backups."
-            )
-        used = self.tab.used_by(name)
-        cups = self.tab.cups
-        if cups and cups.changed and (used or self.tab.saved_cups_use(name)):
-            text = "A cup uses this event loop. Save or revert your changes to the cups first."
+    def delete_loops(self, names: list[str]) -> None:
+        """With the cups that use them, after a question. Then the next one is selected."""
+        tab, from_list = self.tab, self.shown_loop is None
+        reset, used, cups = names == [DEFAULT_LOOP], tab.used_by(*names), tab.cups
+        if cups and cups.changed and (used or any(map(tab.saved_cups_use, names))):
+            what = "A cup uses this event loop" if len(names) == 1 else "Cups use these event loops"
+            text = f"{what}. Save or revert your changes to the cups first."
             QMessageBox.critical(self, "Not deleted", headed("Not deleted", text))
             return
+        if not tab.confirmed("Event loop", self.question(names, used), not reset):
+            return
+        order = list(tab.loop_items)
+        last = max(map(order.index, names))
+        near = [name for name in order[last + 1:] + order[:last][::-1] if name not in names]
+        done = []
+        try:
+            if used:
+                tab.remove_cups_with(*names)
+            for name in names:
+                delete_loop(tab.save_dir, name)
+                done.append(name)
+        except (SaveRefused, OSError, ValueError) as error:
+            QMessageBox.critical(self, "Not deleted", headed("Not deleted", str(error)))
+        for name in done:
+            tab.forget_loop(name)
+        near = [name for name in (*names, *near) if name in tab.loop_items]  # those that stayed
+        if from_list:
+            tab.show_item(tab.loop_group)
+            self.entries.choose(near[:1])
+            self.entries.setFocus()
+        elif done and near:
+            tab.tree.setCurrentItem(tab.loop_items[near[0]])
+
+    def question(self, names: list[str], used: str) -> str:
+        """Before they are deleted. `used` says by which cups."""
+        one = len(self.tab.cups_with(*names)) == 1
+        if len(names) > 1:
+            listed = names if len(names) <= MOST_NAMES else names[:MOST_NAMES]
+            more = f"\nand {len(names) - len(listed)} more" if len(listed) < len(names) else ""
+            cups = f"{used}. {'That cup goes' if one else 'Those cups go'} too.\n\n" if used else ""
+            return (
+                f"Delete these {len(names)} event loops?\n\n" + "\n".join(listed)
+                + f"{more}\n\n{cups}Copies are kept under Backups."
+            )
+        name = names[0]
         if used:
-            one = len(self.tab.cups_with(name)) == 1
-            text = (
+            return (
                 f"{name} is {used[0].lower()}{used[1:]}.\n\nDelete {name} and "
                 f"{'that cup' if one else 'those cups'}? Copies are kept under Backups."
             )
-        if not self.tab.confirmed("Event loop", text):
-            return
-        try:
-            if used:
-                self.tab.remove_cups_with(name)
-            delete_loop(self.tab.save_dir, name)
-        except (SaveRefused, OSError, ValueError) as error:
-            QMessageBox.critical(self, "Not deleted", headed("Not deleted", str(error)))
-            return
-        self.tab.forget_loop(name)
+        if name == DEFAULT_LOOP:
+            return (
+                f"Go back to the server's own {name}? The server writes it when it next uses it. "
+                "A copy of yours is kept under Backups."
+            )
+        return f"Delete {name}? A copy is kept under Backups."
 
     def bad_ai_sets(self, loop: EventLoop | None = None) -> list[int]:
         """Races whose bot cars the server does not know. It uses all cars for them."""
@@ -332,19 +388,22 @@ class LoopsPage(RacePage):
         self.badge.setVisible(active)
         self.use_button.setVisible(name is not None and not active)
         self.update_use_button(count)
-        self.generate_button.setVisible(loop is not None or name is None)
         wait = tab.locked, WAIT
-        allow(self.generate_button, wait, (not tab.tracks, NO_TRACKS))
+        self.generate_action.setVisible(loop is not None)
+        for each in (self.generate_action, self.generate_button):
+            allow(each, wait, (not tab.tracks, NO_TRACKS))
         for button in (self.new_button, self.import_button):
-            button.setVisible(name is None)
             allow(button, wait)
+        for button in (self.new_button, self.generate_button, self.import_button):
+            button.setVisible(name is None)
         self.shuffle_button.setVisible(loop is not None)
         allow(self.shuffle_button, wait, (count < 2, "It has less than two races"))
         self.add_button.setVisible(loop is not None)
         allow(self.add_button, wait)
         self.copy_action.setVisible(loop is not None)
         allow(self.copy_action, wait, (loop is not None and loop.changed, SAVE))
-        allow(self.editor.add_button, (len(tab.loop_items) < 2, "There is no other event loop"))
+        nowhere = len(tab.loop_items) < 2 and tab.cups is None
+        allow(self.editor.add_button, (nowhere, "There is no other event loop"))
         self.update_rename_action()
         self.update_cup_actions(count)
         self.update_delete_action()
@@ -391,13 +450,10 @@ class LoopsPage(RacePage):
 
     def update_cup_actions(self, count: int) -> None:
         tab, cups, chosen = self.tab, self.tab.cups, len(self.selected_races())
-        for action in (self.split_action, self.cup_action):
-            action.setVisible(count > 0 and cups is not None)
-        self.editor.cup_button.setVisible(chosen > 1 and cups is not None)
+        self.split_action.setVisible(count > 0 and cups is not None)
         full = cups is not None and cups.full
         allow(self.split_action, (tab.locked, WAIT))
         allow(self.cup_action, (tab.locked, WAIT), (full, FULL), (not chosen, "Select races first"))
-        follow(self.editor.cup_button, self.cup_action)
 
     def update_rename_action(self) -> None:
         """The cups and the settings that use it are saved with it, so nothing else may wait."""
@@ -418,20 +474,34 @@ class LoopsPage(RacePage):
         )
 
     def update_delete_action(self) -> None:
-        tab, name = self.tab, self.shown_loop
-        exists = name is not None and loop_path(tab.save_dir, name).exists()
-        default = name == DEFAULT_LOOP
+        name = self.shown_loop
+        self.delete_action.setVisible(
+            name is not None and loop_path(self.tab.save_dir, name).exists()
+        )
+        self.allow_delete(self.delete_action, [name] if name else [])
+        chosen = self.entries.chosen() if name is None else []
+        self.delete_button.setVisible(name is None)
+        self.open_action.setVisible(len(chosen) == 1)
+        self.allow_delete(self.delete_button, chosen)
+
+    def allow_delete(self, target: Source, names: list[str]) -> None:
+        tab, one = self.tab, len(names) == 1
+        default = DEFAULT_LOOP in names
         # Both the saved and the unsaved choice count, so that Revert cannot lead to a missing loop.
-        in_use = name in (tab.active_loop(), tab.loop_at_load)
-        in_cup = tab.used_by(name) if exists else ""
-        self.delete_action.setVisible(exists)
-        self.delete_action.setText("Reset…" if default else "Delete…")
+        in_use = [name for name in names if name in (tab.active_loop(), tab.loop_at_load)]
+        missing = [name for name in names if not loop_path(tab.save_dir, name).exists()]
+        which = "It" if one else plain("".join(in_use[:1] or missing[:1]))
+        in_cup = tab.used_by(DEFAULT_LOOP) if default else ""
+        target.setText("Reset…" if default and one else "Delete…")
         # The cup would go too. default_loop comes back only when the server uses it.
         allow(
-            self.delete_action,
+            target,
             (tab.locked, WAIT),
-            (in_use and not default, "It is in use"),
+            (not names, "Select event loops first"),
+            (default and not one, f"{DEFAULT_LOOP} can only be reset. Select it alone for that"),
+            (in_use and not default, f"{which} is in use"),
             (in_use and tab.running, STOP),
-            (default and in_cup, plain(in_cup)),
-            tip=plain(in_cup),
+            (in_cup, plain(in_cup)),
+            (missing, f"{which} has no file yet"),
+            tip=plain(tab.used_by(*names)),
         )

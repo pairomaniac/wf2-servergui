@@ -148,6 +148,19 @@ class User:
             item = self.random.choice(items)
             self.done.append(f"entry {item.text(0)}")
             tree.setCurrentItem(item)
+        elif choice < 0.34 and self.tab.page is not self.tab.tracks_page and (
+            self.tab.page.entries.isVisible() and self.tab.page.entries.keys
+        ):
+            entries = self.tab.page.entries
+            count = min(self.random.randint(1, 3), len(entries.keys))
+            some = self.random.sample(entries.keys, count)
+            entries.choose(some)
+            if self.random.random() < 0.4:
+                self.done.append(f"delete {some}")
+                self.tab.page.delete_button.click()
+            else:
+                self.done.append("open an entry")
+                entries.open_chosen()
         elif choice < 0.40 and table.rowCount():
             self.done.append("row")
             table.selectRow(self.random.randrange(table.rowCount()))

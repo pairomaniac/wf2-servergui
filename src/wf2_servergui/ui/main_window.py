@@ -9,7 +9,7 @@ from dataclasses import replace
 from functools import partial
 from pathlib import Path
 
-from PySide6.QtCore import QTimer, QUrl
+from PySide6.QtCore import Qt, QTimer, QUrl
 from PySide6.QtGui import (
     QCloseEvent,
     QDesktopServices,
@@ -21,6 +21,8 @@ from PySide6.QtWidgets import (
     QAbstractSpinBox,
     QApplication,
     QFileDialog,
+    QHBoxLayout,
+    QLabel,
     QLineEdit,
     QMainWindow,
     QMessageBox,
@@ -121,6 +123,16 @@ class MainWindow(QMainWindow):
             (self.settings_page, "Settings"),
         ):
             self.tabs.addTab(page, title)
+        self.update_tag = QWidget(self.tabs)  # beside the title of the Settings tab
+        row = QHBoxLayout(self.update_tag)
+        row.setContentsMargins(0, 0, 14, 0)
+        row.setSpacing(5)
+        for name, text in (("sign", ""), ("news", "Update")):
+            label = QLabel(text)
+            label.setObjectName(name)
+            row.addWidget(label)
+        self.update_tag.setAttribute(Qt.WidgetAttribute.WA_TransparentForMouseEvents)
+        self.update_tag.hide()
 
     def make_parts(self) -> None:
         """What works in the background, and the bars around the pages."""
@@ -414,16 +426,19 @@ class MainWindow(QMainWindow):
         self.notices.show_newer()
 
     def show_updates(self) -> None:
-        """On the Settings tab, and in its title."""
+        """On the Settings tab, and beside its title."""
         updates, settings = self.updates, self.settings
         settings.newest, settings.checked = updates.newest_build, updates.checked
         progress = updates.progress if updates.installing and self.server_dir else None
         settings.show_update(self.runner.running, updates.checking, progress, updates.check_error)
         settings.show_release(updates.new_version, updates.release_checked)
-        news = " (update)" if settings.has_update() or updates.new_version else ""
-        tab, text = self.tabs.indexOf(self.settings_page), f"Settings{news}"
-        if self.tabs.tabText(tab) != text:  # Qt would lay out and draw the whole window again
-            self.tabs.setTabText(tab, text)
+        news = settings.has_update() or bool(updates.new_version)
+        bar, tab = self.tabs.tabBar(), self.tabs.indexOf(self.settings_page)
+        side = bar.ButtonPosition.RightSide
+        if news != (bar.tabButton(tab, side) is not None):  # else all is laid out again each time
+            bar.setTabButton(tab, side, self.update_tag if news else None)
+            self.update_tag.setVisible(news)
+            bar.setAccessibleTabName(tab, "Settings, update available" if news else "")
 
     def problems(self) -> list[str]:
         """Why the changes cannot be saved."""

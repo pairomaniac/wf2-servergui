@@ -89,15 +89,15 @@ def test_undo_of_new_cups_takes_their_event_loops(window, editing, monkeypatch):
     monkeypatch.setattr(QInputDialog, "getText", lambda *_, **__: ("Finals", True))
     page = editing.loops_page
     page.restructured(0, 2)
-    page.editor.cup_button.click()
+    page.cup_action.trigger()
     assert "Finals" in editing.loop_items and len(editing.cups.items) == 1
     window.foot.undo_button.click()
     assert "Finals" not in editing.loops and "Finals" not in editing.loop_items
     assert not editing.cups.items and not window.dirty and not window.history.steps
-    page.editor.cup_button.click()  # the name is free again
+    page.cup_action.trigger()  # the name is free again
     editing.tree.setCurrentItem(editing.loop_items["default_loop"])
     page.restructured(0, 2)
-    page.editor.cup_button.click()
+    page.cup_action.trigger()
     assert "Finals" in editing.loop_items
 
 
@@ -163,7 +163,7 @@ def test_redo_of_new_cups_brings_their_event_loops(window, editing, monkeypatch)
     monkeypatch.setattr(QInputDialog, "getText", lambda *_, **__: ("Finals", True))
     page = editing.loops_page
     page.select_races([0, 1], 0)
-    page.editor.cup_button.click()
+    page.cup_action.trigger()
     races = copy.deepcopy(editing.loops["Finals"].data)
     window.foot.undo_button.click()
     window.foot.redo_button.click()

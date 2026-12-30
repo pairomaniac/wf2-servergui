@@ -55,7 +55,7 @@ The words say it too.
 |---|---|
 | *Server* | *Identity*, *Network and log* and *Lobby*. The flags are beside them, *Moderation* is below |
 | *Events*, left | Event loops, cups and *Tracks*, with **+** beside the first two headings |
-| *Events*, middle | The list of races. The rules are a second line, only where a race has any |
+| *Events*, middle | The list of races. The rules are a second line, only where a race has any. *Event loops* and *Cups* have a list of all of them there |
 | *Events*, right | The settings of the selected races or cup |
 | *Roles & Bans* | Two lists side by side, with the fields to add someone above each |
 
@@ -92,7 +92,7 @@ Each kind of message has one place.
 | Under the top bar | Problems and the first steps |
 | Above the bottom bar | Notices that can come at any time, also those about new versions |
 | Bottom bar | What the app did, for 8 seconds. Else whether something is unsaved |
-| *Settings* tab | Everything about versions. It is then named *Settings (update)* |
+| *Settings* tab | Everything about versions. A warning sign and *Update* are then beside its title, in amber |
 
 A reason why saving is not possible is never covered by another message.
 
@@ -128,7 +128,7 @@ for buttons and menu entries. `tests/test_grey.py` looks for ones without a reas
 |---|---|
 | *Duplicate*, *Delete* | Races, cups and event loops |
 | *Rename…* | Cups, event loops and presets |
-| *Add to* | Putting tracks or races at the end of an event loop |
+| *Add to* | Putting tracks or races at the end of an event loop, or races in a new cup |
 | *Remove* | A role or a ban, which someone has, and the shortcut |
 | *Copy* | The clipboard only |
 
@@ -265,7 +265,7 @@ them at the next change.
 - The text under a race names its rules. All four classes disabled is not named, because the server ignores it.
 - Races and cups are dragged by a handle, or moved with Alt+Up and Alt+Down. A line shows where they land. Several selected
   races move together, and are beside each other then.
-- *Shuffle* changes the file's order once.
+- *Shuffle* changes the file's order once. It has a button of its own, because it is often pressed several times.
 - Adding, removing or moving races drops the `ecnf` tag, which holds the number of races.
 
 ### Several races at once
@@ -345,10 +345,27 @@ name. *Default* is not named there. The tooltip has the rules.
   (FORMATS.md), so a cup goes on without its file. *Apply now* then tells the server about the cups.
 - *Rename…* of a cup is the same as typing its name in the settings.
 
+### Several event loops or cups at once
+
+The pages *Event loops* and *Cups* have a list (`ui/entry_list.py`), where several can be selected and deleted. The list on
+the left has one at a time, because it opens the page.
+
+- `default_loop` can only be reset, so it has to be selected alone.
+- One question names all event loops, and the cups that go with them. If a file cannot be deleted, the rest stays.
+- After *Delete* the next one is selected, here and on the left. So Delete and Enter can be pressed again and again.
+
+### Questions before something is lost
+
+| What | Asked first | Enter means |
+|---|---|---|
+| Races, cups, roles and bans | No, *Undo* brings them back | |
+| Event loops | Yes, they go at once. A backup is kept | Yes |
+| Presets, resets, *Restore*, *Import*, ending a race or cup | Yes | Cancel |
+
 ### Event loop generator
 
-A window of its own (`core/generator.py`, `ui/generator_dialog.py`). It opens from *Generate…* above the races and from
-the **+** beside *Event loops*. The idea is from wreckevents.com.
+A window of its own (`core/generator.py`, `ui/generator_dialog.py`). It opens from *Generate…* in the
+**⋯** menu of an event loop, on the page *Event loops* and from the **+** beside it. The idea is from wreckevents.com.
 
 | Part | What it sets |
 |---|---|
@@ -407,7 +424,7 @@ A cup needs an event loop of its own, so the app makes them from the races of an
 - The window (`ui/split_dialog.py`) asks for the races in each cup, which go together and what happens to those left over: a
   shorter last cup, a longer one, or spread out. It shows the cups, and their names can be changed there.
 - *Keep venues together* fills each cup with the largest venues that fit. A venue is split only if none fits.
-- *Make a cup…* above the settings of several selected races takes those. The right-click menu has it for one race too.
+- *New cup…* in the menu *Add to* takes the selected races.
 
 What comes out:
 

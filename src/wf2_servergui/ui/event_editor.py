@@ -81,11 +81,10 @@ class EventEditor(QWidget):
         self.heading = Title()
         self.duplicate_button = link("Duplicate")
         self.remove_button = link("Delete", danger=True)
-        self.cup_button = link("Make a cup…")
-        self.cup_button.hide()
         self.add_button = link("Add to")
-        self.add_button.setToolTip("Copies go to the end of another event loop")
+        self.add_button.setToolTip("Copies go to the end of another event loop, or to a new cup")
         self.add_menu = QMenu(self)
+        self.add_menu.setToolTipsVisible(True)
         self.add_button.setMenu(self.add_menu)
         self.add_button.setProperty("opensMenu", True)
         self.presets = PresetMenu(
@@ -169,9 +168,7 @@ class EventEditor(QWidget):
         head.setSpacing(2)
         head.addWidget(self.heading)
         head.addStretch(1)
-        for button in (
-            self.cup_button, self.add_button, self.duplicate_button, self.remove_button
-        ):
+        for button in (self.add_button, self.duplicate_button, self.remove_button):
             head.addWidget(button)
         race, cars, allowed = QWidget(), Section("Cars"), Section("Allowed")
         fields = {name: labelled(label, self.numbers[name]) for name, (label, _) in NUMBERS.items()}

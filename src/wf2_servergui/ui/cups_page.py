@@ -28,6 +28,8 @@ from .race_page import FULL, NO_LOOPS, RacePage, more_button
 if TYPE_CHECKING:
     from .events_tab import EventsTab
 
+PROBLEM = 3  # the column
+
 
 class CupsPage(RacePage):
     """The list of cups, or one cup with its races and settings."""
@@ -85,6 +87,11 @@ class CupsPage(RacePage):
             self.settings_button,
         ):
             self.top.addWidget(button)
+        self.add_entries(
+            "Cups", {"Cup": True, "Event loop": True, "Races": False, "Problem": True}
+        )
+        self.entries.opened.connect(self.open_cup)
+        self.delete_button.clicked.connect(self.remove_chosen)
         self.body.addStretch()
         self.table.setSelectionMode(self.table.SelectionMode.NoSelection)  # only to look at
         self.editor = CupEditor()
@@ -104,7 +111,10 @@ class CupsPage(RacePage):
         ]
 
     def enter(self) -> None:
-        self.enter_side()
+        if self.shown_cup < 0:
+            super().enter()
+        else:
+            self.enter_side()
 
     def leave_side(self) -> None:
         self.open_side(False)
@@ -120,9 +130,29 @@ class CupsPage(RacePage):
         if not self.tab.cups_error and not (self.tab.save_dir / FILE_NAME).exists():
             text += " The server makes its own cups when it starts without any."
         self.show_text("Cups", self.tab.cups_error or text)
+        self.fill_entries()
+        self.entries.setVisible(self.tab.cups is not None)
+
+    def fill_entries(self) -> None:
+        cups, rows = self.tab.cups, {}
+        for cup in range(len(cups.items) if cups else 0):
+            loop, count = cups.get(cup, "loop").rpartition("/")[2], self.tab.cup_races(cup)
+            rows[cup] = (
+                cups.get(cup, "name") or "(no name)",
+                loop.removesuffix(".becl"),
+                "–" if count is None else str(count),
+                self.tab.cup_problem(cup),
+            )
+        self.entries.show_entries(rows)
+        self.entries.setColumnHidden(PROBLEM, not any(row[PROBLEM] for row in rows.values()))
+
+    def open_cup(self, cup: int) -> None:
+        self.tab.tree.setCurrentItem(self.tab.cup_group.child(cup))
+        self.table.setFocus()
 
     def show_cup(self, index: int) -> None:
         self.shown_cup = index
+        self.entries.hide()
         new = {f"{name}.becl": name for name in self.tab.loops}  # also those that are not saved
         loops = new | cup_loops(self.tab.save_dir, self.tab.server_dir)
         self.editor.load(self.tab.cups, index, loops)
@@ -193,6 +223,18 @@ class CupsPage(RacePage):
         self.tab.cups.remove(index)
         self.tab.cups_restructured(index)
 
+    def remove_chosen(self) -> None:
+        """Those of the list. Then the next one is selected."""
+        chosen = self.entries.chosen()
+        for cup in reversed(chosen):
+            self.tab.cups.remove(cup)
+        self.tab.fill_cups()
+        self.show_cups()
+        if chosen and self.tab.cups.items:
+            self.entries.choose([min(chosen[0], len(self.tab.cups.items) - 1)])
+        self.update_buttons()
+        self.tab.changed.emit()
+
     def edit_races(self) -> None:
         """Open the cup's event loop. One of the server's own is copied first, for this cup."""
         tab = self.tab
@@ -235,6 +277,10 @@ class CupsPage(RacePage):
         for action in (self.rename_action, self.duplicate_action, self.remove_action):
             action.setVisible(cup >= 0)
             allow(action, wait)
+        chosen = self.entries.chosen() if cup < 0 else []
+        self.delete_button.setVisible(cup < 0 and cups is not None)
+        allow(self.delete_button, wait, (not chosen, "Select cups first"))
+        self.open_action.setVisible(len(chosen) == 1)
         full = cups is not None and cups.full, FULL
         allow(self.duplicate_action, wait, full)
         for step, action in self.move_actions.items():

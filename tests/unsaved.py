@@ -191,7 +191,8 @@ class Changes:
         self.cups.new_button.click()
 
     def do_cup_of_races(self):
-        self.races(0, 1).cup_button.click()
+        self.races(0, 1)
+        self.events.loops_page.cup_action.trigger()
 
     def do_cups_replaced(self):
         self.races(0)

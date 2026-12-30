@@ -14,7 +14,9 @@ from helpers import (
     stored,
     wait_until,
 )
+from PySide6.QtCore import Qt
 from PySide6.QtGui import QDesktopServices
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QApplication,
     QFileDialog,
@@ -169,6 +171,29 @@ def test_install_without_steam(library, processes, monkeypatch, tmp_path):
     window.deleteLater()
 
 
+def has_tag(window):
+    """Beside the title of the Settings tab."""
+    bar = window.tabs.tabBar()
+    return bar.tabButton(4, bar.ButtonPosition.RightSide) is window.update_tag
+
+
+def test_the_tag_moves_nothing_and_a_click_on_it_opens_the_tab(window, styled):
+    bar = window.tabs.tabBar()
+    QApplication.processEvents()  # the style is new
+    before = bar.height(), [bar.tabRect(tab) for tab in range(4)]
+    window.updates.show_release("99.0", "")
+    QApplication.processEvents()
+    assert has_tag(window) and window.update_tag.isVisible() and window.tabs.currentIndex() == 0
+    assert before == (bar.height(), [bar.tabRect(tab) for tab in range(4)])
+    middle = window.update_tag.geometry().center()
+    assert bar.tabRect(4).contains(window.update_tag.geometry())
+    place = bar.mapTo(window, middle)
+    QTest.mouseClick(window.windowHandle(), Qt.MouseButton.LeftButton, pos=place)
+    assert window.tabs.currentIndex() == 4
+    window.updates.show_release("", "")
+    assert not has_tag(window) and window.update_tag.isHidden()
+
+
 @pytest.fixture
 def valve(window, tmp_path, monkeypatch):
     """Steam's answers about the newest build, and which program was asked."""
@@ -222,7 +247,7 @@ def test_server_update(window, valve, errors, processes, monkeypatch):
     window.updates.check_build(window.server_dir, window.build)
     wait_until(lambda: not window.updates.checking)
     assert "Build 250 is out. Steam installs it" in text() and not errors
-    assert window.tabs.tabText(4) == "Settings (update)"
+    assert has_tag(window)
     assert not window.settings.steam_button.isHidden() and window.settings.update_button.isHidden()
     assert not opened  # only the button opens Steam
     window.settings.steam_button.click()
@@ -234,7 +259,7 @@ def test_server_update(window, valve, errors, processes, monkeypatch):
     manifest.write_text(manifest.read_text("utf-8").replace("100", "250"), "utf-8")
     window.poll()
     assert "no newer build at" in text() and window.build == "250"
-    assert window.tabs.tabText(4) == "Settings"
+    assert not has_tag(window)
 
 
 def test_reset(window, save_dir, processes, errors, monkeypatch):
@@ -310,7 +335,7 @@ def test_new_version_notice(window):
     assert settings.release_button.isHidden()
     window.updates.show_release("9.0", "")
     assert "9.0 is out" in settings.release_text.text() and not settings.release_button.isHidden()
-    assert window.tabs.tabText(4) == "Settings (update)"
+    assert has_tag(window)
 
 
 @pytest.mark.parametrize(
@@ -534,7 +559,7 @@ def test_a_notice_about_a_new_version_of_the_app(window, monkeypatch):
     assert opened == [update.LATEST] and not news.isHidden()
     window.notices.not_now[0].click()
     window.poll()
-    assert news.isHidden() and window.tabs.tabText(4) == "Settings (update)"
+    assert news.isHidden() and has_tag(window)
 
 
 def test_a_notice_about_a_new_build_of_the_server(window, valve, processes, monkeypatch):

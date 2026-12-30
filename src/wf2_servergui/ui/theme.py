@@ -93,6 +93,8 @@ QLabel[tone="bad"] {{ color: {danger}; }}
 QLabel[tone="good"] {{ color: {good}; }}
 QLabel[tone="warn"] {{ color: {warn}; }}
 QSpinBox[bad="true"] {{ color: {danger}; border-color: {danger}; }}
+#sign {{ image: url({warning}); min-width: {icon}px; max-width: {icon}px; }}
+#news {{ color: {warn}; font-weight: bold; }}
 QLabel#good {{ color: {good}; font-weight: bold; }}
 #side {{ background: {panel}; }}
 
@@ -294,7 +296,7 @@ SYMBOLS = {  # name in the style sheet: shape, colour
     "minus_off": ("minus", "disabled"),
     "plus": ("plus", "muted"),
     "plus_off": ("plus", "disabled"),
-    "warning": ("warning", "warn"),  # the warnings and copy are not in the style sheet
+    "warning": ("warning", "warn"),  # also used outside the style sheet, as is copy
     "warning_selected": ("warning", "#ffb55c"),
 }
 folder: TemporaryDirectory | None = None  # of the symbols, removed when the app ends

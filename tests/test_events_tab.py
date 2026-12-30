@@ -775,11 +775,12 @@ def test_enter_opens_the_settings_only_if_they_can_be_edited(window, editing):
 def test_buttons_of_an_event_loop(window, editing):
     page = editing.loops_page
     of_a_loop = (page.shuffle_button, page.add_button)
-    of_the_list = (page.new_button, page.import_button)
-    assert all(shown(button, editing) for button in (*of_a_loop, page.generate_button))
+    of_the_list = (page.new_button, page.import_button, page.generate_button)
+    assert all(shown(button, editing) for button in of_a_loop)
+    assert page.generate_action.isVisible()
     assert not any(shown(button, editing) for button in (*of_the_list, page.use_button))
     assert page.copy_action.isVisible() and page.add_button.isEnabled()
-    can_wait = (page.generate_button, page.add_button, page.shuffle_button,
+    can_wait = (page.generate_action, page.add_button, page.shuffle_button,
                 editing.generate_action, editing.import_action)
     assert all(each.isEnabled() for each in can_wait)
     window.runner.starting_since = time.monotonic()
@@ -788,10 +789,10 @@ def test_buttons_of_an_event_loop(window, editing):
     window.runner.starting_since = None
     editing.tracks = []  # there is nothing to make races from
     window.refresh()
-    assert not page.generate_button.isEnabled()
+    assert not page.generate_action.isEnabled()
     editing.tree.setCurrentItem(group_item(window, 0))
     assert not any(shown(button, editing) for button in (*of_a_loop, page.use_button))
-    assert all(shown(button, editing) for button in (*of_the_list, page.generate_button))
+    assert all(shown(button, editing) for button in of_the_list)
     assert not page.copy_action.isVisible()
 
 
@@ -846,12 +847,29 @@ def test_a_track_that_is_not_there_is_named(window, editing):
     assert "2 races are on unknown tracks" in page.text.text() and page.count.text() == "3 races"
 
 
-def test_the_cup_button_comes_with_several_races(window, editing):
+@pytest.mark.parametrize("width", [945, 1080, 1400])
+def test_the_number_of_selected_races_can_be_read(window, editing, styled, width):
+    window.tabs.setCurrentWidget(editing)
+    window.resize(width, 760)
     page = editing.loops_page
-    page.table.selectRow(0)
-    assert not shown(page.editor.cup_button, editing) and shown(page.editor.layout_field, editing)
     page.table.selectAll()
-    assert shown(page.editor.cup_button, editing) and page.editor.cup_button.isEnabled()
+    page.open_side()  # in a small window
+    heading = page.editor.heading
+    for _ in range(5):
+        QApplication.processEvents()
+    assert heading.isVisible() and heading.text() == "3 races"
+    assert heading.width() >= heading.sizeHint().width()
+
+
+def test_races_can_be_added_to_a_new_cup(window, editing, monkeypatch):
+    page = editing.loops_page
+    page.table.selectAll()
+    page.fill_add_menu()
+    new = page.editor.add_menu.actions()[-1]
+    assert new.text() == "New cup…" and new.isEnabled()
+    monkeypatch.setattr(QInputDialog, "getText", lambda *_: ("Finals", True))
+    new.trigger()
+    assert editing.cups.get(0, "name") == "Finals"
 
 
 def test_nothing_is_imported_while_the_server_starts(window, editing, chosen, save_dir):

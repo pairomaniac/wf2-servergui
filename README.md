@@ -166,7 +166,7 @@ damage and rules. Select several with Ctrl or Shift, or all with Ctrl+A, and a
 change goes to all of them. **Mixed** stands where they differ.
 
 Drag races to move them. **Shuffle** puts them all in a random order. **Add to**
-above their settings copies them to another event loop.
+above their settings copies them to another event loop or a new cup.
 
 At the bottom, **Undo** takes back your last change and **Redo** makes it again.
 **Revert all** drops everything since the last save. All three work on every
@@ -193,7 +193,7 @@ selected. **Choose cars** and **Edit points** in the same menu set them by hand.
 
 <img src="assets/readme/generator.png" alt="The window that generates races: how many of each type, the order, the rules and the ticked tracks" width="100%" />
 
-**Generate** makes the races for you. Choose how many of each type you want,
+**Generate** in the **⋯** menu of an event loop makes the races for you. Choose how many of each type you want,
 tick the tracks and pick the order. **Mixed** spreads the special race types
 evenly over the loop. Nothing is saved until you press **Save**.
 
@@ -210,6 +210,10 @@ Select **Event loops** or **Cups** on the left to see **Import**. It opens:
 **Delete** work while the server runs, except for the event loop in use.
 **Reset** in the **⋯** menu of `default_loop` and of **Cups** brings back what
 comes with the server.
+
+To delete several, select **Event loops** or **Cups** on the left. Select them in
+the list with Ctrl or Shift and press **Delete**. Copies of event loops are kept
+under **Backups**.
 
 ## Cups
 
@@ -237,8 +241,7 @@ new cups. You choose:
 
 You see the cups first and can name them. The event loop stays as it is.
 
-To pick the races yourself, select them and press **Make a cup** above their
-settings.
+To pick the races yourself, select them and choose **New cup** under **Add to**.
 
 ### Races and cars of a cup
 

@@ -30,7 +30,7 @@ def test_menu_of_races(window, editing):
     page = editing.loops_page
     page.select_races([1, 2], 1)
     menu = entries(page.context_menu)
-    assert list(menu) == ["Duplicate", "Add to", "Make a cup…", "Delete"]
+    assert list(menu) == ["Duplicate", "Add to", "Delete"]
     menu["Delete"].trigger()
     assert len(page.loop().items) == 1
 
