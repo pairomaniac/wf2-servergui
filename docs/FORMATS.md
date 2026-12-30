@@ -48,7 +48,7 @@ so it is safe in every case.
 - The Steam library can be outside `$HOME` (U).
 - Under Proton the server has its own prefix (U). The save folder is
   `<library>/steamapps/compatdata/3519390/pfx/drive_c/users/steamuser/AppData/Local/Wreckfest 2/`. The guide says `WF2`; that is not
-  what this build used.
+  what this build used. On Windows it is `%LOCALAPPDATA%\Wreckfest 2` (U, 30 December 2026: the server filled the folder there).
 - Under Proton the server's argv[0] is `S:\common\Wreckfest 2 Dedicated Server\Wreckfest2.exe`, and the game client's is
   `S:\common\Wreckfest 2\Wreckfest2.exe` (U).
 - Never write into the server's `data/`. Extra files there cause checksum mismatches, and clients cannot join (R).

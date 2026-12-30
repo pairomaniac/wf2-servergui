@@ -704,6 +704,7 @@ What a person has done with the real server. The rest is covered by tests, or by
 | *Restart* | Windows, 29 December 2026. With Proton: four, each in less than 6 seconds |
 | A server that stops by itself | Windows, 29 December 2026: ended in the Task Manager, and a real crash |
 | *Open Steam* and an update | 29 December 2026 |
+| A start without a save folder | Windows, 30 December 2026: the app made it, and the server put its files there |
 | *Install in Steam* | By a friend of the author |
 | *End race…* during a race | 29 December 2026 |
 | *Players* with a real player | 29 December 2026 |
