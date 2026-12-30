@@ -28,7 +28,7 @@ echo "Seed $seed."
 for name in quick facts odd hard breaks; do
   file="$work/$name.txt"
   if [ "$(tail -1 "$file")" = "exit 0" ] && ! grep -q '^LOOK' "$file"; then
-    echo "ok    $name: $(grep -E 'passed|places|Success|answer' "$file" | tail -1)"
+    echo "ok    $name: $(grep -E 'passed|places|Success|answer' "$file" | paste -sd' ')"
   else
     echo "LOOK  $name"
     grep -E '^LOOK|^    [-+] |^FAILED|^E   +[A-Z]|^SKIPPED|error|passed|failed|not noticed|INTERNALERROR> [A-Z]' "$file" | cut -c1-200 | sed 's/^/        /' | head -60

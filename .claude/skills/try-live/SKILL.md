@@ -27,13 +27,14 @@ virtual screen and stops after 100 seconds:
 - `cars.py` checks which car rules hold, outside and in cups, and takes about a minute. Run it after an update of the
   server. `cars.py join [PORT]` is for a player too, and prompts them in the game's chat. Run that in the background with
   `LIMIT=1h`. If a rule has changed, correct FORMATS.md, the README and the texts under *Allowed cars*.
+- `faults.py` takes a minute: a port in use, a killed server and one that hangs. It prints what the window says.
 - `protons.py` starts a server with each installed Proton.
 - `speed.py [big]` times common actions. Run it after a change to lists, loading or the poll, and compare with the
   numbers in the file.
 - `join.py FOLDER [PORT] [ADMIN_ID]` keeps a server up that the user can join. Run it in the background with `LIMIT=3h`.
   Port 30100 only if the user asks for it and their own server is stopped. Never write their Steam ID to the repository.
 
-These can run at the same time, also with those of `hard-test`. Each has ports of its own: 30391-30401, `protons.py`
+These can run at the same time, also with those of `hard-test`. Each has ports of its own: 30388, 30389 and 30391-30400, `protons.py`
 30401 and up, `every_race.py` 30410 and up. Two servers on one port do not both start.
 
 ## Your own check

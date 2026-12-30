@@ -33,7 +33,7 @@ def press_and_wait(action):
 
 
 QMessageBox.exec = press
-with Lab(30401) as lab:
+with Lab(30388) as lab:
     lab.start()
     window, events = lab.window, lab.window.events
     window.show_error = lambda *text: errors.append(text)

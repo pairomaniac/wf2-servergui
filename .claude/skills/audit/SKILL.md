@@ -10,6 +10,9 @@ Look at the project as someone who has never seen it. Report first and change no
 On 29 December 2026 the first audit found 17 things. The tests had all passed. Most came from reading the code, from
 damaged and hostile files, and from trying other versions of Python and Qt.
 
+On 30 December 2026 the user found four faults by hand on the day of a release, while all checks passed. The parts *Right
+after each other*, *Unusual starting points*, *False alarms* and *Private things* below come from that.
+
 ## 1. Start
 
 - `git fetch`, `git status` and the last CI run on `main`. Note the commit.
@@ -39,8 +42,9 @@ It changes nothing in the repository. Each line begins with `ok` or `LOOK`. The 
 `tests/test_conditions.py` runs with all tests, also in CI: files made by the newest release, a full disk, a locked file,
 two windows, and only a keyboard. Look at what a new feature needs there.
 
-At the same time or after it, with real servers: `smoke.py`, `running.py`, `restore.py`, `manage.py` and `protons.py` of `try-live`,
-`every_race.py` of `hard-test`, `tools/check_server.py`, and `release.sh check TAG` for the newest release.
+At the same time or after it, with real servers: `smoke.py`, `running.py`, `restore.py`, `manage.py`, `end_cup.py`, `split.py`,
+`first_start.py`, `faults.py` and `protons.py` of `try-live`, `every_race.py PART OF` of `hard-test` (its SKILL.md has the loop
+for all parts), `tools/check_server.py`, and `release.sh check TAG` for the newest release.
 
 ## 3. Find out what the scripts cannot
 
@@ -51,6 +55,8 @@ it is of use the next time.
 races, *Save*, *Start server*. Compare each step and name with what the window has.
 
 **Look at it.** Take the pictures with `screenshots.py`, light and dark, and at 720 × 540 with large text. Look at each one.
+Do the last also with a server running, players and a long track name. Try widths just above and below each fixed width
+in the code, such as those in `top_bar.py`: what grows with the text has to have a limit that grows too.
 
 **Security.** This is a small desktop app that opens no port of its own. Only four things can do harm. Look at what has
 changed in them since the last release, and stop there:
@@ -74,10 +80,26 @@ elsewhere meanwhile?
 - Does the text say what happened and what to do?
 - Can slow work be cancelled? Does a process or a temporary file stay behind?
 
+**Right after each other.** Does each action work at once after the one before it? Try a jump, *Play now*, *Apply now*, *Stop*
+and *Restart* straight after a cup was ended, after a start and after a reset, several times and on several tracks. The server
+refuses some commands while it loads one.
+
+**Unusual starting points.** Start, log, save and stop from each of these: no save folder, no config, after a reset, after an
+import. A fix for one of them has to be tried on the others.
+
+**False alarms.** Collect each `Server Error` line from the logs of the live runs. Does the app call something a problem that
+is normal? Try features together, such as cups whose races have allowed cars of their own.
+
+**Half-done work.** For each action that writes several files, let each write fail in turn. Are the files, what is in memory
+and the lists as before? Does the message say what is true?
+
 **Left open for days.** What is worked out once but can change while the app is open: times that pass, lists, versions,
 addresses, and what is selected when a list is filled again? What does each show after *Restart*?
 
 **Windows and Linux.** Do `windows.py` and `linux.py` have the same functions, and does each feature work or fall back?
+
+**Private things.** Do the pictures, the tests, the scripts or the documents have names from the user's own server, loops or cups?
+Ask the user about names of unknown origin.
 
 **What is shipped.** Read `ci.yml` and `tools/bundle.py`.
 - Is everything in the zip needed, and is its licence in `licenses/`?
@@ -91,6 +113,8 @@ addresses, and what is selected when a list is filled again? What does each show
 
 ## 4. Report
 
+- Before you report that something does not work, check your own script. `lab.processes()` lists all of Wine, so take the
+  process that ends in `Wreckfest2.exe`. The window has two bars of notices: `window.notice` and `window.notices.news`.
 - Try to reproduce each finding before you report it. Say which ones you only read in the code.
 - Order by what it does to the user. Leave out matters of taste.
 - For each: what happens, where, and what to do. One or two sentences.
