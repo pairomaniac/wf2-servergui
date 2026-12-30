@@ -147,7 +147,7 @@ Each of these has happened here.
 
 ## After an update of the server
 
-1. Run `check_server.py`. It starts five throwaway servers, one after the other, on UDP port 30390. It takes less than a
+1. Run `check_server.py`. It starts seven throwaway servers, one after the other, on UDP port 30390. It takes less than a
    minute and has been run on Linux only.
 2. Run `cars.py` of the skill `try-live`. It checks which car rules hold in cups and outside them.
 3. Adapt the app.

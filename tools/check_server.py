@@ -22,7 +22,7 @@ import server_snapshot as snapshot
 
 from wf2_servergui.core import control, cups, events, platform, server_config, steam
 from wf2_servergui.core.logfile import STARTED, LogReader
-from wf2_servergui.core.privileges import ROLES
+from wf2_servergui.core.privileges import FIRST_STEAM_ID, NO_ROLE, ROLES, PrivilegeFile
 from wf2_servergui.core.process import EXECUTABLE, find_server
 from wf2_servergui.core.settings import load_settings
 from wf2_servergui.core.track_map import read_map
@@ -38,12 +38,13 @@ from wf2_servergui.core.tracks import (
 PORT = 30390
 REFERENCE = Path(__file__).parent.parent / "docs/reference" / snapshot.GUIDE  # not in git
 START_SECONDS = 60
+REFUSE_SECONDS = 15  # for a server that should not start. The others take about 5
 NOT_ENFORCED = ("bots",)  # the server keeps higher values in the file
 COMMANDS = ("cup", "damage", "eventloop", "level", "roles", "shutdown")  # what the GUI sends
 # Bugbear numbers the game's race types in the telemetry header.
 LAST_IN_HEADER = 10  # team deathmatch. 255 is "other".
 NOT_YET = ("folkrace", "timetrial", "teamderby", "teamdeathmatch")  # guessed ids, not accepted
-NOT_GIVEN = ("invalid", "default")  # listed by the server, but not roles to give
+NOT_GIVEN = ("invalid", NO_ROLE)  # listed by the server, but not roles to give
 CUP_FLAGS = " | ".join(cups.FLAGS)
 CONFIG = {
     "net server config": [{"name": "Check", "log file name": "server.log", "game port": PORT}],
@@ -103,6 +104,7 @@ class Server:
         self.text = ""
         self.proton = proton
         self.config = config
+        self.seconds = START_SECONDS
         self.write("server_config.scnf", config)
 
     def write(self, name, data):
@@ -127,7 +129,7 @@ class Server:
             steam.GAME_APP,
             self.proton,
         )
-        end = time.monotonic() + START_SECONDS
+        end = time.monotonic() + self.seconds
         try:
             while f"{STARTED}\n" not in self.text:
                 if self.process.poll() is not None:
@@ -237,6 +239,40 @@ def commands_in(help_text):
     """[(the command, what the help says about it)]"""
     return [(name.strip(), " ".join(text.split()))
             for name, text in re.findall(r"^ ~ (.+?)(?:  +(.*))?$", help_text, re.M)]
+
+
+def check_roles(root, folder, proton, listed, found):
+    """Start with each listed role in the file, and compare with what the app says about it."""
+
+    def server_with(name, roles):
+        server = Server(root, name, folder, proton, CONFIG)
+        server.write("check.becl", {"events": [{"level": [{"level id": "track10_1"}]}]})
+        file = PrivilegeFile(server.save)
+        for number, role in enumerate(roles):
+            file.set_role(FIRST_STEAM_ID + number, role)
+        server.write(file.path.name, file.data)
+        return server, bool(file.outside_limits())
+
+    refused = [role for role in listed if server_with(f"look {role}", [role])[1]]
+    accepted = [role for role in listed if role not in refused]
+    server, _ = server_with("roles", accepted)
+    try:
+        with server:
+            answer = server.send("roles")
+    except Failed as error:  # first: without it the others prove nothing
+        found.append(f"roles: the server does not start with all of {accepted}: {error}")
+        return
+    for number, role in enumerate(accepted):  # it can start and leave an entry out
+        if f"{FIRST_STEAM_ID + number}: {role}" not in answer:
+            found.append(f"role {role}: the app accepts it, but the server drops it")
+    for role in refused:
+        server, _ = server_with(f"role {role}", [role])
+        server.seconds = REFUSE_SECONDS
+        try:
+            with server:
+                found.append(f"role {role}: the server starts with it, but the app refuses it")
+        except Failed:
+            pass
 
 
 def check(root, folder, proton, found):
@@ -351,6 +387,7 @@ def main():
             linux.compat_dir = lambda *_: root / "proton"  # not the prefix of your own server
         try:
             new |= read_defaults(root, folder, proton)
+            check_roles(root, folder, proton, new["roles"], found)
             count = check(root, folder, proton, found)
             new["cup"] = snapshot.flat(
                 json.loads((root / "defaults" / cups.FILE_NAME).read_text("utf-8-sig"))["cups"]
