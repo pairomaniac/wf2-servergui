@@ -95,6 +95,21 @@ def test_unknown_role_blocks_saving(window, save_dir):
     assert window.foot.save_button.isEnabled()
 
 
+def test_default_role_is_no_problem(window, save_dir):
+    """The server starts with it. It means no role, so it is not offered."""
+    entry = {"bbmeta": "ssrl v0 n1", "platform id": ID, "role": "default"}
+    path = save_dir / "server_privilege.sprv"
+    path.write_text(json.dumps({"roles": [entry], "bans": []}), "utf-8")
+    window.reload()
+    assert "will not start" not in window.notice.text()
+    assert window.roles.role.findText("Default") < 0
+    window.roles.ban_id.setText(str(ID + 1))
+    window.roles.ban_add.click()
+    window.foot.save_button.click()
+    data = privileges(save_dir)
+    assert data["roles"][0]["role"] == "default" and len(data["bans"]) == 1
+
+
 def test_tag_version_is_kept(window, save_dir):
     data = {"roles": [{"bbmeta": "ssrl v3 n1", "platform id": ID, "role": "vip"}], "bans": []}
     (save_dir / "server_privilege.sprv").write_text(json.dumps(data), "utf-8")

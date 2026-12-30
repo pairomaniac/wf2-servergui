@@ -24,9 +24,9 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from wf2_servergui.core.players import NO_ROLE
 from wf2_servergui.core.privileges import (
     BAN_TYPES,
+    NO_ROLE,
     PERMANENT,
     ROLES,
     PrivilegeFile,

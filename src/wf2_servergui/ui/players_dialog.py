@@ -13,8 +13,8 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from wf2_servergui.core.players import NO_ROLE, Player
-from wf2_servergui.core.privileges import ROLES
+from wf2_servergui.core.players import Player
+from wf2_servergui.core.privileges import NO_ROLE, ROLES
 
 from .duration import duration_text
 from .roles_tab import ban_fields, name, show, table

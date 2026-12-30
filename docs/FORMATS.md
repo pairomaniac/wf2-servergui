@@ -428,7 +428,9 @@ IDs (T).
 ### Entries
 
 - **Role:** `platform id` (Steam ID as a number), `role`. The roles are `admin`, `moderator` and `vip` (U, the `roles` command, build 385103).
-  With any other role in the file, such as `leader`, the server does not start: it ends with code 3 and logs nothing.
+  `default` means no role. The server starts with it in the file too, and `roles` lists the user with it (U, 2026-12-30).
+  With `leader` the server does not start: it ends with code 3 and logs nothing. It did not start with `mod` either (U, 2026-12-30).
+  `invalid` was not tried.
 - **Ban:** `banned id`, `last moderator id` (0 for the server), `unban time point` (milliseconds since 1970), `times banned`, `ban type`
   (`suspended`, `silenced` or `censored`).
 - 18446744073709551615 (2^64 - 1) as the time means permanent.

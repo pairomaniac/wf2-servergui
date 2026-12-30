@@ -2,6 +2,7 @@ import pytest
 
 from wf2_servergui.core import control, players
 from wf2_servergui.core.players import Player
+from wf2_servergui.core.privileges import NO_ROLE
 
 HEADER = "player-id, name              user-id, role                status\n"
 ANNA = Player(3, "Anna B", 76561200000000021, "default", "Connected")
@@ -127,7 +128,7 @@ def test_set_role(monkeypatch, tmp_path):
     typed, answers = [], ["x role set to vip", None, "Invalid role x."]
     monkeypatch.setattr(control, "send", lambda _, c: typed.append(c) or answers.pop(0))
     players.set_role(tmp_path, ANNA.steam_id, "vip", ignore)
-    players.set_role(tmp_path, ANNA.steam_id, players.NO_ROLE, ignore)
+    players.set_role(tmp_path, ANNA.steam_id, NO_ROLE, ignore)
     with pytest.raises(control.ControlError, match="Invalid role"):
         players.set_role(tmp_path, ANNA.steam_id, "x", ignore)
     assert typed[:2] == ["role 76561200000000021,vip", "role 76561200000000021,default"]

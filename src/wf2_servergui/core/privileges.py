@@ -8,6 +8,7 @@ from .files import JsonFile
 
 FILE_NAME = "server_privilege.sprv"
 ROLES = ("admin", "moderator", "vip")
+NO_ROLE = "default"  # the server's word for it
 BAN_TYPES = ("suspended", "silenced", "censored")
 PERMANENT = 2**64 - 1
 FIRST_STEAM_ID = 76561197960265728
@@ -46,7 +47,7 @@ class PrivilegeFile(JsonFile):
         return [
             f"role {entry.get('role')} of {entry.get('platform id')} is not known to the server"
             for entry in self.roles
-            if entry.get("role") not in ROLES
+            if entry.get("role") not in (*ROLES, NO_ROLE)
         ]
 
     def set_role(self, steam_id: int, role: str) -> None:

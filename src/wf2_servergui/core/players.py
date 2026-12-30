@@ -11,7 +11,6 @@ from . import control
 # Player id, name, Steam ID, role, status. Of several long numbers the last is the Steam ID: the
 # others are in the name.
 ROW = re.compile(r"\s*(\d+) +(.*) +(\d{5,}) +(\S+) *(.*)")
-NO_ROLE = "default"  # the server's word for it
 LOG_LINE = re.compile(r"[\d:]+\.\d+: ")
 BAN_COMMANDS = {"suspended": "ban", "silenced": "silence", "censored": "censor"}
 LEAVE_TRIES = 4
