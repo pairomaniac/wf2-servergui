@@ -387,7 +387,8 @@ The server leaves out races on a `level id` that it does not know, and runs the 
 - Car ids are the folder names in `<server>/data/vehicle/`, except `shared` (R).
 - The same car in the list several times is taken without an error, and the ban holds (U, 2026-12-30, five times, outside a cup).
 - **A race's own list is ignored in every cup**, also when the cup has no rule or an empty `car restriction`. The server logs "Event N car
-  restrictions ignored" for each race with a list, also at `cup reload` (U).
+  restrictions ignored" for each race with a list, also at `cup reload` (U). It comes for every cup at each start. The app does not report it as a
+  problem.
 - Class flags of a race count in a cup too, together with the cup's rule (U).
 
 Tried with bots only (U, build 27480574, 2026-12-29), each with a race of the same event loop:

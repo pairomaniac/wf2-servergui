@@ -27,6 +27,8 @@ RACE_LINES = ("Race Started", "Race Finished", "Race Abandoned")
 ERROR = re.compile(r"Server Error: (?:Validation Error: )?(.+)")
 # The server makes this one itself.
 NO_DEFAULT_LOOP = re.compile(r"Event loop '\S*default_loop\.becl' doesn't exist")
+# In a cup only the cup's cars count. The server says so for each race with a list, and all is well.
+CUP_CARS = re.compile(r"Event \d+ car restrictions ignored")
 NO_START = "Failed to start server!"  # also when another program has the port
 NOT_IN_PROTON = "(hr=0x80070078)"  # Windows' code for a function that is not implemented
 
@@ -158,7 +160,7 @@ class LogReader:
                 self.started = True
                 self._starting = False
             elif self._starting and (match := ERROR.match(line)):
-                if NO_DEFAULT_LOOP.search(line):
+                if NO_DEFAULT_LOOP.search(line) or CUP_CARS.search(line):
                     continue
                 # The server counts races from 0.
                 error = re.sub(

@@ -31,6 +31,7 @@ def test_errors_of_the_last_start(tmp_path):
         + f"{time}--- Server log started ---\n"
         + f"{time}Server Error: Validation Error: Invalid game mode id 'x' for event 2: track\n"
         + f"{time}Server Error: Event loop 'save/default_loop.becl' doesn't exist!\n"
+        + f"{time}Server Error: Event 10 car restrictions ignored\n"
         + f"{time}Server Error: Twice\n{time}Server Error: Twice\n"
         + f"{time}Server Started\n{time}Server Error: Invalid cup index\n",
         "utf-8",
