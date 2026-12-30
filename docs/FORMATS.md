@@ -97,6 +97,8 @@ made to all four files while it ran were still there after `shutdown`.
 
 - If `default_loop.becl` or `server_cup_config.ccnl` is missing, the server writes its own at start: 44 races and 6 cups (U).
 - It also makes a missing `server_config.scnf`, with its defaults and no log file name (U).
+- A save folder with only that file in it is accepted at the very first start, also in a Proton prefix that does not exist yet (T,
+  30 December 2026).
 - If that file has only some keys, the server uses defaults for the others, and does not always write them into the file (T,
   30 December 2026).
 - It does not make an event loop with another name. The log says that it "doesn't exist!", and the server starts without it. **It then

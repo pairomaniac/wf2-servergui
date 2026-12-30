@@ -67,23 +67,23 @@ def test_split_and_save(window, editing, dialog, save_dir):
         assert split.tracks[0].text() == "2 races · Venue 1: Main · Venue 2: Oval"
         split.names[1].setText("")
         split.names[1].textEdited.emit("")
-        split.names[0].setText("Turnip Cup!")
-        split.names[0].textEdited.emit("Turnip Cup!")
+        split.names[0].setText("Muddy Cup!")
+        split.names[0].textEdited.emit("Muddy Cup!")
         split.rest.setCurrentIndex(split.rest.findData(SPREAD))  # one cup, and the name stays
         assert split.make_button.text() == "Make 1 cup"
         split.rest.setCurrentIndex(0)
-        assert [name for name, _ in split.cups()] == ["Turnip Cup!", "Cup 2"]
+        assert [name for name, _ in split.cups()] == ["Muddy Cup!", "Cup 2"]
 
     dialog.append(use)
     before = saved_loop(save_dir)
     editing.loops_page.split_action.trigger()
-    assert [item.text(0) for item in group(window, 1)] == ["Turnip Cup!", "Cup 2"]
+    assert [item.text(0) for item in group(window, 1)] == ["Muddy Cup!", "Cup 2"]
     assert editing.page is editing.cups_page and editing.page.table.rowCount() == 2
-    assert editing.cups_page.editor.loop.currentText() == "Turnip_Cup"
-    assert not (save_dir / "Turnip_Cup.becl").exists()
+    assert editing.cups_page.editor.loop.currentText() == "Muddy_Cup"
+    assert not (save_dir / "Muddy_Cup.becl").exists()
     window.foot.save_button.click()
-    assert [cup["event loop"] for cup in saved_cups(save_dir)] == ["Turnip_Cup.becl", "Cup_2.becl"]
-    new = json.loads((save_dir / "Turnip_Cup.becl").read_text("utf-8"))["events"]
+    assert [cup["event loop"] for cup in saved_cups(save_dir)] == ["Muddy_Cup.becl", "Cup_2.becl"]
+    new = json.loads((save_dir / "Muddy_Cup.becl").read_text("utf-8"))["events"]
     before[0].pop("bbmeta")  # it has the number of races
     assert new == before[:2]
     assert [each["level"] for each in saved_loop(save_dir)] == [each["level"] for each in before]

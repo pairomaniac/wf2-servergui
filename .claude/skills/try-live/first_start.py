@@ -11,6 +11,8 @@ import sys
 from lab import Lab
 from PySide6.QtWidgets import QMessageBox
 
+from wf2_servergui.core.settings import Settings, save_settings
+
 if [name for _, name in socket.if_nameindex()] != ["lo"]:
     sys.exit("Not in a network of its own: see the top of this file.")
 wrong = []
@@ -21,15 +23,23 @@ def check(name, good):
     wrong.extend([] if good else [name])
 
 
+def start(seconds):
+    """Whether the Log tab shows this start. It also has the lines of earlier ones."""
+    page, runner = window.log.text, window.runner
+    before = page.toPlainText().count("Server Started")
+    window.bar.start_button.click()
+    return lab.until(
+        lambda: runner.running and page.toPlainText().count("Server Started") > before, seconds
+    )
+
+
 QMessageBox.warning = lambda *_: QMessageBox.StandardButton.Yes
 with Lab(30399) as lab:
     window, path = lab.window, lab.save / "server_config.scnf"
     for turn in range(3):
         window.settings.reset_button.click()
         check("the reset took the config away", not path.exists())
-        window.bar.start_button.click()
-        came = lab.until(lambda: "Server Started" in window.log.text.toPlainText(), 25)
-        check("the Log tab shows the start", came)
+        check("the Log tab shows the start", start(25))
         lab.wait(2)
         check("all tabs can be used", all(window.tabs.isTabEnabled(tab) for tab in range(5)))
         check("no notice", not any(window.config_error))
@@ -41,4 +51,17 @@ with Lab(30399) as lab:
         check("the race is shown", bool(window.log.current_race()))
         lab.stop()
         lab.wait(1)
+
+with Lab(30399) as lab:  # a new computer: no save folder, and no Proton prefix
+    lab.window.close()
+    save_settings(Settings(proton_dir=str(lab.proton)))
+    lab.open()
+    window = lab.window
+    check("there is no save folder", window.save_dir is None and not (lab.root / "compat").exists())
+    check("the Log tab shows the very first start", start(40))
+    lab.wait(2)
+    check("the server runs", window.runner.running and lab.say("cup").startswith("Cup is inactive"))
+    check("all tabs can be used", all(window.tabs.isTabEnabled(tab) for tab in range(5)))
+    check("it has its races and cups", len(list(window.save_dir.glob("*.[bc]*"))) >= 2)
+    lab.stop()
 sys.exit(bool(wrong))

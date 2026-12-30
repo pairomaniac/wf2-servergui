@@ -1,4 +1,5 @@
 import json
+import shutil
 
 import pytest
 from helpers import FIXTURE, SERVER, START, FakeProcess, stored, wait_until
@@ -142,6 +143,17 @@ def test_the_first_start_after_a_reset_has_a_log(window, save_dir, processes, er
     (save_dir / "server.log").write_text("30-12-2026 01:02:03.004: Server Started\n", "utf-8")
     window.poll()
     assert "Server Started" in window.log.text.toPlainText()
+
+
+def test_the_very_first_start_has_a_log(window, save_dir, errors, monkeypatch):
+    monkeypatch.setattr(control, "start", lambda settings: FakeProcess())
+    shutil.rmtree(save_dir)
+    window.reload()
+    assert window.save_dir is None and "save folder was not found" in window.notice.text()
+    window.bar.start_button.click()
+    assert stored(save_dir)["net server config"][0]["log file name"] == "server.log"
+    assert window.save_dir == save_dir and window.config and not errors
+    assert "not found" not in window.notice.text()
 
 
 def test_a_config_that_is_there_is_never_replaced(tmp_path):

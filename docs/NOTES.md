@@ -462,8 +462,8 @@ The server and the game client are both named `Wreckfest2.exe` and differ by fol
 - The server runs in a session of its own and stays up when the app is closed. Its window is hidden.
 - If the config names no log file, it becomes `server.log`, as in the server's own default.
 - If there is no config, such as after a reset, the app writes the server's own defaults with the log's name (`write_first` in
-  `core/server_config.py`). The server does not always write one itself then, and the tabs stayed locked. The very first start
-  has no log, because the server still has to make the save folder.
+  `core/server_config.py`). The server does not always write one itself then, and the tabs stayed locked.
+- Before the very first start the app also makes the save folder (`make_save_dir` in `core/steam.py`), so that this has a log too.
 - A log of more than 10 MB is put aside as `<name>-<date>.log`, and the newest five of those stay. That happens only at the
   start: a running server has the file open (FORMATS.md, *The log*).
 - Until the log says `Server Started`, the top bar says *Starting…* and nothing can be sent or changed: the server drops
@@ -608,7 +608,7 @@ file that cannot be read is renamed to `settings.damaged-1.json`, and a notice s
 ### Installing the server with Steam
 
 *Install in Steam* opens `steam://install/3519390`. Steam does the rest and keeps the server up to date. The window looks every
-second for the server, and then for the save folder that its first start makes.
+second for the server. The save folder is made at the first start.
 
 There is no Linux version of the server. Asked for one, SteamCMD answers `Invalid platform` (28 December 2026).
 

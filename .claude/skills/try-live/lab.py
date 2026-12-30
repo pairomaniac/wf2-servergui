@@ -31,6 +31,13 @@ REPO = Path(__file__).resolve().parents[3]
 CORNER = 10  # of the pictures, in the window's pixels
 
 
+def started_with(pid):
+    try:
+        return Path(f"/proc/{pid}/environ").read_bytes().decode("utf-8", "replace")
+    except OSError:
+        return ""
+
+
 class Lab:
     def __init__(self, port, config=None, files=None, dark=False):
         """`config` goes into the net server config, `files` ({name: data}) into the save folder."""
@@ -61,7 +68,8 @@ class Lab:
         """Only this lab's server: the user's own may be running."""
         mark = self.root.name
         for pid, arguments in self.all_processes(*program):
-            if any(mark in text for text in arguments):
+            # Without a save folder of its own, only the prefix in its environment tells.
+            if any(mark in text for text in arguments) or mark in started_with(pid):
                 yield pid, arguments
 
     def open(self):

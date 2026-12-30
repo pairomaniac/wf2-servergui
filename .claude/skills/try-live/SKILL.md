@@ -18,7 +18,7 @@ virtual screen and stops after 100 seconds:
 - `running.py` takes about 40 seconds: changes the settings and an event loop and imports a cup while the server runs,
   then stops it, compares its files and starts it again.
 - `restore.py` exports the config, imports it into the files of a new server and starts that.
-- `first_start.py` takes half a minute: resets the files and starts. It needs a network of its own, as its first lines say.
+- `first_start.py` takes half a minute: resets the files and starts, then starts as on a new computer. It needs a network of its own, as its first lines say.
 - `end_cup.py` takes half a minute: a cup in the way of another race or of saved changes can be ended from the question.
 - `manage.py` takes a minute: moves and adds several races, then renames and deletes event loops while the server runs, also
   one whose cup is being played. Run it after a change to those.

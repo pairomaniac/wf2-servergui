@@ -107,3 +107,16 @@ def default_save_dir(server_dir: Path) -> Path | None:
             if (base / name).is_dir():
                 return base / name
     return None
+
+
+def make_save_dir(server_dir: Path) -> Path | None:
+    """The folder that the server would make at its first start. Raises OSError.
+
+    None if its place is not known. Proton and the server take one that is there already.
+    """
+    base = platform.local_appdata(server_dir, SERVER_APP)
+    if base is None:
+        return None
+    folder = base / "Wreckfest 2"
+    folder.mkdir(parents=True, exist_ok=True)
+    return folder

@@ -29,8 +29,8 @@ from wf2_servergui.ui.split_dialog import SplitDialog  # noqa: E402
 
 out = Path(sys.argv[1])
 out.mkdir(parents=True, exist_ok=True)
-NAMES = {"name": "Friday Night Wreckfest", "password": "dummy",
-         "description": "Bangers every Friday. No hard feelings."}
+NAMES = {"name": "Pallet Town Smackdown", "password": "dummy",
+         "description": "Gotta crash 'em all."}
 GAP = 8  # around a part of the window
 WINDOW = QSize(1080, 760)  # small, so that its text can be read in the README
 LOOPS = ("derby_evening", "friday_night", "long_races", "short_tracks")  # beside default_loop
@@ -164,7 +164,7 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     evening = events.open("friday_night")
     del evening.items[20:]
     split = SplitDialog(events, "friday_night")
-    names = ("Turnip Cup", "Rockies Rally", "Mud and Glory", "The Long Way Round")
+    names = ("Geodude Feud", "Victory Road Overload", "Bidoof on the Roof", "Revavroom Boom")
     split.replace.setChecked(True)
     for line, name in zip(split.names, names, strict=False):
         line.setText(name)
@@ -177,7 +177,7 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
     window.timer.stop()
     window.resize(1200, WINDOW.height())
     log = window.log.reader
-    log.address, log.reachable, log.players = "203.0.113.5:30100", True, {"1", "2", "3", "4", "5"}
+    log.address, log.reachable, log.players = "203.0.113.5:30100", True, {"1", "2", "3", "4"}
     window.runner.state_text = "Running (online)"
     window.refresh()
     lab.wait(0.3)
@@ -207,8 +207,8 @@ with Lab(30392, NAMES, dark="dark" in sys.argv[2:]) as lab:
         )
     half_picture(lab, tracks.list_part, out / "add-to.png", 390, tracks.add_button)
     tracks.type_filter.setCurrentIndex(0)
-    names = (("Piplup", "admin"), ("Wobbuffet", "moderator"), ("Meowth", NO_ROLE),
-             ("Jigglypuff", "vip"), ("Oshawott", NO_ROLE))
+    names = (("Wobbuffet", "admin"), ("Snorlax", "moderator"), ("Bidoof", NO_ROLE),
+             ("Lechonk", "vip"))
     people = PlayersDialog(window)
     people.show_players([
         Player(number, name, 76561200000000031 + number, role, "")
