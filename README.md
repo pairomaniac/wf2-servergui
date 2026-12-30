@@ -21,9 +21,9 @@ the free dedicated server but not the game.
 
 <img src="assets/readme/event-loop.png" alt="The Events tab: a 44-race event loop with the second race open for editing" width="100%" />
 
-**Work in progress.** Used with real servers on Windows and Linux, but not with a
-full lobby yet. [Reporting a bug](#reporting-a-bug) says what helps. This page
-follows the newest code, so the latest release can lack some of it.
+**Work in progress.** Used with real servers on Windows and Linux.
+[Reporting a bug](#reporting-a-bug) says what helps. This page follows the
+newest code, so the latest release can lack some of it.
 
 <h4 align="center">
   <a href="#quick-start">Quick start</a> &nbsp;·&nbsp;
@@ -372,7 +372,6 @@ loops, roles and bans stay.
 - **A cup can have too many races.** The server may refuse one with more than 44.
   Then no cup can be started. The app warns about it.
 - **Do not allow only class A.** No car fits it at the moment, so bots ignore it.
-- **Not tried with a full lobby yet.**
 
 ## Planned
 

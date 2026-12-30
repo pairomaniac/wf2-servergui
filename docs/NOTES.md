@@ -737,7 +737,6 @@ Tried by script on a real server: a generated loop of all 47 layouts and all sev
 
 Not tried:
 
-- a full lobby, and a tunnel
 - two servers at once on Windows
 - *Cancel* with a real download, only with a stand-in program
 
