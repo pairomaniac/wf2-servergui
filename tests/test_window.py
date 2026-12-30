@@ -1,10 +1,12 @@
 import json
+import os
 import re
 import shutil
 import sys
 import threading
 import time
 from io import BytesIO
+from pathlib import Path
 
 import pytest
 from helpers import (
@@ -1661,3 +1663,36 @@ def test_an_old_public_address_is_looked_up_again(window, copied, monkeypatch):
     bar.copy_public.click()
     wait_until(lambda: len(copied) > count)
     assert copied[-1].startswith("192.0.2.8")
+
+
+@pytest.mark.parametrize("trouble", ["half written", "in use", "unsaved"])
+def test_the_new_config_is_read_although_the_first_try_failed(
+    window, save_dir, processes, monkeypatch, trouble
+):
+    """After a reset the tabs stayed locked while the server ran, on Windows."""
+    path = save_dir / "server_config.scnf"
+    whole, real = path.read_bytes(), Path.read_bytes
+    path.unlink()
+    window.poll()
+    processes.append((5, [SERVER]))
+    if trouble == "unsaved":
+        window.settings.extra.setText("--no-logos")
+    path.write_bytes(whole[:100] if trouble == "half written" else whole)
+    written = path.stat().st_mtime_ns
+
+    def in_use(file):
+        if file == path:
+            raise PermissionError("used by another process")
+        return real(file)
+
+    if trouble == "in use":
+        monkeypatch.setattr(Path, "read_bytes", in_use)
+    window.poll()
+    assert (window.config is None) == (trouble != "unsaved")
+    monkeypatch.setattr(Path, "read_bytes", real)
+    path.write_bytes(whole)
+    os.utime(path, ns=(written, written))  # Windows can give both the same time
+    window.poll()
+    assert window.config and all(window.tabs.isTabEnabled(tab) for tab in range(5))
+    assert not window.config_error[0]
+    assert window.settings.extra.text() == ("--no-logos" if trouble == "unsaved" else "")

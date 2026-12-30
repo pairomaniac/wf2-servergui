@@ -141,6 +141,13 @@ def name_of(
     return next((name for name, value in own[kind].items() if same(kind, value, now, skip)), "")
 
 
+def matching(kind: str, now: Any, skip: tuple[str, ...] = (), last: str = "") -> str:
+    """The preset with these values, also Default. Of several the one that was chosen `last`."""
+    every = {DEFAULT: DEFAULTS[kind], **read(kind)}
+    found = [name for name, value in every.items() if same(kind, value, now, skip)]
+    return last if last in found else found[0] if found else ""
+
+
 def _plain(name: str, value: Any) -> Any:
     """The same for all ways to write one thing."""
     if name == POINTS_KIND:  # positions without points can be left out

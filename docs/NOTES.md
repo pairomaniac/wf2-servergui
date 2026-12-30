@@ -207,6 +207,7 @@ them at the next change.
 
 - The files are read again when the server changes them, also while it runs, unless there are unsaved changes.
 - The selected entry and race stay as they were, also after a save.
+- Without a readable `server_config.scnf` the app tries again each second: the server may still be writing it.
 
 ## Copies of the files
 

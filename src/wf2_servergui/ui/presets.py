@@ -88,15 +88,7 @@ class PresetMenu(QMenu):
 
     def show_name(self) -> str:
         """Tell which preset the values are the same as. Call it when they have changed."""
-        now = self.get()
-        found = [
-            name
-            for name, value in {
-                presets.DEFAULT: presets.DEFAULTS[self.kind], **presets.read(self.kind)
-            }.items()
-            if presets.same(self.kind, value, now, self.skip)
-        ]
-        name = self.last if self.last in found else found[0] if found else ""
+        name = presets.matching(self.kind, self.get(), self.skip, self.last)
         self.setTitle(f"Preset: {name.replace('&', '&&')}" if name else "Presets")
         self.named.emit(name)
         return name

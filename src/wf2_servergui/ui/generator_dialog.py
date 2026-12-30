@@ -169,6 +169,7 @@ class GeneratorDialog(QDialog):
             lambda: self.write_common("damage", self.damage.currentData())
         )
         self.rules = ShortButton()
+        self.rules_preset = ""  # chosen in its window
         self.rules.clicked.connect(self.edit_rules)
         every.setLayout(
             pairs(
@@ -346,7 +347,11 @@ class GeneratorDialog(QDialog):
 
     def ask(self, title: str, values: dict, hidden: tuple[str, ...]) -> dict | None:
         dialog = RulesDialog(self, title, values, hidden)
-        return dialog.values() if dialog.exec() else None
+        if not dialog.exec():
+            return None
+        if hidden == APART:
+            self.rules_preset = dialog.editor.presets.last
+        return dialog.values()
 
     # What the window shows
 
@@ -440,13 +445,11 @@ class GeneratorDialog(QDialog):
         self.show_own()
 
     def show_rules(self) -> None:
-        common = self.plan.common
-        others = ("cars", "reset_delay", "runners", "order", "ai_set")
-        changed = any(not same(name, common[name], SETTINGS[name]) for name in others)
-        text = self.rules_of(common) or ("Changed" if changed else "Usual")
-        name = presets.name_of(presets.RACE, common, presets.saved(), APART)
-        self.rules.setText(f"{name.replace('&', '&&') or text}…")
-        self.rules.setToolTip(plain(f"{name}: {text}" if name else text))
+        """The same words as on the button with the presets of a race."""
+        name = presets.matching(presets.RACE, self.plan.common, APART, self.rules_preset)
+        self.rules.setText(f"{name.replace('&', '&&') or 'Custom'}…")
+        rules = {key: value for key, value in self.plan.common.items() if key not in APART}
+        self.rules.setToolTip(plain(self.tab.loops_page.editor.preset_text(rules)))
 
     def check(self) -> None:
         """The total, the types that no track allows, and whether races can be made."""

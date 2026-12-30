@@ -197,7 +197,7 @@ def test_generator_tracks(window, editing, monkeypatch):
 
     monkeypatch.setattr(RulesDialog, "exec", common)
     dialog.rules.click()
-    assert dialog.rules.text() == "No upgrades…"
+    assert dialog.rules.text() == "Custom…" and "disable upgrades" in dialog.rules.toolTip()
 
 
 def test_generator_derbies_and_order(window, editing):
@@ -244,17 +244,43 @@ def test_preset_name_for_the_rules_of_the_generator(window, editing):
     presets.save("race", "No tuning", presets.RULES | {"flags": "disable tuning", "laps": 9})
     presets.save("race", "Long", presets.RULES | {"laps": 50})
     dialog = GeneratorDialog(editing, Plan())
-    assert dialog.rules.text() == "Usual…"  # Long differs only in what is not in these rules
+    assert dialog.rules.text() == "Default…"  # Long differs only in what is not in these rules
     dialog.plan.common["flags"] = "disable tuning"
     dialog.show_rules()
     assert dialog.rules.text() == "No tuning…"
+
+
+def test_the_rules_button_names_the_chosen_preset(window, editing, monkeypatch):
+    presets.save("race", "Few cars", presets.RULES | {"cars": 12})
+    presets.save("race", "Few & long", presets.RULES | {"cars": 12, "laps": 50})
+    presets.save("cars", "No bus", ("except", {"school_bus"}))
+    dialog = GeneratorDialog(editing, Plan())
+    chosen = []
+
+    def choose(rules):
+        for kind, name in chosen:
+            menu = rules.editor.presets if kind == "race" else rules.editor.car_presets
+            menu.use(name, presets.read(kind).get(name, presets.RULES))
+        return True
+
+    monkeypatch.setattr(RulesDialog, "exec", choose)
+    for names, text in (
+        ([("race", "Few cars")], "Few cars…"),
+        ([("race", "Few & long")], "Few && long…"),  # not the first with the same rules
+        ([("cars", "No bus")], "Custom…"),  # the cars are only a part of the rules
+        ([("race", "Default")], "Default…"),
+    ):
+        chosen[:] = names
+        dialog.rules.click()
+        assert dialog.rules.text() == text
+    assert "max 24 cars" in dialog.rules.toolTip()
 
 
 def test_generated_races_have_the_waypoint_order(window, editing):
     dialog = GeneratorDialog(editing, Plan())
     dialog.plan.common["order"] = "Collecting Free"
     dialog.show_rules()
-    assert dialog.rules.text() == "Changed…"
+    assert dialog.rules.text() == "Custom…" and "waypoints free" in dialog.rules.toolTip()
     assert dialog.own_text({"order": "Collecting Random"}) == "Waypoints random"
 
 
